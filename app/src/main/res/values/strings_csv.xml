@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Column names and status words of the exported CSV files (Reports > Export). Each list must keep
+         its number of items: sales 17, products 3, expenses 8. -->
+    <string-array name="csv_sales_header">
+        <item>sale_id</item>
+        <item>status</item>
+        <item>paid_at</item>
+        <item>order_type</item>
+        <item>table</item>
+        <item>customer</item>
+        <item>subtotal</item>
+        <item>product_discounts</item>
+        <item>order_discount</item>
+        <item>tax_percent</item>
+        <item>tax</item>
+        <item>rounding</item>
+        <item>total</item>
+        <item>cash_received</item>
+        <item>change</item>
+        <item>voided_at</item>
+        <item>void_reason</item>
+    </string-array>
+    <string-array name="csv_products_header">
+        <item>product</item>
+        <item>quantity_sold</item>
+        <item>revenue</item>
+    </string-array>
+    <string-array name="csv_expenses_header">
+        <item>date</item>
+        <item>category</item>
+        <item>description</item>
+        <item>unit_amount</item>
+        <item>quantity</item>
+        <item>total</item>
+        <item>pool</item>
+        <item>status</item>
+    </string-array>
+    <string name="csv_paid">PAID</string>
+    <string name="csv_voided">VOIDED</string>
+    <string name="csv_active">ACTIVE</string>
+    <string name="csv_cancelled">CANCELLED</string>
+    <string name="csv_dine_in">DINE_IN</string>
+    <string name="csv_takeaway">TAKEAWAY</string>
+    <string name="csv_daily_cash">DAILY_CASH</string>
+    <string name="csv_operational">OPERATIONAL</string>
+</resources>

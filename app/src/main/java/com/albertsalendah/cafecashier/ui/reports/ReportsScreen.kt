@@ -274,7 +274,7 @@ fun ReportsScreen(onBack: () -> Unit) {
                                     export(MIME_CSV) {
                                         exporter.writeCsv(
                                             fileName("sales", ui, "csv"),
-                                            salesCsv(ui.paidSales + ui.voidedSales, ui.zone)
+                                            salesCsv(ui.paidSales + ui.voidedSales, ui.zone, csvLabels(context))
                                         )
                                     }
                                 },
@@ -286,7 +286,7 @@ fun ReportsScreen(onBack: () -> Unit) {
                                     export(MIME_CSV) {
                                         exporter.writeCsv(
                                             fileName("products", ui, "csv"),
-                                            productsCsv(report.products)
+                                            productsCsv(report.products, csvLabels(context))
                                         )
                                     }
                                 },
@@ -298,7 +298,7 @@ fun ReportsScreen(onBack: () -> Unit) {
                                     export(MIME_CSV) {
                                         exporter.writeCsv(
                                             fileName("expenses", ui, "csv"),
-                                            expensesCsv(ui.expenses, ui.categoryNames)
+                                            expensesCsv(ui.expenses, ui.categoryNames, csvLabels(context))
                                         )
                                     }
                                 },

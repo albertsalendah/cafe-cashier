@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Backup and restore. restore_done / restore_failed_kept are shown at app start after a restore. -->
+    <string name="restore_done">Cadangan dipulihkan</string>
+    <string name="restore_failed_kept">Pemulihan gagal. Data Anda sebelumnya tetap aman.</string>
+
+    <string name="backup_title">Cadangkan &amp; pulihkan</string>
+    <string name="backup_menu_hint">Simpan salinan semua data, atau kembalikan dari salinan</string>
+
+    <string name="backup_section_backup">Cadangkan</string>
+    <string name="backup_explain">Menyimpan semuanya (penjualan, menu, pengaturan, dan foto) ke dalam satu file. Simpan salinannya di tempat aman, misalnya Google Drive atau komputer. Siapa pun yang memegang file ini bisa membaca data penjualan Anda.</string>
+    <string name="backup_last">Cadangan terakhir: %1$s</string>
+    <string name="backup_never">Belum pernah ada cadangan di ponsel ini.</string>
+    <string name="backup_now">Cadangkan sekarang</string>
+    <string name="backup_saved">Cadangan disimpan</string>
+    <string name="backup_failed">Cadangan tidak bisa disimpan. Coba lagi.</string>
+
+    <string name="backup_section_restore">Pulihkan</string>
+    <string name="backup_restore_explain">Mengganti semua data di ponsel ini dengan data dari file cadangan. Gunakan setelah berganti ponsel atau jika terjadi masalah.</string>
+    <string name="backup_restore_pick">Pulihkan dari file cadangan</string>
+    <string name="backup_confirm_title">Pulihkan cadangan ini?</string>
+    <string name="backup_confirm_message">Cadangan dibuat pada %1$s.\n\nSemua data di ponsel ini (penjualan, menu, pengaturan, dan foto) akan diganti dengan isi cadangan ini. Tindakan ini tidak dapat diurungkan, jadi buat cadangan data saat ini terlebih dahulu jika mungkin masih dibutuhkan.\n\nAplikasi akan dimulai ulang saat pemulihan siap.</string>
+    <string name="backup_confirm_action">Pulihkan dan mulai ulang</string>
+    <string name="backup_not_a_backup">File itu bukan cadangan dari aplikasi ini.</string>
+    <string name="backup_newer_app">Cadangan itu dibuat oleh versi aplikasi yang lebih baru. Perbarui aplikasi dulu.</string>
+    <string name="backup_unreadable">File itu tidak bisa dibaca. Coba lagi.</string>
+    <string name="backup_working">Sedang bekerja…</string>
+    <string name="backup_restarting">Memulihkan… aplikasi akan dimulai ulang.</string>
+</resources>

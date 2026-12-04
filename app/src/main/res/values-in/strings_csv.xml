@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Each list must keep its number of items: sales 17, products 3, expenses 8. -->
+    <string-array name="csv_sales_header">
+        <item>ID penjualan</item>
+        <item>Status</item>
+        <item>Dibayar pada</item>
+        <item>Jenis pesanan</item>
+        <item>Meja</item>
+        <item>Pelanggan</item>
+        <item>Subtotal</item>
+        <item>Diskon produk</item>
+        <item>Diskon pesanan</item>
+        <item>Persen pajak</item>
+        <item>Pajak</item>
+        <item>Pembulatan</item>
+        <item>Total</item>
+        <item>Uang diterima</item>
+        <item>Kembalian</item>
+        <item>Di-void pada</item>
+        <item>Alasan void</item>
+    </string-array>
+    <string-array name="csv_products_header">
+        <item>Produk</item>
+        <item>Jumlah terjual</item>
+        <item>Pendapatan</item>
+    </string-array>
+    <string-array name="csv_expenses_header">
+        <item>Tanggal</item>
+        <item>Kategori</item>
+        <item>Keterangan</item>
+        <item>Harga satuan</item>
+        <item>Jumlah</item>
+        <item>Total</item>
+        <item>Kelompok</item>
+        <item>Status</item>
+    </string-array>
+    <string name="csv_paid">Lunas</string>
+    <string name="csv_voided">Void</string>
+    <string name="csv_active">Aktif</string>
+    <string name="csv_cancelled">Dibatalkan</string>
+    <string name="csv_dine_in">Makan di tempat</string>
+    <string name="csv_takeaway">Bawa pulang</string>
+    <string name="csv_daily_cash">Kas harian</string>
+    <string name="csv_operational">Operasional</string>
+</resources>

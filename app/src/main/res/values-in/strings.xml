@@ -1,0 +1,326 @@
+<resources>
+    <string name="app_name">Cafe Cashier</string>
+    <string name="menu_title">Menu</string>
+    <string name="save">Simpan</string>
+    <string name="cancel">Batal</string>
+    <string name="delete">Hapus</string>
+    <string name="delete_item_title">Hapus \"%1$s\"?</string>
+
+    <!-- Hiding (archiving) an item. Shared by categories and products. -->
+    <string name="hide_from_menu">Sembunyikan dari menu</string>
+    <string name="hide">Sembunyikan</string>
+    <string name="hide_item_title">Sembunyikan \"%1$s\"?</string>
+    <string name="hide_helper_short">Item yang disembunyikan tidak lagi tampil di menu.</string>
+    <string name="hide_helper">Item yang disembunyikan tidak lagi tampil di menu maupun saat mencatat pesanan. Penjualan sebelumnya tidak terpengaruh. Anda bisa menampilkannya kembali nanti lewat \"Tampilkan yang disembunyikan\".</string>
+    <string name="show_hidden">Tampilkan yang disembunyikan</string>
+    <string name="hidden_section">Disembunyikan</string>
+    <string name="restore">Tampilkan lagi</string>
+    <string name="more">Selengkapnya...</string>
+    <string name="less">Lebih sedikit</string>
+    <plurals name="hidden_categories_count">
+        <item quantity="other">%1$d kategori disembunyikan</item>
+    </plurals>
+    <plurals name="hidden_products_count">
+        <item quantity="other">%1$d produk disembunyikan di kategori ini</item>
+    </plurals>
+
+    <!-- Categories -->
+    <string name="categories">Kategori</string>
+    <string name="categories_empty">Belum ada kategori</string>
+    <string name="add_category">Tambah kategori</string>
+    <string name="rename_category">Ubah kategori</string>
+    <string name="category_name">Nama kategori</string>
+    <string name="category_archive_blocked">Kategori ini masih punya produk aktif. Sembunyikan atau pindahkan produknya dulu.</string>
+
+    <!-- Products -->
+    <string name="products">Produk</string>
+    <string name="products_empty">Belum ada produk di kategori ini</string>
+    <string name="add_product">Tambah produk</string>
+    <string name="new_product">Produk baru</string>
+    <string name="edit_product">Ubah produk</string>
+    <string name="product_name">Nama produk</string>
+    <string name="price">Harga</string>
+    <string name="category_label">Kategori</string>
+    <string name="add_category_first">Tambahkan kategori dulu, lalu tambahkan produk.</string>
+
+    <!-- Add-on options -->
+    <string name="add_ons">Opsi tambahan</string>
+    <string name="add_ons_empty">Belum ada opsi tambahan di kategori ini</string>
+    <string name="add_add_on">Tambah opsi</string>
+    <string name="edit_add_on">Ubah opsi</string>
+    <string name="add_on_name">Nama opsi</string>
+    <string name="delete_add_on_message">Opsi ini akan dihapus. Penjualan sebelumnya tidak terpengaruh.</string>
+    <string name="add_category_first_add_ons">Tambahkan kategori dulu, lalu tambahkan opsi.</string>
+
+    <!-- Home tabs -->
+    <string name="tab_order">Pesanan</string>
+    <string name="tab_bills">Tagihan</string>
+    <string name="tab_menu">Menu</string>
+
+    <!-- Order screen and cart -->
+    <string name="new_order">Pesanan baru</string>
+    <string name="order_empty_menu">Tambahkan kategori dan produk di tab Menu dulu.</string>
+    <string name="order_type_dine_in">Makan di tempat</string>
+    <string name="order_type_takeaway">Bawa pulang</string>
+    <plurals name="cart_items">
+        <item quantity="other">Keranjang · %1$d item</item>
+    </plurals>
+    <string name="cart_title">Keranjang</string>
+    <string name="cart_empty">Keranjang kosong.</string>
+    <string name="cart_clear_title">Kosongkan keranjang?</string>
+    <string name="cart_clear_message">Semua item akan dihapus dari pesanan ini.</string>
+    <string name="table_number">Nomor meja (opsional)</string>
+    <string name="customer_name">Nama pelanggan (opsional)</string>
+    <string name="line_quantity_price">%1$d × %2$s</string>
+    <string name="decrease_quantity">Kurangi jumlah</string>
+    <string name="increase_quantity">Tambah jumlah</string>
+    <string name="line_add_ons">Tambahan</string>
+    <string name="line_note">Catatan (opsional)</string>
+    <string name="remove_item">Hapus item</string>
+    <string name="subtotal">Subtotal</string>
+    <string name="product_discounts">Diskon produk</string>
+    <string name="tax">Pajak</string>
+    <string name="rounding">Pembulatan</string>
+    <string name="total">Total</string>
+
+    <!-- Saved (open) bills and the Bills tab -->
+    <string name="bills_empty">Tidak ada tagihan terbuka.</string>
+    <string name="bill_title">Tagihan #%1$d</string>
+    <string name="bill_table">Meja %1$s</string>
+    <string name="bill_open_failed">Tagihan itu tidak bisa dibuka.</string>
+    <string name="bills_replace_title">Ganti pesanan saat ini?</string>
+    <string name="bills_replace_message">Ada perubahan yang belum disimpan. Membuka tagihan ini akan membuangnya.</string>
+    <string name="open_bill">Buka tagihan</string>
+    <string name="edit_bill">Ubah tagihan</string>
+    <string name="close_bill">Selesai mengubah</string>
+    <string name="save_bill">Simpan tagihan</string>
+    <string name="bill_save_failed">Tagihan tidak bisa disimpan. Coba lagi.</string>
+    <string name="bill_not_open">Tagihan ini sudah dibayar atau dibatalkan, jadi tidak bisa diubah.</string>
+    <string name="close">Tutup</string>
+    <string name="keep_editing">Lanjut mengubah</string>
+    <string name="discard">Buang</string>
+    <string name="discard_changes_title">Buang perubahan Anda?</string>
+    <string name="discard_changes_message">Perubahan pada tagihan ini belum disimpan.</string>
+    <string name="cancel_bill">Batalkan tagihan ini</string>
+    <string name="cancel_bill_title">Batalkan tagihan ini?</string>
+    <string name="cancel_bill_message">Tagihan tetap ada di riwayat dengan status dibatalkan. Tindakan ini tidak dapat diurungkan.</string>
+    <string name="cancel_reason">Alasan</string>
+    <string name="cancel_bill_failed">Tagihan tidak bisa dibatalkan. Coba lagi.</string>
+
+    <!-- Checkout -->
+    <string name="pay">Bayar</string>
+    <string name="checkout_title">Pembayaran</string>
+    <string name="order_discount_label">Diskon pesanan</string>
+    <string name="discount_none">Tanpa diskon</string>
+    <string name="cash_received">Uang diterima</string>
+    <string name="cash_exact">Uang pas</string>
+    <string name="change_label">Kembalian</string>
+    <string name="short_by">Kurang %1$s</string>
+    <string name="confirm_payment">Konfirmasi pembayaran</string>
+    <string name="payment_received">Pembayaran diterima</string>
+    <string name="pay_failed">Pembayaran tidak bisa disimpan, belum ada yang ditagih. Coba lagi.</string>
+
+
+    <!-- Order discounts (the list of named discounts a cashier can apply to a whole order) -->
+    <string name="order_discounts">Diskon pesanan</string>
+    <string name="order_discounts_empty">Belum ada diskon pesanan</string>
+    <string name="add_order_discount">Tambah diskon</string>
+    <string name="edit_order_discount">Ubah diskon</string>
+    <string name="order_discount_name">Nama diskon</string>
+    <string name="order_discount_type_percent">Persen</string>
+    <string name="order_discount_type_amount">Nominal rupiah</string>
+    <string name="order_discount_value">Nilai</string>
+    <string name="order_discount_value_percent">%1$d%%</string>
+    <string name="delete_order_discount_message">Diskon ini akan dihapus. Penjualan sebelumnya tidak terpengaruh.</string>
+
+    <!-- Discount -->
+    <string name="discount_percent">Diskon</string>
+    <string name="discount_percent_hint">Kosongkan atau isi 0 jika tanpa diskon.</string>
+    <string name="discount_start_date">Tanggal mulai</string>
+    <string name="discount_end_date">Tanggal berakhir</string>
+    <string name="date_not_set">belum diatur</string>
+    <string name="clear">Hapus</string>
+    <string name="ok">OK</string>
+    <string name="discount_dates_invalid">Tanggal berakhir tidak boleh sebelum tanggal mulai.</string>
+    <string name="discount_off">Diskon %1$d%%</string>
+
+    <!-- Confirmation when a discount is saved with a missing date. The %s parts are shown in bold red. -->
+    <string name="discount_confirm_title">Periksa tanggal diskon</string>
+    <string name="discount_warn_none">Anda belum mengisi tanggal mulai atau tanggal berakhir. Diskon ini akan berlaku %1$s.</string>
+    <string name="discount_warn_no_end">Anda belum mengisi tanggal berakhir. Diskon ini dimulai pada %1$s dan %2$s.</string>
+    <string name="discount_warn_no_start">Anda belum mengisi tanggal mulai. Diskon ini berlaku %1$s sampai %2$s.</string>
+    <string name="discount_hl_always">setiap hari, mulai sekarang, dan tidak pernah berakhir</string>
+    <string name="discount_hl_never_ends">tidak pernah berakhir</string>
+    <string name="discount_hl_starts_now">mulai sekarang</string>
+    <string name="discount_confirm_question">Apakah Anda ingin menyimpannya seperti ini?</string>
+    <string name="save_anyway">Tetap simpan</string>
+    <string name="go_back">Kembali</string>
+    <string name="discount_warn_end_past">Tanggal berakhir %1$s sudah lewat. Diskon ini %2$s.</string>
+    <string name="discount_hl_never_applies">tidak akan berlaku untuk penjualan apa pun</string>
+
+    <!-- Discount status shown in the product list and the product form. -->
+    <string name="discount_status_scheduled">Diskon %1$d%% mulai %2$s</string>
+    <string name="discount_ends_today">Diskon %1$d%% · berakhir hari ini</string>
+    <string name="discount_ends_tomorrow">Diskon %1$d%% · berakhir besok</string>
+    <string name="discount_ends_in_days">Diskon %1$d%% · berakhir dalam %2$d hari</string>
+    <string name="discount_status_expired">Diskon berakhir %1$s</string>
+
+    <!-- Product photo -->
+    <string name="choose_photo">Pilih foto</string>
+    <string name="change_photo">Ganti foto</string>
+    <string name="remove_photo">Hapus foto</string>
+    <string name="photo_failed">Foto itu tidak bisa dipakai. Coba foto lain.</string>
+
+    <!-- Cash tab: opening cash, expenses and the closing summary -->
+    <string name="tab_cash">Kas</string>
+    <string name="cash_title">Kas</string>
+    <string name="go_to_today">Ke hari ini</string>
+    <string name="day_today_with_date">Hari ini · %1$s</string>
+    <string name="previous_day">Hari sebelumnya</string>
+    <string name="next_day">Hari berikutnya</string>
+    <string name="opening_cash">Modal awal</string>
+    <string name="opening_cash_not_set">Belum diisi. Ketuk untuk mengisinya.</string>
+    <string name="set_opening_cash">Modal awal</string>
+    <string name="closing_title">Uang di laci kas</string>
+    <string name="closing_cash_sales">Penjualan tunai</string>
+    <string name="closing_daily_expenses">Pengeluaran kas harian</string>
+    <string name="closing_expected">Perkiraan uang di laci kas</string>
+    <string name="closing_opening_missing">Modal awal hari ini belum diisi, jadi dihitung Rp 0.</string>
+    <string name="closing_operational">Pengeluaran operasional (tidak dari laci kas)</string>
+
+    <!-- Expenses -->
+    <string name="expenses_title">Pengeluaran</string>
+    <string name="expenses_hint">Ketuk pengeluaran untuk membatalkannya.</string>
+    <string name="expenses_empty">Tidak ada pengeluaran pada hari ini.</string>
+    <string name="add_expense">Tambah pengeluaran</string>
+    <string name="expense_description">Keterangan</string>
+    <string name="expense_amount">Harga satuan</string>
+    <string name="expense_quantity">Jumlah</string>
+    <string name="expense_total">Total %1$s</string>
+    <string name="expense_pool_daily">Kas harian</string>
+    <string name="expense_pool_operational">Operasional</string>
+    <string name="expense_pool_helper">Kas harian dibayar dari laci kas, jadi mengurangi perkiraan uang di laci. Operasional dibayar dengan cara lain dan tidak mengurangi.</string>
+    <string name="expense_no_categories">Tambahkan kategori pengeluaran dulu (Kategori, di kanan atas tab Kas).</string>
+    <string name="expense_cancelled">Dibatalkan</string>
+    <string name="expense_cancel_title">Batalkan pengeluaran ini?</string>
+    <string name="expense_cancel_message">\"%1$s\" (%2$s) tetap ada di daftar, dicoret, dan tidak lagi dihitung. Tindakan ini tidak dapat diurungkan.</string>
+    <string name="expense_cancel_action">Batalkan pengeluaran</string>
+    <string name="expense_keep">Pertahankan pengeluaran</string>
+
+    <!-- Expense categories -->
+    <string name="expense_categories">Kategori</string>
+    <string name="expense_categories_empty">Belum ada kategori pengeluaran</string>
+    <string name="add_expense_category">Tambah kategori</string>
+    <string name="edit_expense_category">Ubah kategori</string>
+    <string name="expense_category_name">Nama kategori</string>
+    <string name="hide_category">Sembunyikan kategori</string>
+    <string name="expense_category_hide_helper_short">Kategori yang disembunyikan tidak lagi tampil di formulir pengeluaran.</string>
+    <string name="expense_category_hide_helper">Kategori yang disembunyikan tidak lagi tampil saat Anda menambah pengeluaran. Pengeluaran sebelumnya tetap memakai kategorinya. Anda bisa menampilkannya kembali nanti lewat \"Tampilkan yang disembunyikan\".</string>
+    <plurals name="hidden_expense_categories_count">
+        <item quantity="other">%1$d kategori disembunyikan</item>
+    </plurals>
+
+    <!-- Settings -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_hint">Nama kafe, logo, pajak, pembulatan, warna</string>
+    <string name="settings_section_cafe">Kafe</string>
+    <string name="settings_section_sales">Penjualan</string>
+    <string name="settings_section_appearance">Tampilan</string>
+    <string name="settings_discard_title">Buang perubahan Anda?</string>
+    <string name="settings_discard_message">Perubahan pada pengaturan belum disimpan.</string>
+    <string name="store_name">Nama kafe</string>
+    <string name="store_address">Alamat</string>
+    <string name="receipt_footer">Catatan kaki struk</string>
+    <string name="receipt_footer_hint">Dicetak di bagian bawah struk, misalnya ucapan terima kasih.</string>
+    <string name="choose_logo">Pilih logo</string>
+    <string name="change_logo">Ganti logo</string>
+    <string name="remove_logo">Hapus logo</string>
+    <string name="logo_failed">Gambar itu tidak bisa dipakai. Coba gambar lain.</string>
+    <string name="tax_switch">Kenakan pajak</string>
+    <string name="tax_switch_hint">Mati secara bawaan. Jika aktif, pajak ditambahkan di atas harga.</string>
+    <string name="tax_percent">Tarif pajak</string>
+    <string name="tax_invalid">Masukkan bilangan bulat dari 1 sampai 100.</string>
+    <string name="rounding_step">Bulatkan total ke atas ke kelipatan terdekat</string>
+    <string name="rounding_none">Tanpa pembulatan</string>
+    <string name="rounding_invalid">Masukkan jumlah dari 1 sampai 100.000.</string>
+    <string name="rounding_example">Contoh: %1$s ditagih menjadi %2$s.</string>
+    <string name="rounding_example_none">Contoh: total ditagih apa adanya, tanpa pembulatan.</string>
+    <string name="accent_title">Warna aksen</string>
+    <string name="accent_default">Otomatis</string>
+    <string name="accent_default_description">Warna otomatis</string>
+    <string name="accent_preview">Pratinjau</string>
+    <string name="accent_teal">Hijau tosca</string>
+    <string name="accent_blue">Biru</string>
+    <string name="accent_indigo">Nila</string>
+    <string name="accent_purple">Ungu</string>
+    <string name="accent_red">Merah</string>
+    <string name="accent_orange">Oranye</string>
+    <string name="accent_brown">Cokelat</string>
+    <string name="accent_green">Hijau</string>
+
+    <!-- Sales history and voiding -->
+    <string name="tab_sales">Penjualan</string>
+    <string name="sales_title">Penjualan</string>
+    <string name="sales_empty">Tidak ada penjualan pada hari ini</string>
+    <string name="back">Kembali</string>
+    <plurals name="sales_count">
+        <item quantity="other">%1$d penjualan</item>
+    </plurals>
+    <plurals name="sales_voided_count">
+        <item quantity="other">%1$d penjualan di-void (tidak dihitung)</item>
+    </plurals>
+    <plurals name="sales_cancelled_count">
+        <item quantity="other">%1$d tagihan dibatalkan sebelum dibayar</item>
+    </plurals>
+    <string name="sale_status_paid">Lunas</string>
+    <string name="sale_status_voided">Void</string>
+    <string name="sale_status_cancelled">Dibatalkan</string>
+    <string name="tax_with_percent">Pajak (%1$d%%)</string>
+    <string name="line_discount_percent">Diskon %1$d%%</string>
+    <string name="void_sale">Void penjualan</string>
+    <string name="void_sale_title">Void penjualan ini?</string>
+    <string name="void_sale_message">Penjualan tetap ada di riwayat, ditandai void. Penjualan ini tidak lagi dihitung dalam kas hari itu, laporan, maupun total. Tindakan ini tidak dapat diurungkan.</string>
+    <string name="void_reason">Alasan (wajib)</string>
+    <string name="void_failed">Penjualan tidak bisa di-void. Coba lagi.</string>
+    <string name="voided_info_title">Void</string>
+    <string name="cancelled_info_title">Dibatalkan sebelum dibayar</string>
+    <string name="void_reason_line">Alasan: %1$s</string>
+    <string name="voided_not_counted">Penjualan ini tidak dihitung dalam kas, laporan, maupun total.</string>
+
+    <!-- Reports and export -->
+    <string name="reports_title">Laporan</string>
+    <string name="range_today">Hari ini</string>
+    <string name="range_yesterday">Kemarin</string>
+    <string name="range_this_week">Minggu ini</string>
+    <string name="range_this_month">Bulan ini</string>
+    <string name="range_custom">Kustom</string>
+    <string name="range_from">Dari: %1$s</string>
+    <string name="range_to">Sampai: %1$s</string>
+    <string name="report_range_span">%1$s – %2$s</string>
+    <string name="report_sales_section">Penjualan</string>
+    <string name="report_sale_count">Jumlah penjualan</string>
+    <string name="report_gross">Penjualan sebelum diskon</string>
+    <string name="report_total">Total</string>
+    <string name="report_average">Rata-rata per penjualan</string>
+    <string name="report_no_sales">Tidak ada penjualan pada rentang ini.</string>
+    <string name="report_voided_note">%1$s di-void (%2$s), tidak dihitung dalam angka ini.</string>
+    <string name="report_voided_section">Penjualan di-void (tidak dihitung)</string>
+    <string name="report_voided_count">%1$d di-void</string>
+    <string name="report_expenses_section">Pengeluaran</string>
+    <string name="report_balance">Saldo</string>
+    <string name="report_balance_short">Penjualan dikurangi pengeluaran</string>
+    <string name="report_balance_hint">Hanya penjualan dan pengeluaran pada rentang ini. Ini bukan angka laba.</string>
+    <string name="report_per_day">Per hari</string>
+    <string name="report_sales_n">%1$d penjualan</string>
+    <string name="report_top_products">Produk terlaris</string>
+    <string name="report_products_empty">Tidak ada produk terjual pada rentang ini.</string>
+    <string name="report_products_more_in_csv">Menampilkan 10 teratas. CSV Produk memuat semuanya.</string>
+    <string name="report_export">Ekspor</string>
+    <string name="export_pdf">Laporan PDF</string>
+    <string name="export_sales_csv">Penjualan (CSV)</string>
+    <string name="export_products_csv">Produk (CSV)</string>
+    <string name="export_expenses_csv">Pengeluaran (CSV)</string>
+    <string name="export_failed">File tidak bisa dibuat. Coba lagi.</string>
+    <string name="export_share_title">Bagikan laporan</string>
+    <string name="report_pdf_title">Laporan penjualan</string>
+</resources>

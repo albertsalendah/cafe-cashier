@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Staff accounts (Menu > Staff accounts). -->
+    <string name="staff_accounts_title">Akun karyawan</string>
+    <string name="staff_accounts_menu_hint">Masuk dengan PIN, karyawan, dan siapa yang menangani tiap tagihan</string>
+    <string name="use_staff_accounts">Gunakan akun karyawan</string>
+    <string name="staff_accounts_explain_off">Semua orang memakai aplikasi tanpa masuk.</string>
+    <string name="staff_accounts_explain_on">Setiap orang masuk dengan PIN masing-masing. Karyawan hanya bisa mencatat pesanan dan mengelola tagihan; Admin bisa melakukan semuanya.</string>
+    <string name="users_section">Pengguna</string>
+    <string name="user_role_admin">Admin</string>
+    <string name="user_role_staff">Karyawan</string>
+    <string name="user_role_deactivated">%1$s · nonaktif</string>
+    <string name="add_user">Tambah pengguna</string>
+    <string name="new_recovery_code">Kode pemulihan baru</string>
+
+    <string name="accounts_setup_title">Siapkan Admin</string>
+    <string name="accounts_setup_intro">Ini adalah akun pemilik (Admin). Pilih nama dan PIN 6 digit. Setelah itu Anda akan mendapat kode pemulihan, untuk berjaga-jaga jika PIN lupa.</string>
+    <string name="accounts_setup_failed">Akun karyawan tidak bisa disiapkan. Coba lagi.</string>
+    <string name="user_dialog_add_title">Tambah pengguna</string>
+    <string name="user_dialog_edit_title">Ubah pengguna</string>
+    <string name="user_name">Nama</string>
+    <string name="user_pin">PIN (6 digit)</string>
+    <string name="user_pin_again">Ulangi PIN</string>
+    <string name="user_set_new_pin">Atur PIN baru</string>
+    <string name="user_error_name">Masukkan nama maksimal 30 karakter.</string>
+    <string name="user_error_name_taken">Pengguna lain sudah memakai nama ini.</string>
+    <string name="user_error_pin">PIN harus 6 digit.</string>
+    <string name="user_error_pin_mismatch">Kedua PIN berbeda.</string>
+    <string name="user_error_last_admin">Harus ada setidaknya satu Admin yang aktif.</string>
+    <string name="deactivate_user">Nonaktifkan pengguna ini</string>
+    <string name="deactivate_help">Pengguna yang dinonaktifkan tidak bisa masuk. Penjualan lamanya tetap memakai namanya.</string>
+    <string name="reactivate_user">Aktifkan kembali</string>
+    <string name="user_deactivated_info">Pengguna ini dinonaktifkan dan tidak bisa masuk.</string>
+
+    <string name="admin_pin_title">Masukkan PIN Admin</string>
+    <string name="admin_pin_turn_off">Mematikan akun karyawan memerlukan PIN Admin.</string>
+    <string name="admin_pin_new_code">Kode pemulihan baru memerlukan PIN Admin. Kode yang lama tidak berlaku lagi.</string>
+    <string name="pin_wrong">PIN salah.</string>
+    <string name="pin_locked">Terlalu banyak percobaan salah. Coba lagi dalam %1$d detik.</string>
+
+    <string name="recovery_title">Kode pemulihan Anda</string>
+    <string name="recovery_explain">Jika PIN Admin terlupa, kode ini adalah jalan untuk masuk kembali. Tulis di kertas atau kirim ke diri sendiri, dan simpan jauh dari perangkat kafe. Kode ini hanya ditampilkan sekali.</string>
+    <string name="recovery_share">Bagikan</string>
+    <string name="recovery_saved">Sudah saya simpan</string>
+    <string name="recovery_share_title">Bagikan kode pemulihan</string>
+    <string name="recovery_share_text">Kode pemulihan Cafe Cashier: %1$s\nSimpan dengan rahasia. Kode ini memungkinkan Anda mengatur PIN Admin yang baru.</string>
+</resources>

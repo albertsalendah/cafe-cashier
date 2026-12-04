@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Lock screen, Lock button and "Forgot PIN?" (staff accounts). -->
+    <string name="lock_who_label">Masuk sebagai</string>
+    <string name="lock_enter_pin">Masukkan PIN Anda</string>
+    <string name="lock_pin_progress">%1$d dari %2$d digit dimasukkan</string>
+    <string name="lock_delete_digit">Hapus digit terakhir</string>
+    <string name="lock_forgot_pin">Lupa PIN?</string>
+    <string name="lock_no_users">Tidak ada pengguna aktif untuk masuk.</string>
+    <string name="lock_button">Kunci</string>
+    <string name="session_user_line">%1$s · %2$s</string>
+
+    <string name="recovery_enter_title">Masukkan kode pemulihan</string>
+    <string name="recovery_enter_help">Ketik kode pemulihan 10 karakter yang ditampilkan saat akun karyawan disiapkan. Setelah itu Anda bisa memilih PIN baru.</string>
+    <string name="recovery_code_label">Kode pemulihan</string>
+    <string name="recovery_code_wrong">Kode itu tidak benar.</string>
+    <string name="recovery_continue">Lanjut</string>
+    <string name="recovery_new_pin_title">Pilih PIN baru</string>
+    <string name="recovery_new_pin_help">Pilih PIN baru untuk %1$s. Anda akan langsung masuk.</string>
+    <string name="recovery_failed">PIN baru tidak bisa diatur. Coba lagi.</string>
+</resources>

@@ -6,6 +6,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -51,7 +53,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.utf16CodePoint
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -167,6 +171,9 @@ private fun Branding(branding: LockBranding) {
 @Composable
 private fun UserPicker(users: List<AppUser>, selected: AppUser, onSelect: (AppUser) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    // The menu is as wide as the card it opens from.
+    var cardWidth by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
     val canPick = users.size > 1
     val content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         Row(
@@ -197,17 +204,30 @@ private fun UserPicker(users: List<AppUser>, selected: AppUser, onSelect: (AppUs
         }
     }
     Box(modifier = Modifier.fillMaxWidth()) {
+        val cardModifier = Modifier
+            .fillMaxWidth()
+            .onSizeChanged { cardWidth = with(density) { it.width.toDp() } }
         if (canPick) {
-            OutlinedCard(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth(), content = content)
+            OutlinedCard(onClick = { expanded = true }, modifier = cardModifier, content = content)
         } else {
-            OutlinedCard(modifier = Modifier.fillMaxWidth(), content = content)
+            OutlinedCard(modifier = cardModifier, content = content)
         }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.width(cardWidth)
+        ) {
             users.forEach { user ->
                 DropdownMenuItem(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     text = {
                         Column {
-                            Text(user.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                user.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Text(
                                 roleLabel(user.role),
                                 style = MaterialTheme.typography.bodySmall,

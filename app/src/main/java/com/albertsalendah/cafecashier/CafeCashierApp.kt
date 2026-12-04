@@ -1,10 +1,12 @@
 package com.albertsalendah.cafecashier
 
 import android.app.Application
+import android.content.Context
 import android.widget.Toast
 import androidx.room.Room
 import com.albertsalendah.cafecashier.data.BackupManager
 import com.albertsalendah.cafecashier.data.DATABASE_FILE_NAME
+import com.albertsalendah.cafecashier.data.LanguageStore
 import com.albertsalendah.cafecashier.data.LastUserStore
 import com.albertsalendah.cafecashier.data.PrefsAttemptStore
 import com.albertsalendah.cafecashier.data.PrefsLastUserStore
@@ -13,6 +15,7 @@ import com.albertsalendah.cafecashier.data.db.AppDatabase
 import com.albertsalendah.cafecashier.data.db.DEFAULT_EXPENSE_CATEGORIES
 import com.albertsalendah.cafecashier.data.db.MIGRATION_1_2
 import com.albertsalendah.cafecashier.data.db.Settings
+import com.albertsalendah.cafecashier.data.withLanguage
 import com.albertsalendah.cafecashier.domain.PinAttempts
 import com.albertsalendah.cafecashier.domain.RestoreOutcome
 import com.albertsalendah.cafecashier.domain.applyStagedRestore
@@ -25,6 +28,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class CafeCashierApp : Application() {
+
+    // The language chosen in Settings (this phone only).
+    val languageStore: LanguageStore by lazy { LanguageStore(this) }
+
+    // Texts the app itself shows (such as the "Backup restored" toast) use the chosen language too.
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base.withLanguage(LanguageStore(base).get()))
+    }
 
     // Created once, on first use. No destructive-migration fallback: the data belongs to the café.
     val database: AppDatabase by lazy {

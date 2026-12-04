@@ -1,5 +1,8 @@
 package com.albertsalendah.cafecashier.ui.settings
-
+//"New day starts at"
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -37,12 +40,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -50,7 +55,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.albertsalendah.cafecashier.CafeCashierApp
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.AppLanguage
 import com.albertsalendah.cafecashier.domain.CalcLine
 import com.albertsalendah.cafecashier.domain.calculateSale
 import com.albertsalendah.cafecashier.domain.contrastingTextColor
@@ -262,6 +269,10 @@ fun SettingsScreen(onDone: () -> Unit) {
                 }
                 AccentPreview(viewModel.accentColor)
 
+                // ---- Language: a setting of this phone, applied at once (not part of Save) ----
+                SectionTitle(stringResource(R.string.language_title))
+                LanguagePicker()
+
                 // ---- Save / Cancel ----
                 Button(
                     onClick = { viewModel.save(onDone) },
@@ -377,4 +388,52 @@ private fun AccentPreview(accent: Int?) {
     } else {
         MaterialTheme(colorScheme = accentColorScheme(accent, isSystemInDarkTheme())) { content() }
     }
+}
+
+// English, Bahasa Indonesia or the phone's own language. Picking one applies at once: the screen is
+// recreated, and what is typed on this form is kept (its state lives in the ViewModel).
+@Composable
+private fun LanguagePicker() {
+    val context = LocalContext.current
+    val store = remember { (context.applicationContext as CafeCashierApp).languageStore }
+    var selected by remember { mutableStateOf(store.get()) }
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        for (option in AppLanguage.entries) {
+            FilterChip(
+                selected = selected == option,
+                onClick = {
+                    if (selected != option) {
+                        store.set(option)
+                        selected = option
+                        context.findActivity()?.recreate()
+                    }
+                },
+                label = {
+                    Text(
+                        stringResource(
+                            when (option) {
+                                AppLanguage.SYSTEM -> R.string.language_system
+                                AppLanguage.ENGLISH -> R.string.language_english
+                                AppLanguage.INDONESIAN -> R.string.language_indonesian
+                            }
+                        )
+                    )
+                }
+            )
+        }
+    }
+    Text(
+        text = stringResource(R.string.language_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
