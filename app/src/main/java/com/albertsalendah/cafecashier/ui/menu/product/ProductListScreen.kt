@@ -44,7 +44,6 @@ import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.components.ProductImage
 import com.albertsalendah.cafecashier.ui.components.ShowHiddenRow
 import com.albertsalendah.cafecashier.ui.formatRupiah
-import com.albertsalendah.cafecashier.ui.todayEpochDay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,7 +59,7 @@ fun ProductListScreen(
     val showHidden by viewModel.showHidden.collectAsStateWithLifecycle()
     val categoryList = categories
     val productList = products
-    val today = remember { todayEpochDay() }
+    val today by viewModel.today.collectAsStateWithLifecycle()
     // The switch only exists while the selected category has hidden products. If the last one is
     // restored while the switch is on, treat it as off.
     val hasHidden = hidden.isNotEmpty()

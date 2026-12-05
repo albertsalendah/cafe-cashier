@@ -1,7 +1,8 @@
 package com.albertsalendah.cafecashier.domain
 
 /**
- * The product discount percent that applies on [todayEpochDay] (the café's local date as an epoch day).
+ * The product discount percent that applies on [todayEpochDay] (the café's business date as an epoch day,
+ * design D8: a promotion that "ends 1 Dec" lasts until the café's day ends, not until midnight).
  * Both ends of the window are inclusive; a missing start or end means that side is open.
  * Returns 0 when there is no discount or today is outside the window.
  */

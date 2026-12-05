@@ -5,6 +5,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.room.Room
 import com.albertsalendah.cafecashier.data.BackupManager
+import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.DATABASE_FILE_NAME
 import com.albertsalendah.cafecashier.data.LanguageStore
 import com.albertsalendah.cafecashier.data.LastUserStore
@@ -38,6 +39,7 @@ class CafeCashierApp : Application() {
     }
 
     // Created once, on first use. No destructive-migration fallback: the data belongs to the café.
+    // Schema v3 has no migration from v2 (no real data yet, H6): a phone with v2 data must be cleared.
     val database: AppDatabase by lazy {
         Room.databaseBuilder(this, AppDatabase::class.java, DATABASE_FILE_NAME)
             .addMigrations(MIGRATION_1_2)
@@ -67,7 +69,10 @@ class CafeCashierApp : Application() {
         PinAttempts(PrefsAttemptStore(this)) { System.currentTimeMillis() }
     }
 
-    private val appScope =CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    // The café's business date (new-day hour from Settings), for every "today" in the app.
+    val businessClock: BusinessClock by lazy { BusinessClock(database.settingsDao().observe(), appScope) }
 
     override fun onCreate() {
         super.onCreate()
@@ -86,6 +91,8 @@ class CafeCashierApp : Application() {
             database.settingsDao().insertIfAbsent(Settings())
             // First run only: add the default expense categories. Does nothing once the table has any row.
             database.expenseCategoryDao().seedIfEmpty(DEFAULT_EXPENSE_CATEGORIES)
+            // Start reading the new-day hour now, so it is known before the first screen asks for "today".
+            businessClock.newDayHour
         }
     }
 

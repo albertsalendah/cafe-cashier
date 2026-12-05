@@ -1,6 +1,5 @@
 package com.albertsalendah.cafecashier.ui
 
-import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -19,8 +18,7 @@ fun epochDayToPickerMillis(epochDay: Long): Long = epochDay * MILLIS_PER_DAY
 // floorDiv (not "/") so dates before 1970 round the right way.
 fun pickerMillisToEpochDay(millis: Long): Long = Math.floorDiv(millis, MILLIS_PER_DAY)
 
-// The café's local date today, as an epoch day. Uses the device clock and time zone.
-fun todayEpochDay(clock: Clock = Clock.systemDefaultZone()): Long = LocalDate.now(clock).toEpochDay()
+// "Today" is the café's business date, not the calendar date: use BusinessClock (design D8).
 
 // 16 Nov 2026
 fun formatEpochDay(epochDay: Long, locale: Locale = Locale.getDefault()): String =

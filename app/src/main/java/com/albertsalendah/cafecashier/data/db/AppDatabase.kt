@@ -15,9 +15,21 @@ import androidx.room.RoomDatabase
         DailyCash::class,
         ExpenseCategory::class,
         Expense::class,
-        AppUser::class
+        AppUser::class,
+        // Schema v3 (findings §8 + design delta), all in one change. There is no 2 -> 3 migration: no real
+        // data exists yet (H6), so test phones are cleared or reinstalled instead.
+        SaleItemOption::class,
+        BillCounter::class,
+        Book::class,
+        CountRecord::class,
+        CashMovement::class,
+        CorrectionEntry::class,
+        Refund::class,
+        AuditEntry::class,
+        SavedCart::class,
+        SavedCartLine::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

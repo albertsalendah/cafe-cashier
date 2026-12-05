@@ -2,6 +2,7 @@ package com.albertsalendah.cafecashier.ui.cash
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.DailyCash
 import com.albertsalendah.cafecashier.data.db.DailyCashDao
 import com.albertsalendah.cafecashier.data.db.Expense
@@ -13,9 +14,6 @@ import com.albertsalendah.cafecashier.data.db.SaleDao
 import com.albertsalendah.cafecashier.domain.DayClosing
 import com.albertsalendah.cafecashier.domain.buildExpense
 import com.albertsalendah.cafecashier.domain.calculateClosing
-import com.albertsalendah.cafecashier.domain.dayRangeMillis
-import java.time.Clock
-import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,11 +41,11 @@ class CashViewModel(
     private val expenseDao: ExpenseDao,
     private val expenseCategoryDao: ExpenseCategoryDao,
     private val saleDao: SaleDao,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val businessClock: BusinessClock
 ) : ViewModel() {
 
-    // The day being looked at (epoch day, café time zone). Starts on today.
-    private val _day = MutableStateFlow(LocalDate.now(clock).toEpochDay())
+    // The business date being looked at (epoch day, design D8). Starts on today.
+    private val _day = MutableStateFlow(businessClock.today())
     val day: StateFlow<Long> = _day.asStateFlow()
 
     // The categories the expense form can pick from (hidden ones are left out). null = still loading.
@@ -57,12 +55,12 @@ class CashViewModel(
     // Rebuilt whenever the day changes, and live: a new payment, expense or opening cash updates it.
     // null = still loading. After a day change this briefly still holds the old day; the screen
     // compares state.day with day and shows the loading spinner until they match.
+    // The day's cash sales are the ones stamped with this business date when paid (like expenses).
     val state: StateFlow<CashUiState?> = _day.flatMapLatest { day ->
-        val range = dayRangeMillis(day, clock.zone)
         combine(
             dailyCashDao.observe(day),
             expenseDao.observeByDay(day),
-            saleDao.observeCashPaidTotal(range.fromMillis, range.toMillis),
+            saleDao.observeCashPaidTotalOnDay(day),
             expenseCategoryDao.observeAll()
         ) { dailyCash, expenses, cashSales, allCategories ->
             val names = allCategories.associate { it.id to it.name }
@@ -75,8 +73,8 @@ class CashViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    // Today in the café's time zone, read fresh each time (the app may stay open past midnight).
-    fun today(): Long = LocalDate.now(clock).toEpochDay()
+    // Today's business date, read fresh each time (the app may stay open past the new-day hour).
+    fun today(): Long = businessClock.today()
 
     fun selectDay(day: Long) {
         _day.value = day

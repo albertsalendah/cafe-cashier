@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.Flow
 data class ExpenseCategory(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
+    // The kind pre-selected in the expense form for this category (Q29). The Admin may change it per expense.
+    val defaultPool: ExpensePool = ExpensePool.DAILY_CASH,
     val archived: Boolean = false
 )
 

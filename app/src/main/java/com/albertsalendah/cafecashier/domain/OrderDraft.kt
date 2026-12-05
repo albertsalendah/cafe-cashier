@@ -15,6 +15,7 @@ data class DraftLine(
     val id: Long,                  // unique inside the draft; lets the cart address one line
     val productId: Long,
     val categoryId: Long,          // the product's category, to offer that category's add-on options
+    val categoryName: String = "", // the category's name when the line was added (saved on the sale line)
     val productName: String,
     val unitPrice: Long,
     val discountPercent: Int,
@@ -27,8 +28,9 @@ data class DraftLine(
 
 /**
  * The order being taken, kept in memory until it is saved as a bill or paid.
- * [saleId] and [createdAt] are set when the draft was opened from a saved (open) bill, so saving
- * again updates that bill instead of creating a second one.
+ * [saleId], [createdAt], [billNumber] and [businessDate] are set when the draft was opened from a saved
+ * (open) bill, so saving again updates that bill instead of creating a second one, and it keeps its
+ * number. A new order has none of them ("New order"); the number is given when it is first saved.
  * Plain data and pure functions, so it can be unit tested without Android.
  */
 data class OrderDraft(
@@ -38,7 +40,9 @@ data class OrderDraft(
     val lines: List<DraftLine> = emptyList(),
     val nextLineId: Long = 1,
     val saleId: Long? = null,
-    val createdAt: Long? = null
+    val createdAt: Long? = null,
+    val billNumber: Int? = null,
+    val businessDate: Long? = null
 ) {
     /** The lines that count (cancelled ones are left out). */
     val activeLines: List<DraftLine> get() = lines.filterNot { it.cancelled }
@@ -55,7 +59,8 @@ data class OrderDraft(
         categoryId: Long,
         name: String,
         unitPrice: Long,
-        discountPercent: Int
+        discountPercent: Int,
+        categoryName: String = ""
     ): OrderDraft {
         val index = lines.indexOfFirst {
             !it.cancelled &&
@@ -74,6 +79,7 @@ data class OrderDraft(
             id = nextLineId,
             productId = productId,
             categoryId = categoryId,
+            categoryName = categoryName,
             productName = name,
             unitPrice = unitPrice,
             discountPercent = discountPercent,
@@ -141,5 +147,6 @@ fun OrderDraft.toCalcLines(): List<CalcLine> =
             quantity = it.quantity,
             discountPercent = it.discountPercent,
             cancelled = it.cancelled
+            // addOnPerUnit stays 0 until add-ons have prices (#13, Phase 7)
         )
     }

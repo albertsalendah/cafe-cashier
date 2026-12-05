@@ -2,6 +2,7 @@ package com.albertsalendah.cafecashier.ui.order
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.Category
 import com.albertsalendah.cafecashier.data.db.CategoryDao
 import com.albertsalendah.cafecashier.data.db.OrderType
@@ -11,9 +12,7 @@ import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.db.SettingsDao
 import com.albertsalendah.cafecashier.domain.OrderDraft
 import com.albertsalendah.cafecashier.domain.SaleAmounts
-import com.albertsalendah.cafecashier.domain.calculateSale
 import com.albertsalendah.cafecashier.domain.effectiveDiscountPercent
-import com.albertsalendah.cafecashier.ui.todayEpochDay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,8 +28,14 @@ class OrderViewModel(
     categoryDao: CategoryDao,
     private val productDao: ProductDao,
     settingsDao: SettingsDao,
-    private val holder: OrderDraftHolder
+    private val holder: OrderDraftHolder,
+    businessClock: BusinessClock
 ) : ViewModel() {
+
+    // Today's business date (design D8), updated when it changes while the screen is open (#31). The
+    // "% off" labels and addProduct both use this one value, so what is shown is what is charged.
+    val today: StateFlow<Long> = businessClock.todayFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, businessClock.today())
 
     // null = still loading.
     val categories: StateFlow<List<Category>?> = categoryDao.observeActive()
@@ -70,7 +75,7 @@ class OrderViewModel(
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
-            calculateSale(emptyList(), null, 0, 1L)
+            SaleAmounts.ZERO
         )
 
     fun selectCategory(id: Long) {
@@ -81,17 +86,18 @@ class OrderViewModel(
         holder.update { it.copy(orderType = type) }
     }
 
-    // Adds one. The discount saved on the line is the one that applies today, by the same window
-    // rule the checkout uses.
+    // Adds one. The discount saved on the line is the one that applies today (business date), by the
+    // same window rule the product list shows. The category name is copied onto the line (Q37).
     fun addProduct(product: Product) {
         val percent = effectiveDiscountPercent(
             product.discountPercent,
             product.discountStartDay,
             product.discountEndDay,
-            todayEpochDay()
+            today.value
         )
+        val categoryName = categories.value?.firstOrNull { it.id == product.categoryId }?.name.orEmpty()
         holder.update {
-            it.addProduct(product.id, product.categoryId, product.name, product.price, percent)
+            it.addProduct(product.id, product.categoryId, product.name, product.price, percent, categoryName)
         }
     }
 

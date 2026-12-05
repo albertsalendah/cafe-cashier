@@ -18,6 +18,10 @@ const val BACKUP_IMAGES_PREFIX = "product_images/"
 /** Version of the zip layout itself. Raise it only if the layout above ever changes. */
 const val BACKUP_FORMAT_VERSION = 1
 
+// The oldest database version this app can open. Schema 3 was made without a migration from 2 (no real
+// data yet, H6), so an older backup would make Room fail at every start: it is refused instead.
+const val OLDEST_RESTORABLE_SCHEMA = 3
+
 /** [schemaVersion] is the Room database version the backup was made with. */
 data class BackupManifest(
     val formatVersion: Int,
@@ -62,7 +66,10 @@ enum class BackupCheck {
     NOT_A_BACKUP,
 
     /** Made by a newer version of the app than this one; restoring could break things. */
-    MADE_BY_NEWER_APP
+    MADE_BY_NEWER_APP,
+
+    /** Made by an old test version whose database this app cannot upgrade (before [OLDEST_RESTORABLE_SCHEMA]). */
+    MADE_BY_OLD_APP
 }
 
 /**
@@ -70,13 +77,15 @@ enum class BackupCheck {
  * [databaseVersion] is the `user_version` read from the database inside the zip (Room stores its
  * schema version there; 0 or less means it is not one of ours). It is checked instead of the
  * manifest's own schema number, because the database file is what actually gets restored.
- * An older backup is fine: Room upgrades it with its migrations when the app opens it.
+ * An older backup is fine as long as Room can upgrade it with its migrations, which is from
+ * [OLDEST_RESTORABLE_SCHEMA] on; anything older is refused.
  */
 fun checkBackup(manifest: BackupManifest?, databaseVersion: Int, currentSchemaVersion: Int): BackupCheck {
     if (manifest == null) return BackupCheck.NOT_A_BACKUP
     if (manifest.formatVersion > BACKUP_FORMAT_VERSION) return BackupCheck.MADE_BY_NEWER_APP
     if (manifest.formatVersion < 1 || databaseVersion <= 0) return BackupCheck.NOT_A_BACKUP
     if (databaseVersion > currentSchemaVersion) return BackupCheck.MADE_BY_NEWER_APP
+    if (databaseVersion < OLDEST_RESTORABLE_SCHEMA) return BackupCheck.MADE_BY_OLD_APP
     return BackupCheck.OK
 }
 

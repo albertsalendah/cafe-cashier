@@ -88,7 +88,7 @@
 
     <!-- Saved (open) bills and the Bills tab -->
     <string name="bills_empty">No open bills.</string>
-    <string name="bill_title">Bill #%1$d</string>
+    <string name="bill_title">Bill %1$s</string>
     <string name="bill_table">Table %1$s</string>
     <string name="bill_open_failed">Couldn\'t open that bill.</string>
     <string name="bills_replace_title">Replace the current order?</string>
@@ -130,8 +130,6 @@
     <string name="add_order_discount">Add discount</string>
     <string name="edit_order_discount">Edit discount</string>
     <string name="order_discount_name">Discount name</string>
-    <string name="order_discount_type_percent">Percent</string>
-    <string name="order_discount_type_amount">Rupiah amount</string>
     <string name="order_discount_value">Value</string>
     <string name="order_discount_value_percent">%1$d%%</string>
     <string name="delete_order_discount_message">This discount will be removed. Past sales are not affected.</string>

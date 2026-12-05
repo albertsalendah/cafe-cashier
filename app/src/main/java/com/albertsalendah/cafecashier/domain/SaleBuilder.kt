@@ -13,23 +13,29 @@ data class SaleWithItems(val sale: Sale, val items: List<SaleItem>)
 /** Add-on names are saved on a line as one text, joined with this (and split again when a bill is reopened). */
 const val ADD_ON_SEPARATOR = ", "
 
+/** The order discount preset chosen at checkout, as it is copied onto the sale. */
+data class AppliedDiscount(val name: String, val percent: Int)
+
 /**
  * Turns the draft into the rows to save.
  *
  * - [cashReceived] == null: an open bill (status OPEN, nothing about payment).
  * - [cashReceived] given: a paid sale (status PAID, paid now, cash, change = received - total).
- * - [amounts], [taxPercent] and [orderDiscount] are what the calculator produced for exactly this
- *   draft; they are copied onto the sale as they are. An open bill has no order discount.
- * - An existing bill keeps its id and creation time; every line keeps its item id (new lines get 0,
- *   which Room replaces with a new id). The sale id on the items is filled in when they are written.
+ * - [amounts] is what the calculator produced for exactly this draft with [pricing] and [discount];
+ *   the amounts and the pricing snapshot are copied onto the sale as they are. An open bill has no
+ *   order discount. [pricingVersion] is Settings.pricingVersion at this moment (design D4).
+ * - An existing bill keeps its id, creation time, bill number and business date; every line keeps its
+ *   item id (new lines get 0, which Room replaces with a new id). The sale id on the items is filled in
+ *   when they are written. A new sale has bill number 0 here: SaleWriteDao.saveSale gives it one.
  * - Cancelled lines are saved as CANCELLED items, so they stay visible in the history.
  * - A table number only counts for Dine In; blank table and customer names are saved as null.
  */
 fun buildSale(
     draft: OrderDraft,
     amounts: SaleAmounts,
-    taxPercent: Int,
-    orderDiscount: CalcOrderDiscount?,
+    pricing: PricingSettings,
+    pricingVersion: Int,
+    discount: AppliedDiscount?,
     now: Long,
     cashReceived: Long? = null
 ): SaleWithItems {
@@ -45,15 +51,23 @@ fun buildSale(
         paymentMethod = if (paid) PaymentMethod.CASH else null,
         cashReceived = cashReceived,
         changeAmount = if (cashReceived != null) cashReceived - amounts.total else null,
+        billNumber = draft.billNumber ?: 0,
+        businessDate = draft.businessDate ?: 0L,
         subtotal = amounts.subtotal,
         productDiscountTotal = amounts.productDiscountTotal,
-        orderDiscountType = orderDiscount?.type,
-        orderDiscountValue = orderDiscount?.value,
+        orderDiscountPercent = discount?.percent,
+        orderDiscountName = discount?.name,
         orderDiscountAmount = amounts.orderDiscountAmount,
-        taxPercent = taxPercent,
+        netAmount = amounts.netAmount,
+        taxPercent = pricing.taxPercent,
+        pricesIncludeTax = pricing.pricesIncludeTax,
         taxAmount = amounts.taxAmount,
+        serviceTaxAmount = amounts.serviceTaxAmount,
+        servicePercent = pricing.servicePercentFor(draft.orderType),
+        serviceAmount = amounts.serviceAmount,
         rounding = amounts.rounding,
-        total = amounts.total
+        total = amounts.total,
+        pricingVersion = pricingVersion
     )
     val items = draft.lines.map { line ->
         SaleItem(
@@ -61,6 +75,7 @@ fun buildSale(
             saleId = draft.saleId ?: 0L,
             productId = line.productId,
             productName = line.productName,
+            categoryName = line.categoryName,
             unitPrice = line.unitPrice,
             discountPercent = line.discountPercent,
             quantity = line.quantity,
@@ -87,6 +102,7 @@ fun draftFromSale(
             id = index + 1L,
             productId = item.productId,
             categoryId = categoryIdByProduct[item.productId] ?: 0L,
+            categoryName = item.categoryName,
             productName = item.productName,
             unitPrice = item.unitPrice,
             discountPercent = item.discountPercent,
@@ -104,7 +120,9 @@ fun draftFromSale(
         lines = lines,
         nextLineId = lines.size + 1L,
         saleId = sale.id,
-        createdAt = sale.createdAt
+        createdAt = sale.createdAt,
+        billNumber = sale.billNumber,
+        businessDate = sale.businessDate
     )
 }
 

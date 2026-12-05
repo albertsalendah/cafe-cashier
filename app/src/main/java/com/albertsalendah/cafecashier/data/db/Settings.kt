@@ -10,19 +10,42 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
+// Rounding of the final total to Settings.roundingStep: up to the next step, to the nearest (half up),
+// or down to the previous step (#18).
+enum class RoundingMode { UP, NEAREST, DOWN }
+
+const val DEFAULT_NEW_DAY_HOUR = 4
+
 @Entity(tableName = "settings")
 data class Settings(
     @PrimaryKey val id: Int = 1,           // single row, always id 1
     val storeName: String = "",
     val address: String = "",
     val receiptFooter: String = "",
-    val taxPercent: Int = 0,               // whole percent
-    val roundingStep: Long = 100,          // rupiah, rounds the final total up
     val logoPath: String? = null,
     val accentColor: Int? = null,          // ARGB
-    // Unused since staff accounts (app_user) replaced the single PIN; kept so the schema stays as it was.
-    val pinHash: String? = null,
-    val pinSalt: String? = null,
+
+    // Pricing (design D1). Everything is off by default, which gives the old behaviour.
+    val taxPercent: Int = 0,               // whole percent, 0 = no tax
+    val pricesIncludeTax: Boolean = false, // true: the tax is inside the menu prices (#14)
+    val servicePercent: Int = 0,           // whole percent, 0 = no service charge (#14)
+    val serviceOnDineIn: Boolean = true,   // the service charge applies to Dine in (takeaway never)
+    val taxOnService: Boolean = false,     // tax is also charged on the service charge
+    val roundingStep: Long = 100,          // rupiah; 1 = no rounding
+    val roundingMode: RoundingMode = RoundingMode.UP,   // #18
+    // Goes up by 1 whenever a pricing setting above is saved with a change (Q47, design D4).
+    val pricingVersion: Int = 0,
+
+    // The hour (0..23, café local time) when a new business day starts (Q18, design D8). Sales before
+    // it count on the previous date. It never closes or blocks anything.
+    val newDayHour: Int = DEFAULT_NEW_DAY_HOUR,
+
+    // Books and counts (Phase 4).
+    val handoverEnabled: Boolean = true,   // count and accept the drawer when a different cashier starts
+    val countTolerance: Long = 0,          // rupiah; a count difference above this needs a note
+
+    // Idle lock (Phase 5, #8/Q54): minutes without use before the app locks; 0 = off.
+    val idleLockMinutes: Int = 0,
 
     // Staff accounts: off = the app opens straight away, as before.
     @ColumnInfo(defaultValue = "0") val accountsEnabled: Boolean = false,

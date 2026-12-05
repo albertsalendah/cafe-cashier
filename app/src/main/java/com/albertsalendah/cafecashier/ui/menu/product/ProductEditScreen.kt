@@ -61,7 +61,6 @@ import com.albertsalendah.cafecashier.ui.components.ThousandsVisualTransformatio
 import com.albertsalendah.cafecashier.ui.epochDayToPickerMillis
 import com.albertsalendah.cafecashier.ui.formatEpochDay
 import com.albertsalendah.cafecashier.ui.pickerMillisToEpochDay
-import com.albertsalendah.cafecashier.ui.todayEpochDay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +78,8 @@ fun ProductEditScreen(
                     categoryDao = app.database.categoryDao(),
                     productId = productId,
                     initialCategoryId = initialCategoryId,
-                    imageStore = app.imageStore
+                    imageStore = app.imageStore,
+                    businessClock = app.businessClock
                 )
             }
         }
@@ -91,7 +91,7 @@ fun ProductEditScreen(
     var showDateConfirm by rememberSaveable { mutableStateOf(false) }
     // Which date picker is open: "start", "end" or none.
     var pickerFor by rememberSaveable { mutableStateOf<String?>(null) }
-    val today = remember { todayEpochDay() }
+    val today by viewModel.today.collectAsStateWithLifecycle()
 
     // The system photo picker: no storage permission needed, the user just picks one picture.
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->

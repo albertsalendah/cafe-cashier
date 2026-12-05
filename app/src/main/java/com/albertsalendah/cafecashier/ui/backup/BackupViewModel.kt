@@ -62,6 +62,7 @@ class BackupViewModel(private val backupManager: BackupManager) : ViewModel() {
 
                 RestoreStage.NotABackup -> R.string.backup_not_a_backup
                 RestoreStage.MadeByNewerApp -> R.string.backup_newer_app
+                RestoreStage.MadeByOldApp -> R.string.backup_too_old
                 RestoreStage.Failed -> R.string.backup_unreadable
             }
             busy = false

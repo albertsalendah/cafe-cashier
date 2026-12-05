@@ -3,16 +3,19 @@ package com.albertsalendah.cafecashier.ui.order
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.OrderDiscount
 import com.albertsalendah.cafecashier.data.db.OrderDiscountDao
 import com.albertsalendah.cafecashier.data.db.SaleWriteDao
 import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.db.SettingsDao
-import com.albertsalendah.cafecashier.domain.CalcOrderDiscount
+import com.albertsalendah.cafecashier.domain.AppliedDiscount
 import com.albertsalendah.cafecashier.domain.OrderDraft
+import com.albertsalendah.cafecashier.domain.PricingSettings
 import com.albertsalendah.cafecashier.domain.SaleAmounts
 import com.albertsalendah.cafecashier.domain.buildSale
 import com.albertsalendah.cafecashier.domain.calculateSale
+import com.albertsalendah.cafecashier.domain.pricing
 import com.albertsalendah.cafecashier.domain.toCalcLines
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,7 +45,8 @@ class CheckoutViewModel(
     private val settingsDao: SettingsDao,
     private val orderDiscountDao: OrderDiscountDao,
     private val saleWriteDao: SaleWriteDao,
-    private val holder: OrderDraftHolder
+    private val holder: OrderDraftHolder,
+    private val businessClock: BusinessClock
 ) : ViewModel() {
 
     val draft: StateFlow<OrderDraft> = holder.draft
@@ -59,14 +63,15 @@ class CheckoutViewModel(
         holder.draft,
         settingsDao.observe(),
         combine(discounts, _selectedDiscountId) { list, id ->
-            list?.firstOrNull { it.id == id }?.let { CalcOrderDiscount(it.type, it.value) }
+            list?.firstOrNull { it.id == id }?.percent
         }
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), calculateSale(emptyList(), null, 0, 1L))
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SaleAmounts.ZERO)
 
-    // The tax rate shown next to the tax amount: "Tax (10%)". Same settings row the amounts use.
-    val taxPercent: StateFlow<Int> = settingsDao.observe()
-        .map { it?.taxPercent ?: 0 }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    // The pricing settings, for the labels next to the amounts: "Tax (10%)", "Service (5%)". Same settings
+    // row the amounts use.
+    val pricing: StateFlow<PricingSettings> = settingsDao.observe()
+        .map { (it ?: Settings()).pricing() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PricingSettings())
 
     // What was typed in the cash field: digits only.
     private val _cashText = MutableStateFlow("")
@@ -104,13 +109,14 @@ class CheckoutViewModel(
         viewModelScope.launch {
             try {
                 val s = settingsDao.get() ?: Settings()
+                val pricing = s.pricing()
                 // Read straight from the database, not from the screen's state.
                 val chosenId = _selectedDiscountId.value
                 val discount = orderDiscountDao.observeAll().first()
                     .firstOrNull { it.id == chosenId }
-                    ?.let { CalcOrderDiscount(it.type, it.value) }
+                    ?.let { AppliedDiscount(it.name, it.percent) }
                 // Recompute from the very draft being saved, so what is stored is what was calculated.
-                val finalAmounts = calculateSale(current.toCalcLines(), discount, s.taxPercent, s.roundingStep)
+                val finalAmounts = calculateSale(current.toCalcLines(), discount?.percent, current.orderType, pricing)
                 if (cash < finalAmounts.total) {
                     _payState.value = PayState.Editing
                     return@launch
@@ -118,12 +124,13 @@ class CheckoutViewModel(
                 val built = buildSale(
                     draft = current,
                     amounts = finalAmounts,
-                    taxPercent = s.taxPercent,
-                    orderDiscount = discount,
-                    now = System.currentTimeMillis(),
+                    pricing = pricing,
+                    pricingVersion = s.pricingVersion,
+                    discount = discount,
+                    now = businessClock.now(),
                     cashReceived = cash
                 )
-                val id = saleWriteDao.saveSale(built.sale, built.items)
+                val id = saleWriteDao.saveSale(built.sale, built.items, businessClock.today())
                 if (id == null) {
                     _messages.tryEmit(R.string.bill_not_open)
                     _payState.value = PayState.Editing

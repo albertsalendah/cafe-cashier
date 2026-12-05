@@ -40,6 +40,9 @@ sealed interface RestoreStage {
     /** Made by a newer version of the app. */
     data object MadeByNewerApp : RestoreStage
 
+    /** Made by an old test version whose database cannot be upgraded. */
+    data object MadeByOldApp : RestoreStage
+
     /** The file could not be read or unzipped (damaged zip, too big, phone out of space...). */
     data object Failed : RestoreStage
 }
@@ -125,6 +128,11 @@ class BackupManager(
                 BackupCheck.MADE_BY_NEWER_APP -> {
                     discardStaged()
                     RestoreStage.MadeByNewerApp
+                }
+
+                BackupCheck.MADE_BY_OLD_APP -> {
+                    discardStaged()
+                    RestoreStage.MadeByOldApp
                 }
             }
         } catch (e: BackupTooLargeException) {

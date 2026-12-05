@@ -2,13 +2,11 @@ package com.albertsalendah.cafecashier.ui.menu.discount
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,29 +18,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.albertsalendah.cafecashier.R
-import com.albertsalendah.cafecashier.data.db.DiscountType
-import com.albertsalendah.cafecashier.ui.components.ThousandsVisualTransformation
 
-// Add or edit an order discount: a name, a type (percent or rupiah amount) and a value.
+// Add or edit an order discount: a name and a percent (presets are percent only, #7/#23).
 // Same structure as NameDialog; [extra] sits under the fields, for the Delete button when editing.
 @Composable
 fun OrderDiscountDialog(
     title: String,
     initialName: String,
-    initialType: DiscountType,
-    initialValue: Long?,
-    onSave: (name: String, type: DiscountType, value: Long) -> Unit,
+    initialPercent: Int?,
+    onSave: (name: String, percent: Int) -> Unit,
     onDismiss: () -> Unit,
     extra: (@Composable () -> Unit)? = null
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
-    var isPercent by rememberSaveable { mutableStateOf(initialType == DiscountType.PERCENT) }
-    var valueText by rememberSaveable { mutableStateOf(initialValue?.toString() ?: "") }
+    var valueText by rememberSaveable { mutableStateOf(initialPercent?.toString() ?: "") }
 
-    val value = valueText.toLongOrNull() ?: 0L
+    val value = valueText.toIntOrNull() ?: 0
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -60,35 +53,13 @@ fun OrderDiscountDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = isPercent,
-                        onClick = {
-                            isPercent = true
-                            valueText = cleanValueText(valueText, percent = true)
-                        },
-                        label = { Text(stringResource(R.string.order_discount_type_percent)) }
-                    )
-                    FilterChip(
-                        selected = !isPercent,
-                        onClick = {
-                            isPercent = false
-                            valueText = cleanValueText(valueText, percent = false)
-                        },
-                        label = { Text(stringResource(R.string.order_discount_type_amount)) }
-                    )
-                }
-
                 OutlinedTextField(
                     value = valueText,
-                    onValueChange = { valueText = cleanValueText(it, isPercent) },
+                    onValueChange = { valueText = cleanPercentText(it) },
                     singleLine = true,
                     label = { Text(stringResource(R.string.order_discount_value)) },
-                    prefix = if (isPercent) null else ({ Text("Rp ") }),
-                    suffix = if (isPercent) ({ Text("%") }) else null,
+                    suffix = { Text("%") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    // Thousand separators only for a rupiah amount; the stored text stays plain digits.
-                    visualTransformation = if (isPercent) VisualTransformation.None else ThousandsVisualTransformation,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -98,8 +69,8 @@ fun OrderDiscountDialog(
         confirmButton = {
             // Save stays disabled for a blank name or a value of 0.
             TextButton(
-                onClick = { onSave(name, if (isPercent) DiscountType.PERCENT else DiscountType.AMOUNT, value) },
-                enabled = name.isNotBlank() && value > 0L
+                onClick = { onSave(name, value) },
+                enabled = name.isNotBlank() && value > 0
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
@@ -108,8 +79,8 @@ fun OrderDiscountDialog(
     )
 }
 
-// Digits only, no leading zeros. A percent is limited to 100 (so 3 digits); an amount to 12 digits.
-private fun cleanValueText(raw: String, percent: Boolean): String {
-    val digits = raw.filter { it.isDigit() }.trimStart('0').take(if (percent) 3 else 12)
-    return if (percent && (digits.toIntOrNull() ?: 0) > 100) "100" else digits
+// Digits only, no leading zeros, at most 100.
+private fun cleanPercentText(raw: String): String {
+    val digits = raw.filter { it.isDigit() }.trimStart('0').take(3)
+    return if ((digits.toIntOrNull() ?: 0) > 100) "100" else digits
 }

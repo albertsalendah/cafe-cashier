@@ -29,10 +29,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
-import com.albertsalendah.cafecashier.data.db.DiscountType
 import com.albertsalendah.cafecashier.data.db.OrderDiscount
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
-import com.albertsalendah.cafecashier.ui.formatRupiah
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,10 +90,9 @@ fun OrderDiscountListScreen() {
         OrderDiscountDialog(
             title = stringResource(R.string.add_order_discount),
             initialName = "",
-            initialType = DiscountType.PERCENT,
-            initialValue = null,
-            onSave = { name, type, value ->
-                viewModel.add(name, type, value)
+            initialPercent = null,
+            onSave = { name, percent ->
+                viewModel.add(name, percent)
                 showAdd = false
             },
             onDismiss = { showAdd = false }
@@ -106,10 +103,9 @@ fun OrderDiscountListScreen() {
         OrderDiscountDialog(
             title = stringResource(R.string.edit_order_discount),
             initialName = discount.name,
-            initialType = discount.type,
-            initialValue = discount.value,
-            onSave = { name, type, value ->
-                viewModel.update(discount, name, type, value)
+            initialPercent = discount.percent,
+            onSave = { name, percent ->
+                viewModel.update(discount, name, percent)
                 editingId = null
             },
             onDismiss = { editingId = null },
@@ -141,9 +137,7 @@ fun OrderDiscountListScreen() {
     }
 }
 
-// "10%" for a percent discount, "Rp 5.000" for a rupiah amount.
+// "10%"
 @Composable
-private fun discountValueText(discount: OrderDiscount): String = when (discount.type) {
-    DiscountType.PERCENT -> stringResource(R.string.order_discount_value_percent, discount.value.toInt())
-    DiscountType.AMOUNT -> formatRupiah(discount.value)
-}
+private fun discountValueText(discount: OrderDiscount): String =
+    stringResource(R.string.order_discount_value_percent, discount.percent)

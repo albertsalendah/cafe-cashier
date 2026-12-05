@@ -30,7 +30,8 @@ data class Product(
     val imagePath: String? = null,         // file path in app storage
     val discountPercent: Int = 0,          // whole percent, 0 = no discount
     val discountStartDay: Long? = null,    // epoch day, inclusive
-    val discountEndDay: Long? = null,      // epoch day, inclusive
+    val discountEndDay: Long? = null,      // epoch day, inclusive (business date, design D8)
+    val sortOrder: Int = 0,                // manual order in the menu (#25, Phase 7); ties sort by name
     val archived: Boolean = false
 )
 

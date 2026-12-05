@@ -51,6 +51,8 @@ import com.albertsalendah.cafecashier.domain.historyStatus
 import com.albertsalendah.cafecashier.domain.lineNetAmount
 import com.albertsalendah.cafecashier.ui.formatBillTime
 import com.albertsalendah.cafecashier.ui.formatRupiah
+import com.albertsalendah.cafecashier.ui.order.amountTexts
+import com.albertsalendah.cafecashier.ui.order.billTitle
 import com.albertsalendah.cafecashier.ui.order.orderTypeLabel
 import java.time.LocalDate
 
@@ -91,7 +93,7 @@ fun SaleDetailScreen(saleId: Long, onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(state?.sale?.let { stringResource(R.string.bill_title, it.id) } ?: "") },
+                title = { Text(state?.sale?.let { billTitle(it) } ?: "") },
                 navigationIcon = {
                     TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
                 }
@@ -252,26 +254,17 @@ private fun LineRow(item: SaleItem) {
 private fun Amounts(sale: Sale, voided: Boolean) {
     val strike = if (voided) TextDecoration.LineThrough else null
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        AmountLine(stringResource(R.string.subtotal), formatRupiah(sale.subtotal))
-        if (sale.productDiscountTotal > 0) {
-            AmountLine(stringResource(R.string.product_discounts), "-" + formatRupiah(sale.productDiscountTotal))
-        }
-        if (sale.orderDiscountAmount > 0) {
-            AmountLine(stringResource(R.string.order_discount_label), "-" + formatRupiah(sale.orderDiscountAmount))
-        }
-        if (sale.taxAmount > 0) {
-            AmountLine(stringResource(R.string.tax_with_percent, sale.taxPercent), formatRupiah(sale.taxAmount))
-        }
-        if (sale.rounding != 0L) {
-            val sign = if (sale.rounding > 0) "+" else "-"
-            AmountLine(stringResource(R.string.rounding), sign + formatRupiah(kotlin.math.abs(sale.rounding)))
-        }
+        val amountRows = amountTexts(sale)
+        amountRows.rows.forEach { (label, value) -> AmountLine(label, value) }
         AmountLine(
             label = stringResource(R.string.total),
             value = formatRupiah(sale.total),
             bold = true,
             strike = strike
         )
+        amountRows.includedTaxNote?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         val received = sale.cashReceived
         if (received != null) {
             AmountLine(stringResource(R.string.cash_received), formatRupiah(received))

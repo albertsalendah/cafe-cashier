@@ -1,10 +1,10 @@
 package com.albertsalendah.cafecashier.ui.order
 
 import com.albertsalendah.cafecashier.data.db.Settings
-import com.albertsalendah.cafecashier.domain.CalcOrderDiscount
 import com.albertsalendah.cafecashier.domain.OrderDraft
 import com.albertsalendah.cafecashier.domain.SaleAmounts
 import com.albertsalendah.cafecashier.domain.calculateSale
+import com.albertsalendah.cafecashier.domain.pricing
 import com.albertsalendah.cafecashier.domain.toCalcLines
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,21 +49,21 @@ class OrderDraftHolder {
 }
 
 // The amounts for the draft, recomputed with calculateSale whenever the draft, the settings or the
-// chosen order discount change. Tax and rounding come from Settings (a missing row counts as the
-// defaults). The cart passes no order discount: it is chosen at checkout.
+// chosen order discount percent change. The pricing settings come from Settings (a missing row counts
+// as the defaults). The cart passes no order discount: it is chosen at checkout.
 fun orderAmounts(
     draft: Flow<OrderDraft>,
     settings: Flow<Settings?>,
-    orderDiscount: Flow<CalcOrderDiscount?>? = null
+    orderDiscountPercent: Flow<Int?>? = null
 ): Flow<SaleAmounts> {
-    val discount: Flow<CalcOrderDiscount?> = orderDiscount ?: MutableStateFlow<CalcOrderDiscount?>(null)
+    val discount: Flow<Int?> = orderDiscountPercent ?: MutableStateFlow<Int?>(null)
     return combine(draft, settings, discount) { currentDraft, currentSettings, currentDiscount ->
         val s = currentSettings ?: Settings()
         calculateSale(
             lines = currentDraft.toCalcLines(),
-            orderDiscount = currentDiscount,
-            taxPercent = s.taxPercent,
-            roundingStep = s.roundingStep
+            orderDiscountPercent = currentDiscount,
+            orderType = currentDraft.orderType,
+            pricing = s.pricing()
         )
     }
 }

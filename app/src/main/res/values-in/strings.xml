@@ -85,7 +85,7 @@
 
     <!-- Saved (open) bills and the Bills tab -->
     <string name="bills_empty">Tidak ada tagihan terbuka.</string>
-    <string name="bill_title">Tagihan #%1$d</string>
+    <string name="bill_title">Tagihan %1$s</string>
     <string name="bill_table">Meja %1$s</string>
     <string name="bill_open_failed">Tagihan itu tidak bisa dibuka.</string>
     <string name="bills_replace_title">Ganti pesanan saat ini?</string>
@@ -127,8 +127,6 @@
     <string name="add_order_discount">Tambah diskon</string>
     <string name="edit_order_discount">Ubah diskon</string>
     <string name="order_discount_name">Nama diskon</string>
-    <string name="order_discount_type_percent">Persen</string>
-    <string name="order_discount_type_amount">Nominal rupiah</string>
     <string name="order_discount_value">Nilai</string>
     <string name="order_discount_value_percent">%1$d%%</string>
     <string name="delete_order_discount_message">Diskon ini akan dihapus. Penjualan sebelumnya tidak terpengaruh.</string>

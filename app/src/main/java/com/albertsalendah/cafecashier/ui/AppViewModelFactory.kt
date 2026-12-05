@@ -35,7 +35,7 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
             CategoryListViewModel(app.database.categoryDao(), app.database.productDao()) as T
 
         modelClass.isAssignableFrom(ProductListViewModel::class.java) ->
-            ProductListViewModel(app.database.categoryDao(), app.database.productDao()) as T
+            ProductListViewModel(app.database.categoryDao(), app.database.productDao(), app.businessClock) as T
 
         modelClass.isAssignableFrom(AddOnListViewModel::class.java) ->
             AddOnListViewModel(app.database.categoryDao(), app.database.addOnOptionDao()) as T
@@ -48,7 +48,8 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.categoryDao(),
                 app.database.productDao(),
                 app.database.settingsDao(),
-                app.orderDraftHolder
+                app.orderDraftHolder,
+                app.businessClock
             ) as T
 
         modelClass.isAssignableFrom(CartViewModel::class.java) ->
@@ -56,7 +57,8 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.settingsDao(),
                 app.database.addOnOptionDao(),
                 app.database.saleWriteDao(),
-                app.orderDraftHolder
+                app.orderDraftHolder,
+                app.businessClock
             ) as T
 
         modelClass.isAssignableFrom(CheckoutViewModel::class.java) ->
@@ -64,7 +66,8 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.settingsDao(),
                 app.database.orderDiscountDao(),
                 app.database.saleWriteDao(),
-                app.orderDraftHolder
+                app.orderDraftHolder,
+                app.businessClock
             ) as T
 
         modelClass.isAssignableFrom(BillsViewModel::class.java) ->
@@ -80,14 +83,15 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.dailyCashDao(),
                 app.database.expenseDao(),
                 app.database.expenseCategoryDao(),
-                app.database.saleDao()
+                app.database.saleDao(),
+                app.businessClock
             ) as T
 
         modelClass.isAssignableFrom(ExpenseCategoryListViewModel::class.java) ->
             ExpenseCategoryListViewModel(app.database.expenseCategoryDao()) as T
 
         modelClass.isAssignableFrom(SalesViewModel::class.java) ->
-            SalesViewModel(app.database.saleDao()) as T
+            SalesViewModel(app.database.saleDao(), app.businessClock) as T
 
         modelClass.isAssignableFrom(ReportsViewModel::class.java) ->
             ReportsViewModel(
@@ -95,7 +99,8 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.saleItemDao(),
                 app.database.expenseDao(),
                 app.database.expenseCategoryDao(),
-                app.database.settingsDao()
+                app.database.settingsDao(),
+                app.businessClock
             ) as T
 
         modelClass.isAssignableFrom(SettingsViewModel::class.java) ->

@@ -20,7 +20,19 @@ data class AppUser(
     val pinHash: String,
     val pinSalt: String,
     val active: Boolean = true,
-    val createdAt: Long                     // epoch millis
+    val createdAt: Long,                    // epoch millis
+
+    // Per-person switches for staff (tier 2, Phase 1). An Admin can do all of it anyway.
+    // A cap of null while its switch is on means a deliberate "No limit" (the form makes the Admin
+    // choose that, with a warning); caps are whole rupiah or whole percent and always > 0 otherwise.
+    val canOpenBook: Boolean = true,
+    val canAddExpense: Boolean = false,         // drawer expenses only
+    val expenseCapEach: Long? = null,           // max for one expense
+    val expenseCapPerBook: Long? = null,        // max total of their expenses in one book
+    val canApplyDiscount: Boolean = false,
+    val discountCapPercent: Int? = null,        // highest preset percent they may choose
+    val discountCapPerBook: Long? = null,       // max total of their order discounts in one book (H3)
+    val canCloseBook: Boolean = false           // no cap (Q18)
 )
 
 /** Who did something, as saved on a sale: the id for linking and the name as it was at that moment. */

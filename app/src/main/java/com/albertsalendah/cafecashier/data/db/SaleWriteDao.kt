@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 
 // Writes a sale together with its lines, all or nothing. An abstract class (not an interface like
 // SaleDao) so that saveSale and cancelOpenSale can be @Transaction methods with a body, the same
@@ -30,20 +31,54 @@ abstract class SaleWriteDao {
     @Update
     abstract suspend fun updateItems(items: List<SaleItem>)
 
+    @Query("SELECT lastNumber FROM bill_counter WHERE businessDate = :businessDate")
+    abstract suspend fun lastBillNumber(businessDate: Long): Int?
+
+    @Upsert
+    abstract suspend fun upsertBillCounter(counter: BillCounter)
+
     // Saves a bill or a payment. [sale].id == 0 inserts a new sale with its lines; otherwise the
     // existing sale and its lines are updated (lines with id 0 are new ones), but only while that
     // sale is still OPEN. Returns the sale id, or null (nothing changed) if the sale is no longer
     // open, for example already paid or cancelled.
+    //
+    // Bill number (design D2): a new sale gets the next number of [businessDate] (the business date
+    // right now), counted in bill_counter inside this same transaction, so two saves can never get the
+    // same number and a number is never reused (a cancelled or voided bill keeps its own). An update
+    // never touches the number, the business date or who created the sale, whatever [sale] says.
+    //
+    // Day it counts on: when [sale] is PAID (a direct payment or paying a saved bill), [businessDate] is
+    // also stamped as its paidBusinessDate, so Sales, Cash and Reports count it on that day for good.
     @Transaction
-    open suspend fun saveSale(sale: Sale, items: List<SaleItem>): Long? {
+    open suspend fun saveSale(sale: Sale, items: List<SaleItem>, businessDate: Long): Long? {
         if (sale.id == 0L) {
-            val id = insertSale(sale)
+            val number = (lastBillNumber(businessDate) ?: 0) + 1
+            upsertBillCounter(BillCounter(businessDate = businessDate, lastNumber = number))
+            val id = insertSale(
+                sale.copy(
+                    billNumber = number,
+                    businessDate = businessDate,
+                    paidBusinessDate = if (sale.status == SaleStatus.PAID) businessDate else null,
+                    cancelledBusinessDate = null
+                )
+            )
             insertItems(items.map { it.copy(id = 0L, saleId = id) })
             return id
         }
         val existing = getSale(sale.id) ?: return null
         if (existing.status != SaleStatus.OPEN) return null
-        updateSale(sale)
+        updateSale(
+            sale.copy(
+                billNumber = existing.billNumber,
+                businessDate = existing.businessDate,
+                createdAt = existing.createdAt,
+                createdById = existing.createdById,
+                createdByName = existing.createdByName,
+                carriedFromBookId = existing.carriedFromBookId,
+                paidBusinessDate = if (sale.status == SaleStatus.PAID) businessDate else null,
+                cancelledBusinessDate = null
+            )
+        )
         val (saved, added) = items.partition { it.id != 0L }
         updateItems(saved.map { it.copy(saleId = sale.id) })
         insertItems(added.map { it.copy(saleId = sale.id) })
@@ -51,16 +86,24 @@ abstract class SaleWriteDao {
     }
 
     // Cancels an open bill: status CANCELLED with the reason and time (and who did it, if known).
+    // [businessDate] (the business date right now) is stamped as the day the cancel shows on in Sales.
     // Its lines and amounts stay as they were last saved. Returns false (nothing changed) if the
     // sale is not open.
     @Transaction
-    open suspend fun cancelOpenSale(saleId: Long, reason: String, now: Long, by: Actor? = null): Boolean {
+    open suspend fun cancelOpenSale(
+        saleId: Long,
+        reason: String,
+        now: Long,
+        businessDate: Long,
+        by: Actor? = null
+    ): Boolean {
         val existing = getSale(saleId) ?: return false
         if (existing.status != SaleStatus.OPEN) return false
         updateSale(
             existing.copy(
                 status = SaleStatus.CANCELLED,
                 cancelledAt = now,
+                cancelledBusinessDate = businessDate,
                 cancelReason = reason,
                 cancelledById = by?.id,
                 cancelledByName = by?.name
@@ -72,6 +115,7 @@ abstract class SaleWriteDao {
     // Voids a PAID sale: status CANCELLED with the reason and time. Its paid time, payment details,
     // lines and amounts stay as they were, so the history still shows what was voided and when it was
     // paid. Every sum only counts PAID sales, so it drops out of the cash and the reports by itself.
+    // It stays listed on the day it was paid (paidBusinessDate is kept).
     // Returns false (nothing changed) if the sale is not PAID, so a second tap can't void it twice.
     @Transaction
     open suspend fun voidPaidSale(saleId: Long, reason: String, now: Long, by: Actor? = null): Boolean {

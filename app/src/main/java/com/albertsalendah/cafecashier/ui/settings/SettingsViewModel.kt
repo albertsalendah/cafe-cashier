@@ -7,9 +7,11 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.ProductImageStore
+import com.albertsalendah.cafecashier.data.db.DEFAULT_NEW_DAY_HOUR
 import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.db.SettingsDao
 import com.albertsalendah.cafecashier.domain.parseRoundingStep
+import com.albertsalendah.cafecashier.domain.pricingChanged
 import com.albertsalendah.cafecashier.domain.parseTaxPercent
 import com.albertsalendah.cafecashier.ui.cleanAmountDigits
 import java.io.File
@@ -43,6 +45,8 @@ class SettingsViewModel(
         private set
     var roundingText by mutableStateOf("")
         private set
+    var newDayHour by mutableStateOf(DEFAULT_NEW_DAY_HOUR)
+        private set
 
     var accentColor by mutableStateOf<Int?>(null)
         private set
@@ -72,6 +76,7 @@ class SettingsViewModel(
             taxEnabled = s.taxPercent > 0
             taxText = if (s.taxPercent > 0) s.taxPercent.toString() else ""
             roundingText = s.roundingStep.toString()
+            newDayHour = s.newDayHour
             accentColor = s.accentColor
             logoName = s.logoPath
             ready = true
@@ -96,6 +101,7 @@ class SettingsViewModel(
                 taxEnabled != (original.taxPercent > 0) ||
                 (if (taxEnabled) taxText else "") != (if (original.taxPercent > 0) original.taxPercent.toString() else "") ||
                 roundingText != original.roundingStep.toString() ||
+                newDayHour != original.newDayHour ||
                 accentColor != original.accentColor ||
                 logoName != original.logoPath
             )
@@ -122,6 +128,10 @@ class SettingsViewModel(
 
     fun onRoundingChange(value: String) {
         roundingText = cleanAmountDigits(value, maxDigits = 6)
+    }
+
+    fun onNewDayHourChange(hour: Int) {
+        newDayHour = hour.coerceIn(0, 23)
     }
 
     fun onAccentChange(argb: Int?) {
@@ -169,17 +179,19 @@ class SettingsViewModel(
         saving = true
         viewModelScope.launch {
             val current = settingsDao.get() ?: Settings()
-            settingsDao.upsert(
-                current.copy(
-                    storeName = storeName.trim(),
-                    address = address.trim(),
-                    receiptFooter = receiptFooter.trim(),
-                    taxPercent = tax,
-                    roundingStep = step,
-                    logoPath = logoName,
-                    accentColor = accentColor
-                )
+            val updated = current.copy(
+                storeName = storeName.trim(),
+                address = address.trim(),
+                receiptFooter = receiptFooter.trim(),
+                taxPercent = tax,
+                roundingStep = step,
+                newDayHour = newDayHour,
+                logoPath = logoName,
+                accentColor = accentColor
             )
+            // A pricing change marks the open bills "amount may change at payment" (design D4).
+            val version = if (pricingChanged(current, updated)) current.pricingVersion + 1 else current.pricingVersion
+            settingsDao.upsert(updated.copy(pricingVersion = version))
             savedOk = true
             // The logo that was replaced or removed is no longer used, and neither is a picture
             // picked along the way that is not the final one.

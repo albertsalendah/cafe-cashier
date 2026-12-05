@@ -2,6 +2,7 @@ package com.albertsalendah.cafecashier.ui.menu.product
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.Category
 import com.albertsalendah.cafecashier.data.db.CategoryDao
 import com.albertsalendah.cafecashier.data.db.Product
@@ -20,8 +21,13 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProductListViewModel(
     categoryDao: CategoryDao,
-    private val productDao: ProductDao
+    private val productDao: ProductDao,
+    businessClock: BusinessClock
 ) : ViewModel() {
+
+    // Today's business date (design D8), updated if it changes while the screen is open (#31).
+    val today: StateFlow<Long> = businessClock.todayFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), businessClock.today())
 
     // null = still loading.
     val categories: StateFlow<List<Category>?> = categoryDao.observeActive()

@@ -58,7 +58,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.CafeCashierApp
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.AppLanguage
+import com.albertsalendah.cafecashier.data.db.OrderType
 import com.albertsalendah.cafecashier.domain.CalcLine
+import com.albertsalendah.cafecashier.domain.NEW_DAY_HOUR_CHOICES
+import com.albertsalendah.cafecashier.domain.PricingSettings
 import com.albertsalendah.cafecashier.domain.calculateSale
 import com.albertsalendah.cafecashier.domain.contrastingTextColor
 import com.albertsalendah.cafecashier.domain.parseRoundingStep
@@ -240,6 +243,29 @@ fun SettingsScreen(onDone: () -> Unit) {
                 }
                 RoundingExample(viewModel.roundingText)
 
+                // New business day (design D8): one row, Admin only like the rest of Settings.
+                Text(
+                    text = stringResource(R.string.new_day_hour),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    for (hour in NEW_DAY_HOUR_CHOICES) {
+                        FilterChip(
+                            selected = viewModel.newDayHour == hour,
+                            onClick = { viewModel.onNewDayHourChange(hour) },
+                            label = { Text("%02d:00".format(hour)) }
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.new_day_hour_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
                 // ---- Appearance ----
                 SectionTitle(stringResource(R.string.settings_section_appearance))
 
@@ -316,12 +342,15 @@ private fun SectionTitle(text: String) {
     )
 }
 
-// "Example: Rp 12.350 is charged as Rp 12.400." for the typed step, using the same calculation as a sale.
+// "Example: Rp 12.341 is charged as Rp 12.350." for the typed step, using the same calculation as a sale.
+// The sample is not a multiple of any usual step (5, 10, 50, 100, ...), so only "no rounding" reads as exact.
 @Composable
 private fun RoundingExample(roundingText: String) {
     val step = parseRoundingStep(roundingText) ?: return
-    val sample = 12_350L
-    val charged = calculateSale(listOf(CalcLine(sample, 1)), null, 0, step).total
+    val sample = 12_341L
+    val charged = calculateSale(
+        listOf(CalcLine(sample, 1)), null, OrderType.TAKEAWAY, PricingSettings(roundingStep = step)
+    ).total
     Text(
         text = if (charged == sample) {
             stringResource(R.string.rounding_example_none)

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teks Phase 0: baris jumlah, nomor tagihan, jam ganti hari, cadangan lama. -->
+<resources>
+    <string name="service_with_percent">Service (%1$d%%)</string>
+    <string name="tax_on_service">Pajak atas service</string>
+    <string name="tax_included_note">Pajak sudah termasuk dalam harga: %1$s</string>
+
+    <string name="bill_number">#%1$d · %2$s</string>
+
+    <string name="new_day_hour">Hari baru mulai jam</string>
+    <string name="new_day_hour_hint">Penjualan sebelum jam ini dihitung ke hari sebelumnya, untuk kafe yang buka lewat tengah malam. Mengubahnya hanya berlaku untuk penjualan baru; tagihan dan penjualan lama tetap di harinya.</string>
+
+    <string name="backup_too_old">Cadangan itu dibuat oleh versi uji aplikasi yang lebih lama dan tidak bisa dipulihkan di versi ini.</string>
+</resources>

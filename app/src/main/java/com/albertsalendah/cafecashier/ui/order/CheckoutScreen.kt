@@ -42,9 +42,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
-import com.albertsalendah.cafecashier.data.db.DiscountType
 import com.albertsalendah.cafecashier.data.db.OrderDiscount
 import com.albertsalendah.cafecashier.domain.quickCashAmounts
+import com.albertsalendah.cafecashier.domain.servicePercentFor
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.components.ThousandsVisualTransformation
 import com.albertsalendah.cafecashier.ui.formatRupiah
@@ -60,7 +60,7 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
     val viewModel = viewModel<CheckoutViewModel>(factory = appViewModelFactory())
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val amounts by viewModel.amounts.collectAsStateWithLifecycle()
-    val taxPercent by viewModel.taxPercent.collectAsStateWithLifecycle()
+    val pricing by viewModel.pricing.collectAsStateWithLifecycle()
     val discounts by viewModel.discounts.collectAsStateWithLifecycle()
     val selectedDiscountId by viewModel.selectedDiscountId.collectAsStateWithLifecycle()
     val cashText by viewModel.cashText.collectAsStateWithLifecycle()
@@ -123,27 +123,18 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
                 }
 
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AmountRow(stringResource(R.string.subtotal), formatRupiah(amounts.subtotal))
-                    if (amounts.productDiscountTotal > 0) {
-                        AmountRow(
-                            stringResource(R.string.product_discounts),
-                            "-" + formatRupiah(amounts.productDiscountTotal)
-                        )
-                    }
-                    if (amounts.orderDiscountAmount > 0) {
-                        AmountRow(
-                            stringResource(R.string.order_discount_label),
-                            "-" + formatRupiah(amounts.orderDiscountAmount)
-                        )
-                    }
-                    if (amounts.taxAmount > 0) {
-                        AmountRow(stringResource(R.string.tax_with_percent, taxPercent), formatRupiah(amounts.taxAmount))
-                    }
-                    if (amounts.rounding != 0L) {
-                        AmountRow(stringResource(R.string.rounding), formatRupiah(amounts.rounding))
-                    }
+                    val amountRows = amountTexts(
+                        amounts = amounts,
+                        taxPercent = pricing.taxPercent,
+                        servicePercent = pricing.servicePercentFor(draft.orderType),
+                        pricesIncludeTax = pricing.pricesIncludeTax
+                    )
+                    amountRows.rows.forEach { (label, value) -> AmountRow(label, value) }
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                     AmountRow(stringResource(R.string.total), formatRupiah(amounts.total), emphasised = true)
+                    amountRows.includedTaxNote?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
 
                 HorizontalDivider()
@@ -210,10 +201,7 @@ private fun DiscountPicker(
                 label = { Text(stringResource(R.string.discount_none)) }
             )
             discounts.forEach { discount ->
-                val value = when (discount.type) {
-                    DiscountType.PERCENT -> stringResource(R.string.order_discount_value_percent, discount.value.toInt())
-                    DiscountType.AMOUNT -> formatRupiah(discount.value)
-                }
+                val value = stringResource(R.string.order_discount_value_percent, discount.percent)
                 FilterChip(
                     selected = selectedId == discount.id,
                     onClick = { onSelect(discount.id) },

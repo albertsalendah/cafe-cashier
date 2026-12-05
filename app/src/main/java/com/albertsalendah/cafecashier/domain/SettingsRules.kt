@@ -1,6 +1,16 @@
 package com.albertsalendah.cafecashier.domain
 
+import com.albertsalendah.cafecashier.data.db.Settings
+
 const val MAX_TAX_PERCENT = 100
+
+// The hours the "New day starts at" setting offers: midnight to 08:00 (design D8, default 04:00).
+val NEW_DAY_HOUR_CHOICES: List<Int> = (0..8).toList()
+
+// True when saving [new] over [old] changes any pricing setting (tax, include-tax, service, rounding).
+// Settings.pricingVersion then goes up by 1, which marks the open bills (Q47, design D4).
+fun pricingChanged(old: Settings, new: Settings): Boolean = old.pricing() != new.pricing()
+
 const val MAX_ROUNDING_STEP = 100_000L
 
 // Tax is optional. Returns the percent to save: 0 when tax is switched off (the whole app then shows no

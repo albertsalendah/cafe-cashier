@@ -36,10 +36,13 @@ data class SaleItem(
     val productId: Long,
     // Snapshot of the product at sale time, so later menu edits never change old sales.
     val productName: String,
+    val categoryName: String = "",          // the product's category name at sale time (category report, Q37)
     val unitPrice: Long,
     val discountPercent: Int = 0,           // the percent that applied at sale time (0 if outside the date window)
     val quantity: Int,
-    val addOns: String = "",                // chosen add-on names as text
+    // Chosen add-on names as one text, for showing the line. From #13 (Phase 7) each chosen add-on is also
+    // saved as its own sale_item_option row with its price; this text stays as the display copy.
+    val addOns: String = "",
     val note: String? = null,
     val status: SaleItemStatus = SaleItemStatus.ACTIVE
 )
@@ -53,14 +56,14 @@ interface SaleItemDao {
     @Query("SELECT * FROM sale_item WHERE saleId = :saleId ORDER BY id")
     suspend fun getBySale(saleId: Long): List<SaleItem>
 
-    // The lines of every PAID sale in the span (by payment time), for the product report.
-    // Voided and cancelled sales are not PAID, so their lines are left out.
+    // The lines of every PAID sale paid on the business dates fromDay..toDay (both included), for the
+    // product report. Voided and cancelled sales are not PAID, so their lines are left out.
     @Query(
         "SELECT sale_item.* FROM sale_item INNER JOIN sale ON sale.id = sale_item.saleId " +
-            "WHERE sale.status = 'PAID' AND sale.paidAt >= :fromMillis AND sale.paidAt < :toMillis " +
+            "WHERE sale.status = 'PAID' AND sale.paidBusinessDate >= :fromDay AND sale.paidBusinessDate <= :toDay " +
             "ORDER BY sale_item.id"
     )
-    fun observePaidItemsBetween(fromMillis: Long, toMillis: Long): Flow<List<SaleItem>>
+    fun observePaidItemsOnDays(fromDay: Long, toDay: Long): Flow<List<SaleItem>>
 
     @Insert
     suspend fun insert(item: SaleItem): Long

@@ -8,9 +8,10 @@ import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.db.OrderType
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.domain.HistoryStatus
+import com.albertsalendah.cafecashier.ui.order.billTitle
 import com.albertsalendah.cafecashier.ui.theme.StatusColors
 
-// "Table A3", else the customer, else "Bill #12" (same rule as the Bills tab).
+// "Table A3", else the customer, else "Bill #12 · 1 Dec" (same rule as the Bills tab).
 @Composable
 fun saleTitle(sale: Sale): String {
     val table = sale.tableNumber?.takeIf { it.isNotBlank() && sale.orderType == OrderType.DINE_IN }
@@ -18,7 +19,7 @@ fun saleTitle(sale: Sale): String {
     return when {
         table != null -> stringResource(R.string.bill_table, table)
         customer != null -> customer
-        else -> stringResource(R.string.bill_title, sale.id)
+        else -> billTitle(sale)
     }
 }
 

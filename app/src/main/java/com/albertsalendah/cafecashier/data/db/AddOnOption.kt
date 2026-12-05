@@ -26,7 +26,8 @@ import kotlinx.coroutines.flow.Flow
 data class AddOnOption(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val categoryId: Long,
-    val name: String
+    val name: String,
+    val price: Long = 0                     // whole rupiah per unit; 0 = free (#13, set in Phase 7)
 )
 
 @Dao

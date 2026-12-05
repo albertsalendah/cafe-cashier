@@ -41,6 +41,8 @@ import com.albertsalendah.cafecashier.ui.components.DayBar
 import com.albertsalendah.cafecashier.ui.components.DayPickerDialog
 import com.albertsalendah.cafecashier.ui.formatBillTime
 import com.albertsalendah.cafecashier.ui.formatRupiah
+import com.albertsalendah.cafecashier.ui.order.billNumberText
+import com.albertsalendah.cafecashier.ui.order.billTitle
 import com.albertsalendah.cafecashier.ui.order.orderTypeLabel
 
 // The Sales tab: every sale paid on the chosen day, newest first, with the day's total on top.
@@ -161,7 +163,9 @@ private fun SaleRow(sale: Sale, onClick: () -> Unit) {
         headlineContent = { Text(saleTitle(sale)) },
         supportingContent = {
             Column {
-                Text("${orderTypeLabel(sale.orderType)} · $time")
+                // The number is already the title when there is no table and no customer.
+                val number = billNumberText(sale).takeIf { saleTitle(sale) != billTitle(sale) }
+                Text(listOfNotNull(number, orderTypeLabel(sale.orderType), time).joinToString(" · "))
                 if (!counted) {
                     Text(
                         text = historyStatusLabel(status),

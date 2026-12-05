@@ -37,6 +37,8 @@ import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.formatBillTime
 import com.albertsalendah.cafecashier.ui.formatRupiah
+import com.albertsalendah.cafecashier.ui.order.billNumberText
+import com.albertsalendah.cafecashier.ui.order.billTitle
 import com.albertsalendah.cafecashier.ui.order.orderTypeLabel
 
 // The Bills tab: every open (saved, not yet paid) bill, newest first. Tapping one opens it in the
@@ -115,8 +117,9 @@ fun BillsScreen(onOpenCart: () -> Unit) {
     }
 }
 
-// Title: the table, else the customer, else "Bill #12". Below: order type, time and the customer
-// (when the title is the table). The total is on the right.
+// Title: the table, else the customer, else "Bill #12 · 1 Dec". Below: the bill number (when the title
+// is not already the number), order type, time and the customer (when the title is the table). The
+// total is on the right.
 @Composable
 private fun BillRow(sale: Sale, onClick: () -> Unit) {
     val table = sale.tableNumber?.takeIf { it.isNotBlank() && sale.orderType == OrderType.DINE_IN }
@@ -124,9 +127,10 @@ private fun BillRow(sale: Sale, onClick: () -> Unit) {
     val title = when {
         table != null -> stringResource(R.string.bill_table, table)
         customer != null -> customer
-        else -> stringResource(R.string.bill_title, sale.id)
+        else -> billTitle(sale)
     }
     val details = listOfNotNull(
+        billNumberText(sale).takeIf { table != null || customer != null },
         orderTypeLabel(sale.orderType),
         formatBillTime(sale.createdAt),
         customer.takeIf { table != null }

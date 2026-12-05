@@ -58,7 +58,6 @@ import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.components.ProductImage
 import com.albertsalendah.cafecashier.ui.formatRupiah
 import com.albertsalendah.cafecashier.ui.theme.StatusColors
-import com.albertsalendah.cafecashier.ui.todayEpochDay
 
 // The Order tab: pick Dine In or Takeaway, pick a category, tap a product to add one to the cart.
 // The bar at the bottom opens the cart once it has something in it.
@@ -75,7 +74,7 @@ fun OrderScreen(onOpenCart: () -> Unit) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val categoryList = categories
     val productList = products
-    val today = remember { todayEpochDay() }
+    val today by viewModel.today.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val imageStore = remember { (context.applicationContext as CafeCashierApp).imageStore }
     val green = StatusColors.green

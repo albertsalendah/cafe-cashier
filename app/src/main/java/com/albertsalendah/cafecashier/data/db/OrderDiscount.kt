@@ -9,14 +9,12 @@ import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
-enum class DiscountType { PERCENT, AMOUNT }
-
 @Entity(tableName = "order_discount")
 data class OrderDiscount(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val type: DiscountType,
-    val value: Long                        // whole percent if PERCENT, rupiah if AMOUNT
+    val percent: Int,                      // whole percent, 1..100 (presets are percent only, #7/#23)
+    val archived: Boolean = false          // Phase 3: presets are hidden, never deleted
 )
 
 @Dao
@@ -30,7 +28,7 @@ interface OrderDiscountDao {
     @Update
     suspend fun update(discount: OrderDiscount)
 
-    // Safe to hard-delete: sales snapshot the type and value they used.
+    // Safe to hard-delete for now: sales snapshot the percent they used. Phase 3 replaces this with archiving.
     @Delete
     suspend fun delete(discount: OrderDiscount)
 }

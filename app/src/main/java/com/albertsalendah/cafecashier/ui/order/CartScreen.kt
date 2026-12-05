@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.db.OrderType
 import com.albertsalendah.cafecashier.domain.DraftLine
+import com.albertsalendah.cafecashier.domain.servicePercentFor
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.formatRupiah
 
@@ -67,7 +68,7 @@ fun CartScreen(onBack: () -> Unit, onCheckout: () -> Unit) {
     val viewModel = viewModel<CartViewModel>(factory = appViewModelFactory())
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     val amounts by viewModel.amounts.collectAsStateWithLifecycle()
-    val taxPercent by viewModel.taxPercent.collectAsStateWithLifecycle()
+    val pricing by viewModel.pricing.collectAsStateWithLifecycle()
 
     var showClearConfirm by rememberSaveable { mutableStateOf(false) }
     var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
@@ -197,21 +198,18 @@ fun CartScreen(onBack: () -> Unit, onCheckout: () -> Unit) {
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        AmountRow(stringResource(R.string.subtotal), formatRupiah(amounts.subtotal))
-                        if (amounts.productDiscountTotal > 0) {
-                            AmountRow(
-                                stringResource(R.string.product_discounts),
-                                "-" + formatRupiah(amounts.productDiscountTotal)
-                            )
-                        }
-                        if (amounts.taxAmount > 0) {
-                            AmountRow(stringResource(R.string.tax_with_percent, taxPercent), formatRupiah(amounts.taxAmount))
-                        }
-                        if (amounts.rounding != 0L) {
-                            AmountRow(stringResource(R.string.rounding), formatRupiah(amounts.rounding))
-                        }
+                        val amountRows = amountTexts(
+                            amounts = amounts,
+                            taxPercent = pricing.taxPercent,
+                            servicePercent = pricing.servicePercentFor(draft.orderType),
+                            pricesIncludeTax = pricing.pricesIncludeTax
+                        )
+                        amountRows.rows.forEach { (label, value) -> AmountRow(label, value) }
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                         AmountRow(stringResource(R.string.total), formatRupiah(amounts.total), emphasised = true)
+                        amountRows.includedTaxNote?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     if (savedBillId != null) {
                         TextButton(

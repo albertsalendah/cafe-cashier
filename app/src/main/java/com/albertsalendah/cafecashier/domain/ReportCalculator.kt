@@ -5,8 +5,6 @@ import com.albertsalendah.cafecashier.data.db.ExpensePool
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.SaleItem
 import com.albertsalendah.cafecashier.data.db.SaleItemStatus
-import java.time.Instant
-import java.time.ZoneId
 
 // Everything the Reports screen, the CSV files and the PDF show, as plain numbers. All amounts are whole rupiah.
 
@@ -62,17 +60,16 @@ fun lineNetAmount(unitPrice: Long, quantity: Int, discountPercent: Int): Long {
     return gross - discount
 }
 
-// [paidSales] are the PAID sales of the range (by payment time), [voidedSales] the ones paid in the range
-// and voided since, [paidItems] the lines of the paid sales. Cancelled lines and cancelled expenses are
-// not counted. Days are the café's days in [zone], by payment time.
+// [paidSales] are the PAID sales of the range, [voidedSales] the ones paid in the range and voided since,
+// [paidItems] the lines of the paid sales. Cancelled lines and cancelled expenses are not counted. Days are
+// the business dates stamped on each sale when it was paid (Sale.paidBusinessDate).
 fun buildReport(
     range: EpochDayRange,
     paidSales: List<Sale>,
     voidedSales: List<Sale>,
     paidItems: List<SaleItem>,
     expenses: List<Expense>,
-    categoryNames: Map<Long, String>,
-    zone: ZoneId
+    categoryNames: Map<Long, String>
 ): SalesReport {
     val summary = SalesSummary(
         saleCount = paidSales.size,
@@ -85,7 +82,7 @@ fun buildReport(
     )
 
     val perDay = paidSales
-        .mapNotNull { sale -> sale.paidAt?.let { dayOf(it, zone) to sale } }
+        .mapNotNull { sale -> sale.paidBusinessDate?.let { it to sale } }
         .groupBy({ it.first }, { it.second })
         .map { (day, sales) -> DaySales(day, sales.size, sales.sumOf { it.total }) }
         .sortedBy { it.day }
@@ -127,6 +124,3 @@ fun buildReport(
         voided = VoidedSummary(voidedSales.size, voidedSales.sumOf { it.total })
     )
 }
-
-private fun dayOf(millis: Long, zone: ZoneId): Long =
-    Instant.ofEpochMilli(millis).atZone(zone).toLocalDate().toEpochDay()

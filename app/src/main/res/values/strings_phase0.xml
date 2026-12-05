@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Text added in Phase 0 (foundation): amount rows, bill number, new-day hour, old backups. -->
+<resources>
+    <!-- Amount rows (design D1). -->
+    <string name="service_with_percent">Service (%1$d%%)</string>
+    <string name="tax_on_service">Tax on service</string>
+    <string name="tax_included_note">Tax included in prices: %1$s</string>
+
+    <!-- Bill number "#17 · 1 Dec" (Q48). %1$d = number, %2$s = date. -->
+    <string name="bill_number">#%1$d · %2$s</string>
+
+    <!-- New-day hour (Q18, design D8). -->
+    <string name="new_day_hour">New day starts at</string>
+    <string name="new_day_hour_hint">Sales before this hour count on the previous day, for cafés open past midnight. Changing it only affects new sales; past bills and sales stay on their day.</string>
+
+    <!-- Restore of a backup from before database version 3. -->
+    <string name="backup_too_old">That backup was made by an older test version of the app and can\'t be restored in this one.</string>
+</resources>

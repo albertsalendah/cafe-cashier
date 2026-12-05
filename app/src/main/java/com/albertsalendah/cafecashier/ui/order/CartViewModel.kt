@@ -3,14 +3,17 @@ package com.albertsalendah.cafecashier.ui.order
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.AddOnOptionDao
 import com.albertsalendah.cafecashier.data.db.SaleWriteDao
 import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.db.SettingsDao
 import com.albertsalendah.cafecashier.domain.OrderDraft
+import com.albertsalendah.cafecashier.domain.PricingSettings
 import com.albertsalendah.cafecashier.domain.SaleAmounts
 import com.albertsalendah.cafecashier.domain.buildSale
 import com.albertsalendah.cafecashier.domain.calculateSale
+import com.albertsalendah.cafecashier.domain.pricing
 import com.albertsalendah.cafecashier.domain.toCalcLines
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -27,7 +30,8 @@ class CartViewModel(
     private val settingsDao: SettingsDao,
     private val addOnOptionDao: AddOnOptionDao,
     private val saleWriteDao: SaleWriteDao,
-    private val holder: OrderDraftHolder
+    private val holder: OrderDraftHolder,
+    private val businessClock: BusinessClock
 ) : ViewModel() {
 
     val draft: StateFlow<OrderDraft> = holder.draft
@@ -36,13 +40,14 @@ class CartViewModel(
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
-            calculateSale(emptyList(), null, 0, 1L)
+            SaleAmounts.ZERO
         )
 
-    // The tax rate shown next to the tax amount: "Tax (10%)". Same settings row the amounts use.
-    val taxPercent: StateFlow<Int> = settingsDao.observe()
-        .map { it?.taxPercent ?: 0 }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    // The pricing settings, for the labels next to the amounts: "Tax (10%)", "Service (5%)". Same settings
+    // row the amounts use.
+    val pricing: StateFlow<PricingSettings> = settingsDao.observe()
+        .map { (it ?: Settings()).pricing() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PricingSettings())
 
     // One-shot messages for a snackbar: the string resource to show.
     private val _messages = MutableSharedFlow<Int>(extraBufferCapacity = 1)
@@ -95,15 +100,17 @@ class CartViewModel(
         viewModelScope.launch {
             try {
                 val s = settingsDao.get() ?: Settings()
-                val amounts = calculateSale(current.toCalcLines(), null, s.taxPercent, s.roundingStep)
+                val pricing = s.pricing()
+                val amounts = calculateSale(current.toCalcLines(), null, current.orderType, pricing)
                 val built = buildSale(
                     draft = current,
                     amounts = amounts,
-                    taxPercent = s.taxPercent,
-                    orderDiscount = null,
-                    now = System.currentTimeMillis()
+                    pricing = pricing,
+                    pricingVersion = s.pricingVersion,
+                    discount = null,
+                    now = businessClock.now()
                 )
-                val id = saleWriteDao.saveSale(built.sale, built.items)
+                val id = saleWriteDao.saveSale(built.sale, built.items, businessClock.today())
                 if (id == null) _messages.tryEmit(R.string.bill_not_open) else holder.clear()
             } catch (e: CancellationException) {
                 throw e
@@ -121,7 +128,7 @@ class CartViewModel(
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             try {
-                val done = saleWriteDao.cancelOpenSale(saleId, trimmed, System.currentTimeMillis())
+                val done = saleWriteDao.cancelOpenSale(saleId, trimmed, businessClock.now(), businessClock.today())
                 if (done) holder.clear() else _messages.tryEmit(R.string.bill_not_open)
             } catch (e: CancellationException) {
                 throw e

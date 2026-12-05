@@ -6,12 +6,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.ProductImageStore
 import com.albertsalendah.cafecashier.data.db.Category
 import com.albertsalendah.cafecashier.data.db.CategoryDao
 import com.albertsalendah.cafecashier.data.db.Product
 import com.albertsalendah.cafecashier.data.db.ProductDao
-import com.albertsalendah.cafecashier.ui.todayEpochDay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -35,8 +35,13 @@ class ProductEditViewModel(
     categoryDao: CategoryDao,
     private val productId: Long?,
     initialCategoryId: Long?,
-    private val imageStore: ProductImageStore
+    private val imageStore: ProductImageStore,
+    private val businessClock: BusinessClock
 ) : ViewModel() {
+
+    // Today's business date (design D8), updated if it changes while the screen is open (#31).
+    val today: StateFlow<Long> = businessClock.todayFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), businessClock.today())
 
     // null = still loading.
     val categories: StateFlow<List<Category>?> = categoryDao.observeActive()
@@ -116,7 +121,7 @@ class ProductEditViewModel(
             ) return null
 
             // Most serious first: a discount that can never apply.
-            if (end != null && end < todayEpochDay()) return DiscountDateWarning.EndInPast(end)
+            if (end != null && end < businessClock.today()) return DiscountDateWarning.EndInPast(end)
             return when {
                 start != null && end != null -> null
                 start != null -> DiscountDateWarning.NoEndDate(start)

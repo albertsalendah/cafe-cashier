@@ -2,6 +2,7 @@ package com.albertsalendah.cafecashier.ui.reports
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.Expense
 import com.albertsalendah.cafecashier.data.db.ExpenseCategoryDao
 import com.albertsalendah.cafecashier.data.db.ExpenseDao
@@ -13,7 +14,6 @@ import com.albertsalendah.cafecashier.domain.EpochDayRange
 import com.albertsalendah.cafecashier.domain.RangePreset
 import com.albertsalendah.cafecashier.domain.SalesReport
 import com.albertsalendah.cafecashier.domain.buildReport
-import com.albertsalendah.cafecashier.domain.dayRangeMillis
 import com.albertsalendah.cafecashier.domain.presetRange
 import com.albertsalendah.cafecashier.domain.withFrom
 import com.albertsalendah.cafecashier.domain.withTo
@@ -25,8 +25,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
-import java.time.Clock
-import java.time.LocalDate
 import java.time.ZoneId
 
 // Everything the Reports screen shows and exports for one range. The raw lists are kept for the CSV files.
@@ -48,7 +46,7 @@ class ReportsViewModel(
     expenseDao: ExpenseDao,
     categoryDao: ExpenseCategoryDao,
     settingsDao: SettingsDao,
-    private val clock: Clock = Clock.systemDefaultZone()
+    private val businessClock: BusinessClock
 ) : ViewModel() {
 
     private val _preset = MutableStateFlow(RangePreset.TODAY)
@@ -59,26 +57,27 @@ class ReportsViewModel(
 
     // Live: a new sale, a void or an expense updates the report. null = still loading. After a range
     // change this briefly still holds the old range; the screen compares state.range with range.
+    // Ranges are business dates (Q34). Each sale counts on the business date stamped on it when it was
+    // paid, so changing the new-day hour never moves old sales.
     val state: StateFlow<ReportUiState?> = _range.flatMapLatest { range ->
-        val from = dayRangeMillis(range.fromDay, clock.zone).fromMillis
-        val to = dayRangeMillis(range.toDay, clock.zone).toMillis
+        val zone = businessClock.zone
         val data = combine(
-            saleDao.observePaidBetween(from, to),
-            saleDao.observeVoidedBetween(from, to),
-            saleItemDao.observePaidItemsBetween(from, to),
+            saleDao.observePaidOnDays(range.fromDay, range.toDay),
+            saleDao.observeVoidedOnDays(range.fromDay, range.toDay),
+            saleItemDao.observePaidItemsOnDays(range.fromDay, range.toDay),
             expenseDao.observeBetween(range.fromDay, range.toDay),
             categoryDao.observeAll()
         ) { paid, voided, items, expenses, categories ->
             val names = categories.associate { it.id to it.name }
             ReportUiState(
                 range = range,
-                report = buildReport(range, paid, voided, items, expenses, names, clock.zone),
+                report = buildReport(range, paid, voided, items, expenses, names),
                 paidSales = paid,
                 voidedSales = voided,
                 expenses = expenses,
                 categoryNames = names,
                 storeName = "",
-                zone = clock.zone
+                zone = zone
             )
         }
         combine(data, settingsDao.observe()) { d, settings ->
@@ -86,7 +85,7 @@ class ReportsViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun today(): Long = LocalDate.now(clock).toEpochDay()
+    fun today(): Long = businessClock.today()
 
     // A ready-made range, or Custom (keeps the range as it is and lets the user move either end).
     fun selectPreset(preset: RangePreset) {
