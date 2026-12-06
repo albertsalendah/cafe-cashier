@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 2: audit log and approvals (N3). -->
+
+    <!-- Screen and menu -->
+    <string name="audit_title">Audit log</string>
+    <string name="audit_menu_hint">Who changed what, and what waits for your review</string>
+    <string name="audit_menu_waiting">%1$d waiting for your review</string>
+    <string name="audit_filter_waiting">Waiting</string>
+    <string name="audit_filter_all">All</string>
+    <string name="audit_summary_none">Nothing is waiting for your review.</string>
+    <string name="audit_summary_waiting">%1$d waiting for your review. Oldest: %2$s</string>
+    <string name="audit_age_today">less than a day</string>
+    <plurals name="audit_age_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="audit_empty_waiting">Nothing is waiting.</string>
+    <string name="audit_empty_all">No changes have been logged yet.</string>
+
+    <!-- Reason for a change on the access page -->
+    <string name="audit_reason_label">Reason for the change</string>
+    <string name="audit_reason_help">Needed when you change what someone may do, their role, or turn them off or on.</string>
+    <string name="audit_reason_required">Write a reason for this change.</string>
+
+    <!-- What happened -->
+    <string name="audit_action_first_admin">First Admin created</string>
+    <string name="audit_action_user_created">Person added</string>
+    <string name="audit_action_user_renamed">Person renamed</string>
+    <string name="audit_action_role_changed">Role changed</string>
+    <string name="audit_action_deactivated">Person turned off</string>
+    <string name="audit_action_reactivated">Person turned on</string>
+    <string name="audit_action_access_changed">Access changed</string>
+    <string name="audit_action_pin_changed">PIN changed</string>
+    <string name="audit_action_recovery_renewed">New recovery code made</string>
+    <string name="audit_action_setting_changed">Setting changed</string>
+    <string name="audit_action_sale_voided">Sale voided</string>
+    <string name="audit_action_bill_cancelled">Bill cancelled</string>
+    <string name="audit_action_staff_discount">Discount given by staff</string>
+
+    <!-- What changed -->
+    <string name="audit_field_name">Name</string>
+    <string name="audit_field_role">Role</string>
+    <string name="audit_field_apply_discount">Apply discounts</string>
+    <string name="audit_field_discount_percent">Max discount %</string>
+    <string name="audit_field_discount_book">Max discounts per book</string>
+    <string name="audit_field_tax">Tax</string>
+    <string name="audit_field_prices_include_tax">Prices include tax</string>
+    <string name="audit_field_service">Service charge</string>
+    <string name="audit_field_service_dine_in">Service charge on dine in</string>
+    <string name="audit_field_tax_on_service">Tax on service charge</string>
+    <string name="audit_field_rounding_step">Rounding step</string>
+    <string name="audit_field_rounding_mode">Rounding direction</string>
+    <string name="audit_field_new_day">New day starts at</string>
+    <string name="audit_field_handover">Handover count</string>
+    <string name="audit_field_tolerance">Count tolerance</string>
+    <string name="audit_field_idle_lock">Auto-lock after</string>
+    <string name="audit_field_order_discount">Order discount</string>
+
+    <!-- Values -->
+    <string name="audit_value_none">—</string>
+    <string name="audit_no_limit">No limit</string>
+    <string name="audit_on">On</string>
+    <string name="audit_off">Off</string>
+    <string name="audit_minutes">%1$d min</string>
+    <string name="audit_rounding_up">Up</string>
+    <string name="audit_rounding_nearest">Nearest</string>
+    <string name="audit_rounding_down">Down</string>
+    <string name="audit_via_recovery_code">with the recovery code</string>
+    <string name="audit_value_set">%1$s: %2$s</string>
+    <string name="audit_value_change">%1$s: %2$s → %3$s</string>
+
+    <!-- Status -->
+    <string name="audit_status_logged">Logged</string>
+    <string name="audit_status_pending">Waiting for review</string>
+    <string name="audit_status_approved">Approved</string>
+    <string name="audit_status_rejected">Rejected</string>
+
+    <!-- Detail and review -->
+    <string name="audit_detail_by">Done by</string>
+    <string name="audit_detail_when">When</string>
+    <string name="audit_detail_about">About</string>
+    <string name="audit_detail_change">Change</string>
+    <string name="audit_detail_reason">Reason</string>
+    <string name="audit_detail_status">Status</string>
+    <string name="audit_detail_reviewed">Reviewed</string>
+    <string name="audit_detail_review_note">Review note</string>
+    <string name="audit_reviewed_by">%1$s, %2$s</string>
+    <string name="audit_open_sale">Open the sale</string>
+    <string name="audit_review_marks_only">The money has already moved or the bill is already cancelled. Your review only marks it; nothing is undone.</string>
+    <string name="audit_approve">Approve</string>
+    <string name="audit_reject">Reject</string>
+    <string name="audit_reject_confirm">Reject</string>
+    <string name="audit_reject_reason_label">Why are you rejecting this?</string>
+    <string name="audit_reject_reason_required">Write the reason for rejecting.</string>
+    <string name="audit_not_admin">Only an Admin can review.</string>
+    <string name="audit_already_reviewed">This item was already reviewed.</string>
+</resources>

@@ -8,6 +8,7 @@ import com.albertsalendah.cafecashier.data.db.AddOnOptionDao
 import com.albertsalendah.cafecashier.data.db.SaleWriteDao
 import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.db.SettingsDao
+import com.albertsalendah.cafecashier.data.db.toActor
 import com.albertsalendah.cafecashier.domain.OrderDraft
 import com.albertsalendah.cafecashier.domain.PricingSettings
 import com.albertsalendah.cafecashier.domain.SaleAmounts
@@ -131,9 +132,11 @@ class CartViewModel(
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             try {
+                // Who cancels is read now; a staff cancel waits for the Admin's review (Phase 2).
+                val user = session.currentAppUser()
                 val done = saleWriteDao.cancelOpenSale(
                     saleId, trimmed, businessClock.now(), businessClock.today(),
-                    by = session.currentActor()
+                    by = user?.toActor(), byRole = user?.role
                 )
                 if (done) holder.clear() else _messages.tryEmit(R.string.bill_not_open)
             } catch (e: CancellationException) {

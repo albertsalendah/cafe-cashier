@@ -79,7 +79,8 @@ fun HomeScreen(
     onOpenOrderDiscounts: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBackup: () -> Unit,
-    onOpenStaffAccounts: () -> Unit
+    onOpenStaffAccounts: () -> Unit,
+    onOpenAuditLog: () -> Unit
 ) {
     val tabs = HomeTab.entries.filter { canAccess(currentUser, it.area) }
     var selected by rememberSaveable { mutableStateOf(HomeTab.ORDER) }
@@ -121,7 +122,8 @@ fun HomeScreen(
                     onOpenOrderDiscounts = onOpenOrderDiscounts,
                     onOpenSettings = onOpenSettings,
                     onOpenBackup = onOpenBackup,
-                    onOpenStaffAccounts = onOpenStaffAccounts
+                    onOpenStaffAccounts = onOpenStaffAccounts,
+                    onOpenAuditLog = onOpenAuditLog
                 )
             }
         }

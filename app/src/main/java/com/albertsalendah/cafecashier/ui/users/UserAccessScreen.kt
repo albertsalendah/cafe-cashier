@@ -59,7 +59,9 @@ fun UserAccessScreen(userId: Long?, onDone: () -> Unit) {
     val viewModel = viewModel<UserAccessViewModel>(
         key = "user-access-$userId",
         factory = viewModelFactory {
-            initializer { UserAccessViewModel(app.database.appUserDao(), userId) }
+            initializer {
+                UserAccessViewModel(app.database.appUserDao(), app.database.auditedWriteDao(), app.session, userId)
+            }
         }
     )
     LaunchedEffect(viewModel.finished) { if (viewModel.finished) onDone() }
@@ -136,6 +138,18 @@ fun UserAccessScreen(userId: Long?, onDone: () -> Unit) {
                 StaffSwitches(viewModel)
             }
 
+            // The reason for the change: needed when access, role or active state changes (Phase 2).
+            OutlinedTextField(
+                value = viewModel.reason,
+                onValueChange = viewModel::onReasonChange,
+                label = { Text(stringResource(R.string.audit_reason_label)) },
+                supportingText = { Text(stringResource(R.string.audit_reason_help)) },
+                isError = viewModel.reasonMissing,
+                minLines = 2,
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (viewModel.reasonMissing) ErrorLine(stringResource(R.string.audit_reason_required))
+
             Button(
                 onClick = {
                     viewModel.onSave(
@@ -165,6 +179,7 @@ fun UserAccessScreen(userId: Long?, onDone: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(stringResource(R.string.reactivate_user)) }
                 }
+                if (viewModel.reasonMissing) ErrorLine(stringResource(R.string.audit_reason_required))
             }
         }
     }

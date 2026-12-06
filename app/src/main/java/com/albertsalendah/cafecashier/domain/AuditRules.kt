@@ -1,0 +1,305 @@
+package com.albertsalendah.cafecashier.domain
+
+import com.albertsalendah.cafecashier.data.db.AppUser
+import com.albertsalendah.cafecashier.data.db.AuditEntry
+import com.albertsalendah.cafecashier.data.db.ReviewStatus
+import com.albertsalendah.cafecashier.data.db.Sale
+import com.albertsalendah.cafecashier.data.db.Settings
+import com.albertsalendah.cafecashier.data.db.permissions
+
+// Pure rules for the change log (N3, findings §3). No Android classes, so they are unit-tested on the JVM.
+//
+// What is stored is language-neutral on purpose (stable codes, plain numbers, "true"/"false"): the log is
+// permanent, the screen turns the codes into words in the language chosen at that moment.
+
+/** Stable codes for what happened. The screen has a text for each (an unknown code shows as it is). */
+object AuditAction {
+    const val FIRST_ADMIN_CREATED = "FIRST_ADMIN_CREATED"
+    const val USER_CREATED = "USER_CREATED"
+    const val USER_RENAMED = "USER_RENAMED"
+    const val USER_ROLE_CHANGED = "USER_ROLE_CHANGED"
+    const val USER_DEACTIVATED = "USER_DEACTIVATED"
+    const val USER_REACTIVATED = "USER_REACTIVATED"
+    const val ACCESS_CHANGED = "ACCESS_CHANGED"
+    const val PIN_CHANGED = "PIN_CHANGED"
+    const val RECOVERY_CODE_RENEWED = "RECOVERY_CODE_RENEWED"
+    const val SETTING_CHANGED = "SETTING_CHANGED"
+    const val SALE_VOIDED = "SALE_VOIDED"
+    const val BILL_CANCELLED = "BILL_CANCELLED"
+    const val STAFF_DISCOUNT = "STAFF_DISCOUNT"
+}
+
+/** What an entry is about (with [AuditEntry.targetId]). */
+object AuditTarget {
+    const val USER = "user"
+    const val SALE = "sale"
+    const val SETTINGS = "settings"
+}
+
+/** Stable codes for the thing that changed ([AuditEntry.field]). */
+object AuditField {
+    // A person
+    const val NAME = "name"
+    const val ROLE = "role"
+    const val CAN_OPEN_BOOK = "canOpenBook"
+    const val CAN_ADD_EXPENSE = "canAddExpense"
+    const val EXPENSE_CAP_EACH = "expenseCapEach"
+    const val EXPENSE_CAP_PER_BOOK = "expenseCapPerBook"
+    const val CAN_APPLY_DISCOUNT = "canApplyDiscount"
+    const val DISCOUNT_CAP_PERCENT = "discountCapPercent"
+    const val DISCOUNT_CAP_PER_BOOK = "discountCapPerBook"
+    const val CAN_CLOSE_BOOK = "canCloseBook"
+
+    // Settings
+    const val TAX_PERCENT = "taxPercent"
+    const val PRICES_INCLUDE_TAX = "pricesIncludeTax"
+    const val SERVICE_PERCENT = "servicePercent"
+    const val SERVICE_ON_DINE_IN = "serviceOnDineIn"
+    const val TAX_ON_SERVICE = "taxOnService"
+    const val ROUNDING_STEP = "roundingStep"
+    const val ROUNDING_MODE = "roundingMode"
+    const val NEW_DAY_HOUR = "newDayHour"
+    const val HANDOVER_ENABLED = "handoverEnabled"
+    const val COUNT_TOLERANCE = "countTolerance"
+    const val IDLE_LOCK_MINUTES = "idleLockMinutes"
+
+    // A sale
+    const val ORDER_DISCOUNT = "orderDiscount"
+}
+
+/** A cap that was set to "No limit" on purpose. */
+const val AUDIT_NO_LIMIT = "NO_LIMIT"
+
+/** A cap that does not apply (its switch is off). */
+const val AUDIT_NOT_SET = "NOT_SET"
+
+/** Longest reason note (and review note) that is kept. */
+const val MAX_AUDIT_NOTE_LENGTH = 200
+
+/** The reason typed by the Admin, trimmed and shortened, or null when it is blank. */
+fun cleanAuditNote(raw: String): String? =
+    raw.trim().replace(Regex("\\s+"), " ").take(MAX_AUDIT_NOTE_LENGTH).takeIf { it.isNotEmpty() }
+
+/** Who did it, as the log needs them. [role] decides whether the change waits for review. */
+data class AuditWho(val id: Long?, val name: String?, val role: UserRole?)
+
+fun AppUser.toAuditWho() = AuditWho(id, name, role)
+
+/**
+ * A staff change takes effect at once and waits for an Admin ("waiting for approval", findings §3). An
+ * Admin's own change needs no approval. Someone unknown (no one signed in) is logged as not needing review.
+ */
+fun reviewStatusFor(role: UserRole?): ReviewStatus =
+    if (role == UserRole.STAFF) ReviewStatus.PENDING else ReviewStatus.NONE
+
+fun auditEntry(
+    at: Long,
+    who: AuditWho?,
+    action: String,
+    targetType: String? = null,
+    targetId: Long? = null,
+    field: String? = null,
+    oldValue: String? = null,
+    newValue: String? = null,
+    note: String? = null,
+    amount: Long? = null
+) = AuditEntry(
+    at = at,
+    actorId = who?.id,
+    actorName = who?.name,
+    action = action,
+    targetType = targetType,
+    targetId = targetId,
+    field = field,
+    oldValue = oldValue,
+    newValue = newValue,
+    note = note,
+    amount = amount,
+    status = reviewStatusFor(who?.role)
+)
+
+/** One thing that changed: its code and the old and new value as text. */
+data class FieldChange(val field: String, val old: String?, val new: String?)
+
+// ---- a person's switches and caps ----
+
+private fun capText(value: Long?, switchOn: Boolean): String =
+    if (!switchOn) AUDIT_NOT_SET else value?.toString() ?: AUDIT_NO_LIMIT
+
+/**
+ * What differs between [old] and [new] switches. A cap is only compared while its switch is on in [new]
+ * (turning a switch off clears its caps, which is not a separate change).
+ */
+fun permissionChanges(old: StaffPermissions, new: StaffPermissions): List<FieldChange> = buildList {
+    fun flag(field: String, before: Boolean, after: Boolean) {
+        if (before != after) add(FieldChange(field, before.toString(), after.toString()))
+    }
+
+    fun cap(field: String, before: String, after: String) {
+        if (before != after) add(FieldChange(field, before, after))
+    }
+
+    flag(AuditField.CAN_OPEN_BOOK, old.canOpenBook, new.canOpenBook)
+    flag(AuditField.CAN_ADD_EXPENSE, old.canAddExpense, new.canAddExpense)
+    if (new.canAddExpense) {
+        cap(
+            AuditField.EXPENSE_CAP_EACH,
+            capText(old.expenseCapEach, old.canAddExpense), capText(new.expenseCapEach, true)
+        )
+        cap(
+            AuditField.EXPENSE_CAP_PER_BOOK,
+            capText(old.expenseCapPerBook, old.canAddExpense), capText(new.expenseCapPerBook, true)
+        )
+    }
+    flag(AuditField.CAN_APPLY_DISCOUNT, old.canApplyDiscount, new.canApplyDiscount)
+    if (new.canApplyDiscount) {
+        cap(
+            AuditField.DISCOUNT_CAP_PERCENT,
+            capText(old.discountCapPercent?.toLong(), old.canApplyDiscount),
+            capText(new.discountCapPercent?.toLong(), true)
+        )
+        cap(
+            AuditField.DISCOUNT_CAP_PER_BOOK,
+            capText(old.discountCapPerBook, old.canApplyDiscount), capText(new.discountCapPerBook, true)
+        )
+    }
+    flag(AuditField.CAN_CLOSE_BOOK, old.canCloseBook, new.canCloseBook)
+}
+
+/** The person-level changes the Admin saved on one access page. Each one needs the reason note. */
+data class UserChange(
+    val renamed: FieldChange?,
+    val role: FieldChange?,
+    val activeChanged: Boolean?,        // the new active state when it changed, otherwise null
+    val permissions: List<FieldChange>
+) {
+    /** A note is required for switch/cap changes, a role change and deactivate/reactivate (findings §2, §3). */
+    val needsNote: Boolean get() = role != null || activeChanged != null || permissions.isNotEmpty()
+    val isEmpty: Boolean get() = renamed == null && !needsNote
+}
+
+fun userChange(old: AppUser, newName: String, newRole: UserRole, newPermissions: StaffPermissions): UserChange =
+    UserChange(
+        renamed = if (old.name != newName) FieldChange(AuditField.NAME, old.name, newName) else null,
+        role = if (old.role != newRole) FieldChange(AuditField.ROLE, old.role.name, newRole.name) else null,
+        activeChanged = null,
+        permissions = if (newRole == UserRole.STAFF) permissionChanges(old.permissions(), newPermissions) else emptyList()
+    )
+
+/** Rows to log for [change] on the person [userId] (the note goes on every row that needs one). */
+fun userChangeEntries(at: Long, who: AuditWho?, userId: Long, change: UserChange, note: String?): List<AuditEntry> =
+    buildList {
+        change.renamed?.let {
+            add(auditEntry(at, who, AuditAction.USER_RENAMED, AuditTarget.USER, userId, it.field, it.old, it.new))
+        }
+        change.role?.let {
+            add(auditEntry(at, who, AuditAction.USER_ROLE_CHANGED, AuditTarget.USER, userId, it.field, it.old, it.new, note))
+        }
+        change.activeChanged?.let { active ->
+            val action = if (active) AuditAction.USER_REACTIVATED else AuditAction.USER_DEACTIVATED
+            add(auditEntry(at, who, action, AuditTarget.USER, userId, note = note))
+        }
+        change.permissions.forEach {
+            add(auditEntry(at, who, AuditAction.ACCESS_CHANGED, AuditTarget.USER, userId, it.field, it.old, it.new, note))
+        }
+    }
+
+/** What to log when a new person is added: the person, plus any switch that differs from the defaults. */
+fun newUserEntries(
+    at: Long, who: AuditWho?, userId: Long, role: UserRole, permissions: StaffPermissions, note: String?
+): List<AuditEntry> = buildList {
+    add(auditEntry(at, who, AuditAction.USER_CREATED, AuditTarget.USER, userId, AuditField.ROLE, null, role.name))
+    if (role == UserRole.STAFF) {
+        permissionChanges(StaffPermissions(), permissions).forEach {
+            add(auditEntry(at, who, AuditAction.ACCESS_CHANGED, AuditTarget.USER, userId, it.field, it.old, it.new, note))
+        }
+    }
+}
+
+/** A new person whose switches differ from the defaults needs the note too. */
+fun newUserNeedsNote(role: UserRole, permissions: StaffPermissions): Boolean =
+    role == UserRole.STAFF && permissionChanges(StaffPermissions(), permissions).isNotEmpty()
+
+/** Stored as the new value of a PIN change made with the recovery code (the PIN itself is never stored). */
+const val AUDIT_VIA_RECOVERY_CODE = "RECOVERY_CODE"
+
+fun pinChangedEntry(at: Long, who: AuditWho?, userId: Long, viaRecoveryCode: Boolean = false) =
+    auditEntry(
+        at, who, AuditAction.PIN_CHANGED, AuditTarget.USER, userId,
+        newValue = if (viaRecoveryCode) AUDIT_VIA_RECOVERY_CODE else null
+    )
+
+fun recoveryCodeRenewedEntry(at: Long, who: AuditWho?) =
+    auditEntry(at, who, AuditAction.RECOVERY_CODE_RENEWED, AuditTarget.SETTINGS)
+
+fun firstAdminEntry(at: Long, adminId: Long, adminName: String) =
+    auditEntry(at, AuditWho(adminId, adminName, UserRole.ADMIN), AuditAction.FIRST_ADMIN_CREATED, AuditTarget.USER, adminId)
+
+// ---- settings ----
+
+/** The controlled settings that differ between [old] and [new] (the café name, address, footer, logo and colour are not logged). */
+fun settingsChanges(old: Settings, new: Settings): List<FieldChange> = buildList {
+    fun change(field: String, before: Any, after: Any) {
+        if (before != after) add(FieldChange(field, before.toString(), after.toString()))
+    }
+    change(AuditField.TAX_PERCENT, old.taxPercent, new.taxPercent)
+    change(AuditField.PRICES_INCLUDE_TAX, old.pricesIncludeTax, new.pricesIncludeTax)
+    change(AuditField.SERVICE_PERCENT, old.servicePercent, new.servicePercent)
+    change(AuditField.SERVICE_ON_DINE_IN, old.serviceOnDineIn, new.serviceOnDineIn)
+    change(AuditField.TAX_ON_SERVICE, old.taxOnService, new.taxOnService)
+    change(AuditField.ROUNDING_STEP, old.roundingStep, new.roundingStep)
+    change(AuditField.ROUNDING_MODE, old.roundingMode.name, new.roundingMode.name)
+    change(AuditField.NEW_DAY_HOUR, old.newDayHour, new.newDayHour)
+    change(AuditField.HANDOVER_ENABLED, old.handoverEnabled, new.handoverEnabled)
+    change(AuditField.COUNT_TOLERANCE, old.countTolerance, new.countTolerance)
+    change(AuditField.IDLE_LOCK_MINUTES, old.idleLockMinutes, new.idleLockMinutes)
+}
+
+fun settingsEntries(at: Long, who: AuditWho?, changes: List<FieldChange>): List<AuditEntry> =
+    changes.map {
+        auditEntry(at, who, AuditAction.SETTING_CHANGED, AuditTarget.SETTINGS, null, it.field, it.old, it.new)
+    }
+
+// ---- sales ----
+
+fun saleVoidedEntry(at: Long, who: AuditWho?, sale: Sale, reason: String) =
+    auditEntry(at, who, AuditAction.SALE_VOIDED, AuditTarget.SALE, sale.id, note = reason, amount = sale.total)
+
+fun billCancelledEntry(at: Long, who: AuditWho?, sale: Sale, reason: String) =
+    auditEntry(at, who, AuditAction.BILL_CANCELLED, AuditTarget.SALE, sale.id, note = reason, amount = sale.total)
+
+/**
+ * A discount chosen by a staff member at payment: flagged for review (#7/#23). The money has already
+ * moved, so a rejection only marks it (findings §3). Null when [sale] was not paid with a staff discount.
+ */
+fun staffDiscountEntry(sale: Sale): AuditEntry? {
+    val percent = sale.orderDiscountPercent ?: return null
+    if (!sale.orderDiscountByStaff || sale.orderDiscountAmount <= 0) return null
+    val name = sale.orderDiscountName?.takeIf { it.isNotBlank() }
+    return auditEntry(
+        at = sale.paidAt ?: sale.createdAt,
+        who = AuditWho(sale.paidById, sale.paidByName, UserRole.STAFF),
+        action = AuditAction.STAFF_DISCOUNT,
+        targetType = AuditTarget.SALE,
+        targetId = sale.id,
+        field = AuditField.ORDER_DISCOUNT,
+        newValue = if (name != null) "$name · $percent%" else "$percent%",
+        amount = sale.orderDiscountAmount
+    )
+}
+
+// ---- review ----
+
+enum class ReviewError { NOT_ADMIN, NOTE_REQUIRED }
+
+/** Approve needs nothing; Reject needs a reason (findings §3). Returns the problem, or null when fine. */
+fun checkReview(approve: Boolean, note: String, reviewerIsAdmin: Boolean): ReviewError? = when {
+    !reviewerIsAdmin -> ReviewError.NOT_ADMIN
+    !approve && cleanAuditNote(note) == null -> ReviewError.NOTE_REQUIRED
+    else -> null
+}
+
+/** Whole days since [oldestAt], for "oldest waiting: N days". 0 = less than a day. */
+fun waitingDays(oldestAt: Long, now: Long): Long = ((now - oldestAt).coerceAtLeast(0)) / MILLIS_PER_DAY_AUDIT
+
+private const val MILLIS_PER_DAY_AUDIT = 24L * 60 * 60 * 1000

@@ -1,0 +1,96 @@
+package com.albertsalendah.cafecashier.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+
+/** A sale as the audit screen names it ("#17 · 1 Dec"): the short number and its business date. */
+data class BillRef(val id: Long, val billNumber: Int, val businessDate: Long)
+
+/** A person as the audit screen names them. */
+data class UserNameRef(val id: Long, val name: String)
+
+// Reads for the Admin audit screen and the one allowed change to a row: the review (N3). An entry is
+// never edited or deleted otherwise.
+@Dao
+interface AuditDao {
+
+    // The newest entries first. The screen shows the latest [limit]; waiting items are always listed in full
+    // by [observePending]. (A full export of the log comes with the exports, Phase 6.)
+    @Query("SELECT * FROM audit_entry ORDER BY at DESC, id DESC LIMIT :limit")
+    fun observeRecent(limit: Int): Flow<List<AuditEntry>>
+
+    @Query("SELECT * FROM audit_entry WHERE status = 'PENDING' ORDER BY at DESC, id DESC")
+    fun observePending(): Flow<List<AuditEntry>>
+
+    @Query("SELECT COUNT(*) FROM audit_entry WHERE status = 'PENDING'")
+    fun observePendingCount(): Flow<Int>
+
+    // The time of the oldest item still waiting, for "oldest waiting: 3 days" (null = nothing waiting).
+    @Query("SELECT MIN(at) FROM audit_entry WHERE status = 'PENDING'")
+    fun observeOldestPendingAt(): Flow<Long?>
+
+    @Query("SELECT id, billNumber, businessDate FROM sale WHERE id IN (:ids)")
+    suspend fun billRefs(ids: List<Long>): List<BillRef>
+
+    @Query("SELECT id, name FROM app_user WHERE id IN (:ids)")
+    suspend fun userNames(ids: List<Long>): List<UserNameRef>
+
+    // Fills the review fields once. Only a PENDING entry changes, so a second tap, or a second Admin
+    // reviewing at the same time, changes nothing. Returns the number of rows changed (1 or 0).
+    @Query(
+        "UPDATE audit_entry SET status = :status, reviewedAt = :at, reviewerId = :reviewerId, " +
+            "reviewerName = :reviewerName, reviewNote = :note WHERE id = :id AND status = 'PENDING'"
+    )
+    suspend fun review(
+        id: Long,
+        status: ReviewStatus,
+        at: Long,
+        reviewerId: Long?,
+        reviewerName: String?,
+        note: String?
+    ): Int
+}
+
+// Writes that change a person or the Settings together with their audit rows, all or nothing (the same
+// pattern as SaleWriteDao): a change is never saved without its log, or logged without being saved.
+// The audit rows are built by the caller from what it knows (see domain/AuditRules.kt).
+@Dao
+abstract class AuditedWriteDao {
+
+    @Insert
+    abstract suspend fun insertUser(user: AppUser): Long
+
+    @Update
+    abstract suspend fun updateUser(user: AppUser)
+
+    @Upsert
+    abstract suspend fun upsertSettings(settings: Settings)
+
+    @Insert
+    abstract suspend fun insertAudit(entry: AuditEntry): Long
+
+    // A new person. [entriesFor] gets the new id and returns what to log about it.
+    @Transaction
+    open suspend fun addUser(user: AppUser, entriesFor: (Long) -> List<AuditEntry>): Long {
+        val id = insertUser(user.copy(id = 0))
+        entriesFor(id).forEach { insertAudit(it) }
+        return id
+    }
+
+    @Transaction
+    open suspend fun changeUser(user: AppUser, entries: List<AuditEntry>) {
+        updateUser(user)
+        entries.forEach { insertAudit(it) }
+    }
+
+    @Transaction
+    open suspend fun changeSettings(settings: Settings, entries: List<AuditEntry>) {
+        upsertSettings(settings)
+        entries.forEach { insertAudit(it) }
+    }
+}

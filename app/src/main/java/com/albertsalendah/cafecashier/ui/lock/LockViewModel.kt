@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.LastUserStore
 import com.albertsalendah.cafecashier.data.db.AppUser
 import com.albertsalendah.cafecashier.data.db.AppUserDao
+import com.albertsalendah.cafecashier.data.db.AuditedWriteDao
 import com.albertsalendah.cafecashier.data.db.SettingsDao
 import com.albertsalendah.cafecashier.domain.PinAttempts
 import com.albertsalendah.cafecashier.domain.RECOVERY_ATTEMPT_KEY
@@ -18,6 +19,8 @@ import com.albertsalendah.cafecashier.domain.generateSalt
 import com.albertsalendah.cafecashier.domain.hashSecret
 import com.albertsalendah.cafecashier.domain.isValidPin
 import com.albertsalendah.cafecashier.domain.normalizeRecoveryCode
+import com.albertsalendah.cafecashier.domain.pinChangedEntry
+import com.albertsalendah.cafecashier.domain.toAuditWho
 import com.albertsalendah.cafecashier.domain.verifySecret
 import com.albertsalendah.cafecashier.domain.waitSeconds
 import com.albertsalendah.cafecashier.ui.session.SessionHolder
@@ -55,7 +58,8 @@ class LockViewModel(
     private val appUserDao: AppUserDao,
     private val session: SessionHolder,
     private val attempts: PinAttempts,
-    private val lastUser: LastUserStore
+    private val lastUser: LastUserStore,
+    private val audit: AuditedWriteDao
 ) : ViewModel() {
 
     val branding: StateFlow<LockBranding> = settingsDao.observe()
@@ -260,7 +264,12 @@ class LockViewModel(
             }
             val salt = generateSalt()
             val hash = withContext(Dispatchers.Default) { hashSecret(pin, salt) }
-            appUserDao.update(fresh.copy(pinHash = hash, pinSalt = salt))
+            // The new PIN and its log row are saved together (Phase 2). The person is the Admin who is
+            // signing back in with the recovery code.
+            audit.changeUser(
+                fresh.copy(pinHash = hash, pinSalt = salt),
+                listOf(pinChangedEntry(System.currentTimeMillis(), fresh.toAuditWho(), fresh.id, viaRecoveryCode = true))
+            )
             withContext(Dispatchers.Default) { attempts.recordSuccess(attemptKeyForUser(fresh.id)) }
             recoveryVerified = false
             recovery = null

@@ -38,12 +38,16 @@ fun MenuHomeScreen(
     onOpenOrderDiscounts: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenBackup: () -> Unit,
-    onOpenStaffAccounts: () -> Unit
+    onOpenStaffAccounts: () -> Unit,
+    onOpenAuditLog: () -> Unit
 ) {
     // #16c: while only one active Admin exists, suggest a second one (a lost PIN plus a lost recovery code
     // is otherwise unrecoverable). Starts at 2 so the banner never flashes while loading.
     val dao = (LocalContext.current.applicationContext as CafeCashierApp).database.appUserDao()
     val adminCount by remember(dao) { dao.observeActiveAdminCount() }.collectAsStateWithLifecycle(initialValue = 2)
+    // N3: changes waiting for the Admin's review, shown on the Audit log row.
+    val auditDao = (LocalContext.current.applicationContext as CafeCashierApp).database.auditDao()
+    val waiting by remember(auditDao) { auditDao.observePendingCount() }.collectAsStateWithLifecycle(initialValue = 0)
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -92,6 +96,17 @@ fun MenuHomeScreen(
                 headlineContent = { Text(stringResource(R.string.staff_accounts_title)) },
                 supportingContent = { Text(stringResource(R.string.staff_accounts_menu_hint)) },
                 modifier = Modifier.clickable(onClick = onOpenStaffAccounts)
+            )
+            HorizontalDivider()
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.audit_title)) },
+                supportingContent = {
+                    Text(
+                        if (waiting > 0) stringResource(R.string.audit_menu_waiting, waiting)
+                        else stringResource(R.string.audit_menu_hint)
+                    )
+                },
+                modifier = Modifier.clickable(onClick = onOpenAuditLog)
             )
             HorizontalDivider()
         }

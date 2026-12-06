@@ -6,6 +6,11 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import com.albertsalendah.cafecashier.domain.AuditWho
+import com.albertsalendah.cafecashier.domain.UserRole
+import com.albertsalendah.cafecashier.domain.billCancelledEntry
+import com.albertsalendah.cafecashier.domain.saleVoidedEntry
+import com.albertsalendah.cafecashier.domain.staffDiscountEntry
 
 // Writes a sale together with its lines, all or nothing. An abstract class (not an interface like
 // SaleDao) so that saveSale and cancelOpenSale can be @Transaction methods with a body, the same
@@ -30,6 +35,11 @@ abstract class SaleWriteDao {
 
     @Update
     abstract suspend fun updateItems(items: List<SaleItem>)
+
+    // The change log (N3): rows about a cancel, a void or a staff discount are written in the same
+    // transaction as the change itself.
+    @Insert
+    abstract suspend fun insertAudit(entry: AuditEntry): Long
 
     @Query("SELECT lastNumber FROM bill_counter WHERE businessDate = :businessDate")
     abstract suspend fun lastBillNumber(businessDate: Long): Int?
@@ -63,6 +73,7 @@ abstract class SaleWriteDao {
                 )
             )
             insertItems(items.map { it.copy(id = 0L, saleId = id) })
+            if (sale.status == SaleStatus.PAID) staffDiscountEntry(sale.copy(id = id))?.let { insertAudit(it) }
             return id
         }
         val existing = getSale(sale.id) ?: return null
@@ -82,6 +93,7 @@ abstract class SaleWriteDao {
         val (saved, added) = items.partition { it.id != 0L }
         updateItems(saved.map { it.copy(saleId = sale.id) })
         insertItems(added.map { it.copy(saleId = sale.id) })
+        if (sale.status == SaleStatus.PAID) staffDiscountEntry(sale)?.let { insertAudit(it) }
         return sale.id
     }
 
@@ -95,7 +107,8 @@ abstract class SaleWriteDao {
         reason: String,
         now: Long,
         businessDate: Long,
-        by: Actor? = null
+        by: Actor? = null,
+        byRole: UserRole? = null
     ): Boolean {
         val existing = getSale(saleId) ?: return false
         if (existing.status != SaleStatus.OPEN) return false
@@ -109,6 +122,7 @@ abstract class SaleWriteDao {
                 cancelledByName = by?.name
             )
         )
+        insertAudit(billCancelledEntry(now, by?.let { AuditWho(it.id, it.name, byRole) }, existing, reason))
         return true
     }
 
@@ -118,7 +132,13 @@ abstract class SaleWriteDao {
     // It stays listed on the day it was paid (paidBusinessDate is kept).
     // Returns false (nothing changed) if the sale is not PAID, so a second tap can't void it twice.
     @Transaction
-    open suspend fun voidPaidSale(saleId: Long, reason: String, now: Long, by: Actor? = null): Boolean {
+    open suspend fun voidPaidSale(
+        saleId: Long,
+        reason: String,
+        now: Long,
+        by: Actor? = null,
+        byRole: UserRole? = null
+    ): Boolean {
         val existing = getSale(saleId) ?: return false
         if (existing.status != SaleStatus.PAID) return false
         updateSale(
@@ -130,6 +150,7 @@ abstract class SaleWriteDao {
                 cancelledByName = by?.name
             )
         )
+        insertAudit(saleVoidedEntry(now, by?.let { AuditWho(it.id, it.name, byRole) }, existing, reason))
         return true
     }
 }

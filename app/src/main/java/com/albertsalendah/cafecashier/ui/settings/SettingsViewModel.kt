@@ -7,13 +7,18 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.ProductImageStore
+import com.albertsalendah.cafecashier.data.db.AuditedWriteDao
 import com.albertsalendah.cafecashier.data.db.DEFAULT_NEW_DAY_HOUR
 import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.db.SettingsDao
 import com.albertsalendah.cafecashier.domain.parseRoundingStep
 import com.albertsalendah.cafecashier.domain.pricingChanged
+import com.albertsalendah.cafecashier.domain.settingsChanges
+import com.albertsalendah.cafecashier.domain.settingsEntries
+import com.albertsalendah.cafecashier.domain.toAuditWho
 import com.albertsalendah.cafecashier.domain.parseTaxPercent
 import com.albertsalendah.cafecashier.ui.cleanAmountDigits
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import java.io.File
 import kotlinx.coroutines.launch
 
@@ -25,7 +30,9 @@ private const val MAX_TEXT_LENGTH = 200
 // (ProductImageStore); a picture copied in during this edit is deleted again unless Save keeps it.
 class SettingsViewModel(
     private val settingsDao: SettingsDao,
-    private val imageStore: ProductImageStore
+    private val imageStore: ProductImageStore,
+    private val audit: AuditedWriteDao,
+    private val session: SessionHolder
 ) : ViewModel() {
 
     // False until the saved settings have been read into the fields.
@@ -191,7 +198,11 @@ class SettingsViewModel(
             )
             // A pricing change marks the open bills "amount may change at payment" (design D4).
             val version = if (pricingChanged(current, updated)) current.pricingVersion + 1 else current.pricingVersion
-            settingsDao.upsert(updated.copy(pricingVersion = version))
+            // The change and its log rows (tax, rounding, new-day hour...) are saved together (Phase 2).
+            val saved = updated.copy(pricingVersion = version)
+            val who = session.currentAppUser()?.toAuditWho()
+            val entries = settingsEntries(System.currentTimeMillis(), who, settingsChanges(current, saved))
+            audit.changeSettings(saved, entries)
             savedOk = true
             // The logo that was replaced or removed is no longer used, and neither is a picture
             // picked along the way that is not the final one.

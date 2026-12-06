@@ -9,8 +9,8 @@ import androidx.room.PrimaryKey
 enum class ReviewStatus { NONE, PENDING, APPROVED, REJECTED }
 
 // The change log (N3/N4, Phase 2): every change, who and when, old and new value, the reason. Never edited
-// or deleted in the app, except that the review fields are filled once. A reversing entry points to the
-// entry it undoes with [reversesEntryId]. Entity only for now; the DAO comes with Phase 2.
+// or deleted in the app, except that the review fields are filled once (AuditDao.review). A reversing entry
+// points to the entry it undoes with [reversesEntryId] (nothing writes one yet; Phase 4 does).
 //
 // [action] is a stable code such as "SALE_VOIDED" or "SETTING_CHANGED"; [targetType] + [targetId] name
 // the row it is about ("sale", 42). Old and new values are short texts (a number, a name, a switch).

@@ -7,6 +7,7 @@ import com.albertsalendah.cafecashier.data.db.SaleDao
 import com.albertsalendah.cafecashier.data.db.SaleItem
 import com.albertsalendah.cafecashier.data.db.SaleItemDao
 import com.albertsalendah.cafecashier.data.db.SaleWriteDao
+import com.albertsalendah.cafecashier.data.db.toActor
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.cleanVoidReason
 import com.albertsalendah.cafecashier.ui.session.SessionHolder
@@ -62,7 +63,7 @@ class SaleDetailViewModel(
             try {
                 val user = session.currentAppUser()
                 val ok = user != null && user.role == UserRole.ADMIN &&
-                    saleWriteDao.voidPaidSale(saleId, clean, now(), by = session.currentActor())
+                    saleWriteDao.voidPaidSale(saleId, clean, now(), by = user.toActor(), byRole = user.role)
                 if (!ok) _failed.value = true
             } catch (e: CancellationException) {
                 throw e

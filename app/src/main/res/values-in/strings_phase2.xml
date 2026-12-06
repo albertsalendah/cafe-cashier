@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 2: audit log dan persetujuan (N3). -->
+
+    <!-- Layar dan menu -->
+    <string name="audit_title">Audit log</string>
+    <string name="audit_menu_hint">Siapa mengubah apa, dan apa yang menunggu tinjauan Anda</string>
+    <string name="audit_menu_waiting">%1$d menunggu tinjauan Anda</string>
+    <string name="audit_filter_waiting">Menunggu</string>
+    <string name="audit_filter_all">Semua</string>
+    <string name="audit_summary_none">Tidak ada yang menunggu tinjauan Anda.</string>
+    <string name="audit_summary_waiting">%1$d menunggu tinjauan Anda. Terlama: %2$s</string>
+    <string name="audit_age_today">kurang dari sehari</string>
+    <plurals name="audit_age_days">
+        <item quantity="other">%1$d hari</item>
+    </plurals>
+    <string name="audit_empty_waiting">Tidak ada yang menunggu.</string>
+    <string name="audit_empty_all">Belum ada perubahan yang tercatat.</string>
+
+    <!-- Alasan perubahan di halaman akses -->
+    <string name="audit_reason_label">Alasan perubahan</string>
+    <string name="audit_reason_help">Wajib diisi saat Anda mengubah apa yang boleh dilakukan seseorang, perannya, atau menonaktifkan/mengaktifkannya.</string>
+    <string name="audit_reason_required">Tulis alasan untuk perubahan ini.</string>
+
+    <!-- Apa yang terjadi -->
+    <string name="audit_action_first_admin">Admin pertama dibuat</string>
+    <string name="audit_action_user_created">Orang ditambahkan</string>
+    <string name="audit_action_user_renamed">Nama diubah</string>
+    <string name="audit_action_role_changed">Peran diubah</string>
+    <string name="audit_action_deactivated">Orang dinonaktifkan</string>
+    <string name="audit_action_reactivated">Orang diaktifkan kembali</string>
+    <string name="audit_action_access_changed">Akses diubah</string>
+    <string name="audit_action_pin_changed">PIN diubah</string>
+    <string name="audit_action_recovery_renewed">Kode pemulihan baru dibuat</string>
+    <string name="audit_action_setting_changed">Pengaturan diubah</string>
+    <string name="audit_action_sale_voided">Penjualan di-void</string>
+    <string name="audit_action_bill_cancelled">Tagihan dibatalkan</string>
+    <string name="audit_action_staff_discount">Diskon diberikan karyawan</string>
+
+    <!-- Apa yang berubah -->
+    <string name="audit_field_name">Nama</string>
+    <string name="audit_field_role">Peran</string>
+    <string name="audit_field_apply_discount">Memberi diskon</string>
+    <string name="audit_field_discount_percent">Diskon maksimal %</string>
+    <string name="audit_field_discount_book">Diskon maksimal per buku kas</string>
+    <string name="audit_field_tax">Pajak</string>
+    <string name="audit_field_prices_include_tax">Harga sudah termasuk pajak</string>
+    <string name="audit_field_service">Biaya layanan</string>
+    <string name="audit_field_service_dine_in">Biaya layanan untuk makan di tempat</string>
+    <string name="audit_field_tax_on_service">Pajak atas biaya layanan</string>
+    <string name="audit_field_rounding_step">Kelipatan pembulatan</string>
+    <string name="audit_field_rounding_mode">Arah pembulatan</string>
+    <string name="audit_field_new_day">Hari baru mulai pukul</string>
+    <string name="audit_field_handover">Hitung kas saat serah terima</string>
+    <string name="audit_field_tolerance">Batas selisih hitung kas</string>
+    <string name="audit_field_idle_lock">Kunci otomatis setelah</string>
+    <string name="audit_field_order_discount">Diskon pesanan</string>
+
+    <!-- Nilai -->
+    <string name="audit_value_none">—</string>
+    <string name="audit_no_limit">Tanpa batas</string>
+    <string name="audit_on">Aktif</string>
+    <string name="audit_off">Mati</string>
+    <string name="audit_minutes">%1$d menit</string>
+    <string name="audit_rounding_up">Ke atas</string>
+    <string name="audit_rounding_nearest">Terdekat</string>
+    <string name="audit_rounding_down">Ke bawah</string>
+    <string name="audit_via_recovery_code">dengan kode pemulihan</string>
+    <string name="audit_value_set">%1$s: %2$s</string>
+    <string name="audit_value_change">%1$s: %2$s → %3$s</string>
+
+    <!-- Status -->
+    <string name="audit_status_logged">Tercatat</string>
+    <string name="audit_status_pending">Menunggu tinjauan</string>
+    <string name="audit_status_approved">Disetujui</string>
+    <string name="audit_status_rejected">Ditolak</string>
+
+    <!-- Detail dan tinjauan -->
+    <string name="audit_detail_by">Dilakukan oleh</string>
+    <string name="audit_detail_when">Waktu</string>
+    <string name="audit_detail_about">Mengenai</string>
+    <string name="audit_detail_change">Perubahan</string>
+    <string name="audit_detail_reason">Alasan</string>
+    <string name="audit_detail_status">Status</string>
+    <string name="audit_detail_reviewed">Ditinjau</string>
+    <string name="audit_detail_review_note">Catatan tinjauan</string>
+    <string name="audit_reviewed_by">%1$s, %2$s</string>
+    <string name="audit_open_sale">Buka penjualan</string>
+    <string name="audit_review_marks_only">Uangnya sudah berpindah atau tagihan sudah dibatalkan. Tinjauan Anda hanya menandainya; tidak ada yang dibatalkan.</string>
+    <string name="audit_approve">Setujui</string>
+    <string name="audit_reject">Tolak</string>
+    <string name="audit_reject_confirm">Tolak</string>
+    <string name="audit_reject_reason_label">Mengapa Anda menolak ini?</string>
+    <string name="audit_reject_reason_required">Tulis alasan penolakan.</string>
+    <string name="audit_not_admin">Hanya Admin yang bisa meninjau.</string>
+    <string name="audit_already_reviewed">Item ini sudah ditinjau.</string>
+</resources>

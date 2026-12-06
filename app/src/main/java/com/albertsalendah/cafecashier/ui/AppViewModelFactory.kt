@@ -109,16 +109,26 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
             ) as T
 
         modelClass.isAssignableFrom(SettingsViewModel::class.java) ->
-            SettingsViewModel(app.database.settingsDao(), app.imageStore) as T
+            SettingsViewModel(
+                app.database.settingsDao(),
+                app.imageStore,
+                app.database.auditedWriteDao(),
+                app.session
+            ) as T
 
         modelClass.isAssignableFrom(BackupViewModel::class.java) ->
             BackupViewModel(app.backupManager) as T
 
         modelClass.isAssignableFrom(StaffAccountsViewModel::class.java) ->
-            StaffAccountsViewModel(app.database.settingsDao(), app.database.appUserDao()) as T
+            StaffAccountsViewModel(
+                app.database.settingsDao(),
+                app.database.appUserDao(),
+                app.database.auditedWriteDao(),
+                app.session
+            ) as T
 
         modelClass.isAssignableFrom(FirstRunViewModel::class.java) ->
-            FirstRunViewModel(app.database.accountsDao(), app.session) as T
+            FirstRunViewModel(app.database.accountsDao(), app.session, app.lastUserStore) as T
 
         modelClass.isAssignableFrom(LockViewModel::class.java) ->
             LockViewModel(
@@ -126,7 +136,8 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.appUserDao(),
                 app.session,
                 app.pinAttempts,
-                app.lastUserStore
+                app.lastUserStore,
+                app.database.auditedWriteDao()
             ) as T
 
         else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")

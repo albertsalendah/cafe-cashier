@@ -41,6 +41,10 @@ data object BackupRestore : NavKey
 @Serializable
 data object StaffAccounts : NavKey
 
+// Admin only: the change log and what waits for a review (N3).
+@Serializable
+data object AuditLog : NavKey
+
 // One person's access page; userId == null means "add a person".
 @Serializable
 data class UserAccess(val userId: Long? = null) : NavKey

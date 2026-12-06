@@ -7,25 +7,36 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.db.AppUser
 import com.albertsalendah.cafecashier.data.db.AppUserDao
+import com.albertsalendah.cafecashier.data.db.AuditedWriteDao
 import com.albertsalendah.cafecashier.data.db.permissions
 import com.albertsalendah.cafecashier.data.db.toSummary
 import com.albertsalendah.cafecashier.data.db.withPermissions
 import com.albertsalendah.cafecashier.domain.AccessFormError
 import com.albertsalendah.cafecashier.domain.AccessFormResult
 import com.albertsalendah.cafecashier.domain.CapInput
+import com.albertsalendah.cafecashier.domain.MAX_AUDIT_NOTE_LENGTH
 import com.albertsalendah.cafecashier.domain.MAX_CAP_DIGITS
 import com.albertsalendah.cafecashier.domain.StaffPermissions
 import com.albertsalendah.cafecashier.domain.UserFormError
+import com.albertsalendah.cafecashier.domain.UserChange
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.UserSummary
 import com.albertsalendah.cafecashier.domain.canDeactivate
 import com.albertsalendah.cafecashier.domain.capInputOf
 import com.albertsalendah.cafecashier.domain.checkAccessForm
 import com.albertsalendah.cafecashier.domain.checkUserForm
+import com.albertsalendah.cafecashier.domain.cleanAuditNote
 import com.albertsalendah.cafecashier.domain.cleanUserName
 import com.albertsalendah.cafecashier.domain.generateSalt
 import com.albertsalendah.cafecashier.domain.hashSecret
 import com.albertsalendah.cafecashier.domain.isUserNameTaken
+import com.albertsalendah.cafecashier.domain.newUserEntries
+import com.albertsalendah.cafecashier.domain.newUserNeedsNote
+import com.albertsalendah.cafecashier.domain.pinChangedEntry
+import com.albertsalendah.cafecashier.domain.toAuditWho
+import com.albertsalendah.cafecashier.domain.userChange
+import com.albertsalendah.cafecashier.domain.userChangeEntries
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -37,9 +48,12 @@ enum class CapField { EXPENSE_EACH, EXPENSE_BOOK, DISCOUNT_PERCENT, DISCOUNT_BOO
 // One person's page (Admin only, findings §2): name, role, PIN, and for staff the tier-2 switches with
 // their caps, grouped by risk. [userId] null = a new person. A switch that has caps forces the caps to be
 // typed (or "No limit" ticked on purpose) before Save works. Deactivating and reactivating are here too.
-// (Logging every switch change comes with the audit log, Phase 2.)
+// Every change is logged in the same transaction as the change (Phase 2); a change of switches, caps,
+// role or active state needs a reason (findings §2/§3), typed in [reason].
 class UserAccessViewModel(
     private val appUserDao: AppUserDao,
+    private val audit: AuditedWriteDao,
+    private val session: SessionHolder,
     private val userId: Long?
 ) : ViewModel() {
 
@@ -78,6 +92,12 @@ class UserAccessViewModel(
     var busy by mutableStateOf(false)
         private set
 
+    /** The reason for the change, typed by the Admin. Only needed when access, role or active state changes. */
+    var reason by mutableStateOf("")
+        private set
+    var reasonMissing by mutableStateOf(false)
+        private set
+
     /** Set once the page should close (saved, or the person was not found). */
     var finished by mutableStateOf(false)
         private set
@@ -111,6 +131,11 @@ class UserAccessViewModel(
     }
 
     // ---- typing ----
+
+    fun onReasonChange(value: String) {
+        if (value.length <= MAX_AUDIT_NOTE_LENGTH) reason = value
+        reasonMissing = false
+    }
 
     fun onNameChange(value: String) { name = value; formError = null }
     fun onRoleChange(value: UserRole) { role = value; formError = null }
@@ -179,25 +204,41 @@ class UserAccessViewModel(
                 }
             }
             accessError = null
-            busy = true
+
+            // Only an Admin changes people (the page is Admin only; checked again at the moment of saving).
+            val actor = session.currentAppUser()?.takeIf { it.role == UserRole.ADMIN } ?: return@launch
+            val who = actor.toAuditWho()
+            val reasonText = cleanAuditNote(reason)
+            val now = System.currentTimeMillis()
             val current = existing
             if (current == null) {
+                if (newUserNeedsNote(role, permissions) && reasonText == null) {
+                    reasonMissing = true
+                    return@launch
+                }
+                busy = true
                 val (hash, salt) = hashed(pin.orEmpty())
-                appUserDao.insert(
-                    AppUser(
-                        name = cleanName, role = role, pinHash = hash, pinSalt = salt,
-                        createdAt = System.currentTimeMillis()
-                    ).withPermissions(permissions)
-                )
+                val newUser = AppUser(
+                    name = cleanName, role = role, pinHash = hash, pinSalt = salt, createdAt = now
+                ).withPermissions(permissions)
+                audit.addUser(newUser) { id -> newUserEntries(now, who, id, role, permissions, reasonText) }
             } else {
                 // Read again: only this page's fields change, nothing else saved meanwhile is lost.
                 val fresh = appUserDao.getById(current.id) ?: current
+                val change = userChange(fresh, cleanName, role, permissions)
+                if (change.needsNote && reasonText == null) {
+                    reasonMissing = true
+                    return@launch
+                }
+                busy = true
                 var updated = fresh.copy(name = cleanName, role = role).withPermissions(permissions)
+                val entries = userChangeEntries(now, who, fresh.id, change, reasonText).toMutableList()
                 if (pin != null) {
                     val (hash, salt) = hashed(pin)
                     updated = updated.copy(pinHash = hash, pinSalt = salt)
+                    entries += pinChangedEntry(now, who, fresh.id)
                 }
-                appUserDao.update(updated)
+                audit.changeUser(updated, entries)
             }
             busy = false
             finished = true
@@ -208,6 +249,7 @@ class UserAccessViewModel(
         val user = existing ?: return
         if (busy) return
         viewModelScope.launch {
+            val actor = session.currentAppUser()?.takeIf { it.role == UserRole.ADMIN } ?: return@launch
             val all = summaries()
             if (!active && !canDeactivate(all, user.id)) {
                 formError = UserFormError.LAST_ADMIN
@@ -217,9 +259,19 @@ class UserAccessViewModel(
                 formError = UserFormError.NAME_TAKEN
                 return@launch
             }
+            val reasonText = cleanAuditNote(reason)
+            if (reasonText == null) {
+                reasonMissing = true
+                return@launch
+            }
             busy = true
             val fresh = appUserDao.getById(user.id) ?: user
-            appUserDao.update(fresh.copy(active = active))
+            val entries = userChangeEntries(
+                System.currentTimeMillis(), actor.toAuditWho(), fresh.id,
+                UserChange(renamed = null, role = null, activeChanged = active, permissions = emptyList()),
+                reasonText
+            )
+            audit.changeUser(fresh.copy(active = active), entries)
             busy = false
             finished = true
         }

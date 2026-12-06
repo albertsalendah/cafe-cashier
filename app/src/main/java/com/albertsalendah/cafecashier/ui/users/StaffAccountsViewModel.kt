@@ -7,14 +7,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.db.AppUser
 import com.albertsalendah.cafecashier.data.db.AppUserDao
+import com.albertsalendah.cafecashier.data.db.AuditedWriteDao
 import com.albertsalendah.cafecashier.data.db.SettingsDao
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.generateRecoveryCode
 import com.albertsalendah.cafecashier.domain.generateSalt
 import com.albertsalendah.cafecashier.domain.hashSecret
 import com.albertsalendah.cafecashier.domain.normalizeRecoveryCode
+import com.albertsalendah.cafecashier.domain.recoveryCodeRenewedEntry
 import com.albertsalendah.cafecashier.domain.remainingLockoutMillis
+import com.albertsalendah.cafecashier.domain.toAuditWho
 import com.albertsalendah.cafecashier.domain.verifySecret
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,7 +41,9 @@ sealed interface AccountsDialog {
 // asks for an Admin PIN first. Hashing runs off the main thread.
 class StaffAccountsViewModel(
     private val settingsDao: SettingsDao,
-    appUserDao: AppUserDao
+    appUserDao: AppUserDao,
+    private val audit: AuditedWriteDao,
+    private val session: SessionHolder
 ) : ViewModel() {
 
     val users: StateFlow<List<AppUser>?> = appUserDao.observeAll()
@@ -94,7 +100,12 @@ class StaffAccountsViewModel(
             }
             val settings = settingsDao.get()
             dialog = if (settings != null) {
-                settingsDao.upsert(settings.copy(recoveryHash = hash, recoverySalt = salt))
+                // The change and its log row are saved together (Phase 2).
+                val who = session.currentAppUser()?.toAuditWho()
+                audit.changeSettings(
+                    settings.copy(recoveryHash = hash, recoverySalt = salt),
+                    listOf(recoveryCodeRenewedEntry(System.currentTimeMillis(), who))
+                )
                 AccountsDialog.RecoveryCode(code)
             } else {
                 null

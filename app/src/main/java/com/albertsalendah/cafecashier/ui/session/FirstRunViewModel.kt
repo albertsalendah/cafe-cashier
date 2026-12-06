@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.LastUserStore
 import com.albertsalendah.cafecashier.data.db.AccountsDao
 import com.albertsalendah.cafecashier.data.db.AppUser
 import com.albertsalendah.cafecashier.domain.UserFormError
@@ -33,7 +34,8 @@ enum class FirstRunStep { CHOOSE, CREATE_ADMIN, RESTORE }
 // the one-time code would be lost. Saving the code signs the new Admin in and lets go.
 class FirstRunViewModel(
     private val accountsDao: AccountsDao,
-    private val session: SessionHolder
+    private val session: SessionHolder,
+    private val lastUser: LastUserStore
 ) : ViewModel() {
 
     var step by mutableStateOf(FirstRunStep.CHOOSE)
@@ -97,6 +99,8 @@ class FirstRunViewModel(
         val id = newAdminId ?: return
         newAdminId = null
         recoveryCode = null
+        // The lock screen preselects this person from now on (it was only set by the lock screen before).
+        lastUser.set(id)
         // Signed in first, then let go: the app goes straight to the Home screen, never the lock screen.
         session.signIn(id)
         session.holdForSetup(false)
