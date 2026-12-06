@@ -6,7 +6,9 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.albertsalendah.cafecashier.domain.AppArea
 import com.albertsalendah.cafecashier.domain.UserSummary
+import com.albertsalendah.cafecashier.domain.canAccess
 import com.albertsalendah.cafecashier.ui.backup.BackupScreen
 import com.albertsalendah.cafecashier.ui.cash.category.ExpenseCategoryListScreen
 import com.albertsalendah.cafecashier.ui.home.HomeScreen
@@ -21,11 +23,13 @@ import com.albertsalendah.cafecashier.ui.reports.ReportsScreen
 import com.albertsalendah.cafecashier.ui.sales.SaleDetailScreen
 import com.albertsalendah.cafecashier.ui.settings.SettingsScreen
 import com.albertsalendah.cafecashier.ui.users.StaffAccountsScreen
+import com.albertsalendah.cafecashier.ui.users.UserAccessScreen
 
-// [currentUser] is the signed-in user, or null while staff accounts are off (then everything is open).
-// [onLock] is the Lock button on the Home screen. The whole stack is rebuilt by AppGate when the role changes.
+// [currentUser] is the signed-in person. [onLock] is the Lock button on the Home screen. The whole stack
+// is rebuilt by AppGate when the person, their role or their switches change, so what is passed down
+// here is always current.
 @Composable
-fun AppNav(currentUser: UserSummary?, onLock: () -> Unit) {
+fun AppNav(currentUser: UserSummary, onLock: () -> Unit) {
     val backStack = rememberNavBackStack(Home)
     // Back to the Home screen, whatever is on top (Home is always the first entry). Safe to call twice.
     val popToHome = {
@@ -71,7 +75,11 @@ fun AppNav(currentUser: UserSummary?, onLock: () -> Unit) {
                 )
             }
             entry<SaleDetail> { key ->
-                SaleDetailScreen(saleId = key.saleId, onBack = { backStack.removeLastOrNull() })
+                SaleDetailScreen(
+                    saleId = key.saleId,
+                    canVoid = canAccess(currentUser, AppArea.VOID_SALE),
+                    onBack = { backStack.removeLastOrNull() }
+                )
             }
             entry<Reports> {
                 ReportsScreen(onBack = { backStack.removeLastOrNull() })
@@ -83,7 +91,17 @@ fun AppNav(currentUser: UserSummary?, onLock: () -> Unit) {
                 BackupScreen(onBack = { backStack.removeLastOrNull() })
             }
             entry<StaffAccounts> {
-                StaffAccountsScreen(onBack = { backStack.removeLastOrNull() })
+                StaffAccountsScreen(
+                    onBack = { backStack.removeLastOrNull() },
+                    onOpenUser = { userId -> backStack.add(UserAccess(userId)) }
+                )
+            }
+            entry<UserAccess> { key ->
+                UserAccessScreen(
+                    userId = key.userId,
+                    // Only ever pops this page, even if Back and "saved" arrive together.
+                    onDone = { if (backStack.lastOrNull() is UserAccess) backStack.removeLastOrNull() }
+                )
             }
             entry<AddOnList> {
                 AddOnListScreen()

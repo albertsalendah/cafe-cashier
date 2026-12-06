@@ -55,10 +55,10 @@ class CafeCashierApp : Application() {
     // The order being taken (in memory only), shared by the Order screen, the cart and the checkout.
     val orderDraftHolder: OrderDraftHolder = OrderDraftHolder()
 
-    // Who is signed in while staff accounts are on (in memory only). When another person signs in,
-    // the order in progress is thrown away.
+    // Who is signed in (in memory only; accounts are always on). When another person signs in, the
+    // order in progress is thrown away.
     val session: SessionHolder by lazy {
-        SessionHolder(database.settingsDao(), database.appUserDao()) { orderDraftHolder.clear() }
+        SessionHolder(database.appUserDao()) { orderDraftHolder.clear() }
     }
 
     // Who signed in last (the lock screen preselects them).

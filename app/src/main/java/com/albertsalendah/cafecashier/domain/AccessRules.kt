@@ -1,13 +1,14 @@
 package com.albertsalendah.cafecashier.domain
 
 // Pure rules for "who is using the app right now" (no Android classes, so they are unit-tested on the JVM).
+// Accounts are always on (findings principle 4): everyone signs in with their own PIN.
 
-/** What the app should show, given the settings, the users and who (if anyone) is signed in. */
+/** What the app should show, given the users and who (if anyone) is signed in. */
 sealed interface Access {
-    /** Staff accounts are off: no sign-in, and everyone may do everything, as before. */
-    data object Open : Access
+    /** No user exists yet (a fresh install): "Create Admin" or "Restore from backup" (N1). */
+    data object FirstRun : Access
 
-    /** Staff accounts are on and nobody valid is signed in: show the lock screen. */
+    /** Nobody valid is signed in: show the lock screen. */
     data object Locked : Access
 
     data class SignedIn(val user: UserSummary) : Access
@@ -15,29 +16,20 @@ sealed interface Access {
 
 /**
  * [signedInId] is only an id; the user is looked up in [users] every time, so a user who was
- * deactivated (or removed) while signed in is locked out at once, and a changed role or name applies
- * at once. [setupHold] is true for the moment between creating the first Admin and the Admin having
- * saved the recovery code: the app stays open so the one-time code dialog is not torn down.
+ * deactivated while signed in is locked out at once, and a changed role, name or switch applies at
+ * once. [setupHold] is true from creating the first Admin until the Admin has saved the recovery code:
+ * the first-run screen stays up so the one-time code dialog is not torn down.
  */
 fun resolveAccess(
-    accountsEnabled: Boolean,
     users: List<UserSummary>,
     signedInId: Long?,
     setupHold: Boolean
 ): Access {
-    if (!accountsEnabled || setupHold) return Access.Open
+    if (setupHold || users.isEmpty()) return Access.FirstRun
     val id = signedInId ?: return Access.Locked
     val user = users.firstOrNull { it.id == id && it.active } ?: return Access.Locked
     return Access.SignedIn(user)
 }
-
-/** The role the role limits go by: everything while accounts are off, null while locked. */
-fun Access.effectiveRole(): UserRole? =
-    when (this) {
-        Access.Open -> UserRole.ADMIN
-        Access.Locked -> null
-        is Access.SignedIn -> user.role
-    }
 
 /**
  * Whether the order in progress must be thrown away when [newUserId] signs in. The person who locked

@@ -14,6 +14,7 @@ import com.albertsalendah.cafecashier.data.db.SaleDao
 import com.albertsalendah.cafecashier.domain.DayClosing
 import com.albertsalendah.cafecashier.domain.buildExpense
 import com.albertsalendah.cafecashier.domain.calculateClosing
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,7 +42,8 @@ class CashViewModel(
     private val expenseDao: ExpenseDao,
     private val expenseCategoryDao: ExpenseCategoryDao,
     private val saleDao: SaleDao,
-    private val businessClock: BusinessClock
+    private val businessClock: BusinessClock,
+    private val session: SessionHolder
 ) : ViewModel() {
 
     // The business date being looked at (epoch day, design D8). Starts on today.
@@ -98,16 +100,33 @@ class CashViewModel(
         viewModelScope.launch { dailyCashDao.upsert(DailyCash(day = day, openingCash = amount)) }
     }
 
-    // Saves an expense on the day being shown. Does nothing if the input isn't valid
-    // (the form keeps Save disabled in that case, so this is only a second guard).
+    // Saves an expense on the day being shown, with who entered it and when (#1). Does nothing if the
+    // input isn't valid (the form keeps Save disabled in that case, so this is only a second guard).
     fun addExpense(categoryId: Long, name: String, unitAmount: Long, quantity: Int, pool: ExpensePool) {
-        val expense = buildExpense(categoryId, name, unitAmount, quantity, pool, _day.value) ?: return
-        viewModelScope.launch { expenseDao.insert(expense) }
+        val day = _day.value
+        viewModelScope.launch {
+            val expense = buildExpense(
+                categoryId, name, unitAmount, quantity, pool, day,
+                createdAt = businessClock.now(),
+                by = session.currentActor()
+            ) ?: return@launch
+            expenseDao.insert(expense)
+        }
     }
 
     // Expenses are never deleted: a wrong one is cancelled, stays in the list struck through, and is
-    // not counted in any sum.
+    // not counted in any sum. Who cancelled it and when are recorded (the reason comes with Phase 4).
     fun cancelExpense(expense: Expense) {
-        viewModelScope.launch { expenseDao.update(expense.copy(cancelled = true)) }
+        viewModelScope.launch {
+            val by = session.currentActor()
+            expenseDao.update(
+                expense.copy(
+                    cancelled = true,
+                    cancelledAt = businessClock.now(),
+                    cancelledById = by?.id,
+                    cancelledByName = by?.name
+                )
+            )
+        }
     }
 }

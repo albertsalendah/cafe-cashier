@@ -3,7 +3,7 @@ package com.albertsalendah.cafecashier.data.db
 import com.albertsalendah.cafecashier.domain.UserRole
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,16 +26,15 @@ class AccountsDaoTest {
         AppUser(id = 77, name = "Richard", role = role, pinHash = "h", pinSalt = "s", active = false, createdAt = 5)
 
     @Test
-    fun settingUpCreatesTheAdminAndSwitchesAccountsOn() = runBlocking {
+    fun settingUpCreatesTheAdminAndSavesTheRecoveryCode() = runBlocking {
         val dao = FakeDao()
-        assertTrue(dao.setUpAccounts(admin(), "rh", "rs"))
+        assertEquals(1L, dao.setUpAccounts(admin(), "rh", "rs"))
         val user = dao.users.single()
         assertEquals("Richard", user.name)
         assertEquals(1L, user.id)                 // the id the caller gave is ignored
         assertEquals(UserRole.ADMIN, user.role)
         assertTrue(user.active)
         val s = dao.settings!!
-        assertTrue(s.accountsEnabled)
         assertEquals("rh", s.recoveryHash)
         assertEquals("rs", s.recoverySalt)
     }
@@ -43,15 +42,15 @@ class AccountsDaoTest {
     @Test
     fun theFirstUserIsAlwaysAnActiveAdmin() = runBlocking {
         val dao = FakeDao()
-        assertTrue(dao.setUpAccounts(admin(role = UserRole.STAFF), "rh", "rs"))
+        assertNotNull(dao.setUpAccounts(admin(role = UserRole.STAFF), "rh", "rs"))
         assertEquals(UserRole.ADMIN, dao.users.single().role)
     }
 
     @Test
     fun settingUpAgainChangesNothing() = runBlocking {
         val dao = FakeDao()
-        assertTrue(dao.setUpAccounts(admin(), "rh", "rs"))
-        assertFalse(dao.setUpAccounts(admin(), "other", "other"))
+        assertNotNull(dao.setUpAccounts(admin(), "rh", "rs"))
+        assertNull(dao.setUpAccounts(admin(), "other", "other"))
         assertEquals(1, dao.users.size)
         assertEquals("rh", dao.settings!!.recoveryHash)
     }
@@ -59,7 +58,7 @@ class AccountsDaoTest {
     @Test
     fun withoutASettingsRowNothingIsCreated() = runBlocking {
         val dao = FakeDao(settings = null)
-        assertFalse(dao.setUpAccounts(admin(), "rh", "rs"))
+        assertNull(dao.setUpAccounts(admin(), "rh", "rs"))
         assertTrue(dao.users.isEmpty())
         assertNull(dao.settings)
     }

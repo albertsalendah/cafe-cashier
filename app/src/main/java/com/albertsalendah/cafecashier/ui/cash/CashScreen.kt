@@ -304,10 +304,13 @@ private fun ExpenseItem(row: ExpenseRow, onClick: () -> Unit) {
     )
     val quantityText = stringResource(R.string.line_quantity_price, expense.quantity, formatRupiah(expense.unitAmount))
     val cancelledText = stringResource(R.string.expense_cancelled)
+    // Who entered it (#1); expenses saved before accounts existed have no name.
+    val byText = expense.createdByName?.let { stringResource(R.string.expense_by, it) }
     val detail = listOfNotNull(
         row.categoryName.ifEmpty { null },
         poolLabel,
         if (expense.quantity > 1) quantityText else null,
+        byText,
         if (cancelled) cancelledText else null
     ).joinToString(" · ")
 

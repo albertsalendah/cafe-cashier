@@ -20,24 +20,51 @@ enum class AppArea {
     ORDER,
     BILLS,
     CANCEL_BILL,
+    SALES,              // the Sales tab: staff see today's sales only, read-only (design D5)
+    SALES_HISTORY,      // other days in the Sales tab
     CASH,
-    SALES,
     VOID_SALE,
     REPORTS,
     MENU,
     SETTINGS,
     BACKUP,
-    USERS
+    USERS,
+    // Tier 2: per-person switches (findings §2). An Admin may always.
+    OPEN_BOOK,
+    ADD_EXPENSE,
+    APPLY_DISCOUNT,
+    CLOSE_BOOK
 }
 
-private val STAFF_AREAS = setOf(AppArea.ORDER, AppArea.BILLS, AppArea.CANCEL_BILL)
-
-/** Admin may do everything; staff may take orders, work with bills and cancel an open bill. */
-fun canAccess(role: UserRole, area: AppArea): Boolean =
-    when (role) {
-        UserRole.ADMIN -> true
-        UserRole.STAFF -> area in STAFF_AREAS
+/**
+ * Tier 1 (every signed-in person): orders, bills, cancelling an open bill, today's sales.
+ * Tier 2 (staff, per-person switch): open the book, add a drawer expense, apply a discount, close the book.
+ * Tier 3 (Admin only): everything else.
+ */
+fun canAccess(user: UserSummary, area: AppArea): Boolean {
+    if (!user.active) return false
+    if (user.role == UserRole.ADMIN) return true
+    val p = user.permissions
+    return when (area) {
+        AppArea.ORDER, AppArea.BILLS, AppArea.CANCEL_BILL, AppArea.SALES -> true
+        AppArea.OPEN_BOOK -> p.canOpenBook
+        AppArea.ADD_EXPENSE -> p.canAddExpense
+        AppArea.APPLY_DISCOUNT -> p.canApplyDiscount
+        AppArea.CLOSE_BOOK -> p.canCloseBook
+        else -> false
     }
+}
+
+/**
+ * The highest order-discount percent [user] may choose at checkout, or null if they may not choose one.
+ * An Admin: any. Staff with the switch: their percent cap, or any when the cap is "No limit" (null).
+ */
+fun maxDiscountPercent(user: UserSummary): Int? = when {
+    !user.active -> null
+    user.role == UserRole.ADMIN -> 100
+    !user.permissions.canApplyDiscount -> null
+    else -> user.permissions.discountCapPercent ?: 100
+}
 
 // ---- PIN ----
 
@@ -145,7 +172,8 @@ data class UserSummary(
     val id: Long,
     val name: String,
     val role: UserRole,
-    val active: Boolean
+    val active: Boolean,
+    val permissions: StaffPermissions = StaffPermissions()
 )
 
 const val MAX_USER_NAME_LENGTH = 30

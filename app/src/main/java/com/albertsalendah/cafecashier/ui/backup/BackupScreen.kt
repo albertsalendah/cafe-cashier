@@ -45,9 +45,10 @@ import java.util.Locale
 
 // Save everything to one file, or bring a saved file back. The file goes through the system
 // "save as" and "open" screens, so the app needs no storage permission.
+// [restoreOnly]: the first-run screen's "Restore from backup" (N1): only the restore part is shown.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BackupScreen(onBack: () -> Unit) {
+fun BackupScreen(onBack: () -> Unit, restoreOnly: Boolean = false) {
     val viewModel = viewModel<BackupViewModel>(factory = appViewModelFactory())
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -78,7 +79,9 @@ fun BackupScreen(onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.backup_title)) },
+                title = {
+                    Text(stringResource(if (restoreOnly) R.string.first_run_restore else R.string.backup_title))
+                },
                 navigationIcon = {
                     TextButton(onClick = onBack, enabled = !working) { Text(stringResource(R.string.back)) }
                 }
@@ -95,25 +98,33 @@ fun BackupScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // ---- Back up ----
-            Text(stringResource(R.string.backup_section_backup), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.backup_explain), style = MaterialTheme.typography.bodyMedium)
-            val last = viewModel.lastBackupMillis
-            Text(
-                text = if (last == null) {
-                    stringResource(R.string.backup_never)
-                } else {
-                    stringResource(R.string.backup_last, formatBackupTime(last))
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Button(
-                onClick = { saveLauncher.launch(backupFileName(System.currentTimeMillis(), ZoneId.systemDefault())) },
-                enabled = !working,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(stringResource(R.string.backup_now)) }
+            if (!restoreOnly) {
+                Text(stringResource(R.string.backup_section_backup), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.backup_explain), style = MaterialTheme.typography.bodyMedium)
+                val last = viewModel.lastBackupMillis
+                Text(
+                    text = if (last == null) {
+                        stringResource(R.string.backup_never)
+                    } else {
+                        stringResource(R.string.backup_last, formatBackupTime(last))
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = { saveLauncher.launch(backupFileName(System.currentTimeMillis(), ZoneId.systemDefault())) },
+                    enabled = !working,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(R.string.backup_now)) }
+                // #16c: a backup carries the same PINs and recovery code, so it cannot replace them.
+                Text(
+                    stringResource(R.string.recovery_lose_both_warning),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
 
-            HorizontalDivider()
+                HorizontalDivider()
+            }
 
             // ---- Restore ----
             Text(stringResource(R.string.backup_section_restore), style = MaterialTheme.typography.titleMedium)

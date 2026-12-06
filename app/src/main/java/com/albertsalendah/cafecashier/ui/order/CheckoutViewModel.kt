@@ -9,14 +9,19 @@ import com.albertsalendah.cafecashier.data.db.OrderDiscountDao
 import com.albertsalendah.cafecashier.data.db.SaleWriteDao
 import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.db.SettingsDao
+import com.albertsalendah.cafecashier.data.db.toActor
+import com.albertsalendah.cafecashier.data.db.toSummary
 import com.albertsalendah.cafecashier.domain.AppliedDiscount
 import com.albertsalendah.cafecashier.domain.OrderDraft
 import com.albertsalendah.cafecashier.domain.PricingSettings
 import com.albertsalendah.cafecashier.domain.SaleAmounts
+import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.buildSale
 import com.albertsalendah.cafecashier.domain.calculateSale
+import com.albertsalendah.cafecashier.domain.maxDiscountPercent
 import com.albertsalendah.cafecashier.domain.pricing
 import com.albertsalendah.cafecashier.domain.toCalcLines
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -46,14 +51,22 @@ class CheckoutViewModel(
     private val orderDiscountDao: OrderDiscountDao,
     private val saleWriteDao: SaleWriteDao,
     private val holder: OrderDraftHolder,
-    private val businessClock: BusinessClock
+    private val businessClock: BusinessClock,
+    private val session: SessionHolder
 ) : ViewModel() {
 
     val draft: StateFlow<OrderDraft> = holder.draft
 
-    // The named order discounts to pick from. null until the first load.
-    val discounts: StateFlow<List<OrderDiscount>?> = orderDiscountDao.observeAll()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    // The named order discounts the signed-in person may pick (tier 2, findings §2): an Admin any, staff
+    // with the "Apply discount" switch those up to their max percent, anyone else none (the picker is then
+    // hidden). null until the first load.
+    val discounts: StateFlow<List<OrderDiscount>?> = combine(
+        orderDiscountDao.observeAll(),
+        session.currentUser
+    ) { list, user ->
+        val max = user?.let(::maxDiscountPercent)
+        if (max == null) emptyList() else list.filter { it.percent <= max }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _selectedDiscountId = MutableStateFlow<Long?>(null)
     val selectedDiscountId: StateFlow<Long?> = _selectedDiscountId.asStateFlow()
@@ -110,11 +123,20 @@ class CheckoutViewModel(
             try {
                 val s = settingsDao.get() ?: Settings()
                 val pricing = s.pricing()
-                // Read straight from the database, not from the screen's state.
+                // Read straight from the database, not from the screen's state, and check again who is
+                // signed in right now and what they may give.
+                val user = session.currentAppUser()
                 val chosenId = _selectedDiscountId.value
                 val discount = orderDiscountDao.observeAll().first()
                     .firstOrNull { it.id == chosenId }
                     ?.let { AppliedDiscount(it.name, it.percent) }
+                val max = user?.toSummary()?.let(::maxDiscountPercent)
+                if (discount != null && (max == null || discount.percent > max)) {
+                    _messages.tryEmit(R.string.discount_not_allowed)
+                    _selectedDiscountId.value = null
+                    _payState.value = PayState.Editing
+                    return@launch
+                }
                 // Recompute from the very draft being saved, so what is stored is what was calculated.
                 val finalAmounts = calculateSale(current.toCalcLines(), discount?.percent, current.orderType, pricing)
                 if (cash < finalAmounts.total) {
@@ -128,7 +150,9 @@ class CheckoutViewModel(
                     pricingVersion = s.pricingVersion,
                     discount = discount,
                     now = businessClock.now(),
-                    cashReceived = cash
+                    cashReceived = cash,
+                    by = user?.toActor(),
+                    discountByStaff = user?.role == UserRole.STAFF
                 )
                 val id = saleWriteDao.saveSale(built.sale, built.items, businessClock.today())
                 if (id == null) {

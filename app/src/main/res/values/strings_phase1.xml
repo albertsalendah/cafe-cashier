@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 1: accounts always on, first run, per-person access, who did what. -->
+
+    <!-- First run (N1) -->
+    <string name="first_run_title">Welcome to Cafe Cashier</string>
+    <string name="first_run_intro">Everyone signs in with their own PIN. Start by creating the owner\'s account (the Admin), or bring back a backup from another phone.</string>
+    <string name="first_run_create_admin">Create Admin</string>
+    <string name="first_run_create_admin_help">For a new café. You choose a name and a 6-digit PIN, then get a recovery code.</string>
+    <string name="first_run_restore">Restore from backup</string>
+    <string name="first_run_restore_help">For a backup file you already have. Its people, PINs and recovery code come back with it: sign in with a PIN from that backup.</string>
+
+    <!-- #16c guidance -->
+    <string name="recovery_lose_both_warning">Lose both the Admin PIN and the recovery code and the only way back is erasing the app\'s data. A backup carries the same PINs and code, so it can\'t help.</string>
+    <string name="second_admin_suggestion">Tip: add a second Admin (for example a partner or manager). If one Admin forgets their PIN, the other can still get in.</string>
+    <string name="one_admin_title">Only one Admin</string>
+    <string name="one_admin_action">Add a second Admin</string>
+
+    <!-- Access page (findings §2) -->
+    <string name="access_title">What this person may do</string>
+    <string name="access_admin_all">An Admin may do everything.</string>
+    <string name="access_always">Always allowed: take orders, save and pay bills, cancel an open bill (with a reason), and see today\'s sales.</string>
+    <string name="access_group_book">The book (the day\'s cash drawer)</string>
+    <string name="access_open_book">Open the book</string>
+    <string name="access_open_book_help">Start the day: confirm the opening cash in the drawer.</string>
+    <string name="access_close_book">Close the book</string>
+    <string name="access_close_book_help">End the day: count the drawer and close. Changes not yet reviewed stay open for the Admin.</string>
+    <string name="access_group_money">Money (higher risk)</string>
+    <string name="access_add_expense">Add cash expenses</string>
+    <string name="access_add_expense_help">Pay for small things from the drawer. Drawer expenses only, up to the limits below.</string>
+    <string name="access_apply_discount">Give order discounts</string>
+    <string name="access_apply_discount_help">Choose an order discount at checkout, up to the limits below. Each one is flagged for the Admin.</string>
+    <string name="access_cap_expense_each">Most for one expense</string>
+    <string name="access_cap_expense_book">Most in total per book</string>
+    <string name="access_cap_discount_percent">Highest discount</string>
+    <string name="access_cap_discount_book">Most discount in total per book</string>
+    <string name="access_rupiah_prefix">Rp </string>
+    <string name="access_no_limit">No limit</string>
+    <string name="access_no_limit_warning">No limit: this person can take any amount. Only choose this for someone you fully trust.</string>
+    <string name="access_error_expense_each">Enter the most for one expense (above 0), or tick No limit.</string>
+    <string name="access_error_expense_book">Enter the most in total per book (above 0), or tick No limit.</string>
+    <string name="access_error_expense_each_above_book">The most for one expense can\'t be more than the total per book.</string>
+    <string name="access_error_discount_percent">Enter the highest discount, from 1 to 100%, or tick No limit.</string>
+    <string name="access_error_discount_book">Enter the most discount in total per book (above 0), or tick No limit.</string>
+
+    <!-- Who did what (#1) -->
+    <string name="sale_created_by">Created by %1$s</string>
+    <string name="sale_paid_by">Paid by %1$s</string>
+    <string name="sale_cancelled_by">Cancelled by %1$s</string>
+    <string name="sale_voided_by">Voided by %1$s</string>
+    <string name="expense_by">by %1$s</string>
+
+    <!-- Staff Sales view and checkout -->
+    <string name="sales_today_title">Today\'s sales</string>
+    <string name="discount_not_allowed">You can\'t give this discount. Ask the Admin.</string>
+</resources>

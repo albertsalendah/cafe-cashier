@@ -20,13 +20,15 @@ import com.albertsalendah.cafecashier.ui.order.CheckoutViewModel
 import com.albertsalendah.cafecashier.ui.order.OrderViewModel
 import com.albertsalendah.cafecashier.ui.reports.ReportsViewModel
 import com.albertsalendah.cafecashier.ui.sales.SalesViewModel
+import com.albertsalendah.cafecashier.ui.session.FirstRunViewModel
 import com.albertsalendah.cafecashier.ui.settings.SettingsViewModel
 import com.albertsalendah.cafecashier.ui.users.StaffAccountsViewModel
 
 // Manual dependency wiring (no Hilt): every ViewModel is built from the app's single database.
 // Add one branch per new ViewModel that needs no screen arguments. A ViewModel that needs an
 // argument (like ProductEditViewModel, which needs the product id) is built with its own
-// viewModelFactory { initializer { ... } } inside its screen instead.
+// viewModelFactory { initializer { ... } } inside its screen instead. View models that record or check
+// who is doing something get app.session and ask it at the moment of the action.
 class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -58,7 +60,8 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.addOnOptionDao(),
                 app.database.saleWriteDao(),
                 app.orderDraftHolder,
-                app.businessClock
+                app.businessClock,
+                app.session
             ) as T
 
         modelClass.isAssignableFrom(CheckoutViewModel::class.java) ->
@@ -67,7 +70,8 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.orderDiscountDao(),
                 app.database.saleWriteDao(),
                 app.orderDraftHolder,
-                app.businessClock
+                app.businessClock,
+                app.session
             ) as T
 
         modelClass.isAssignableFrom(BillsViewModel::class.java) ->
@@ -84,7 +88,8 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.expenseDao(),
                 app.database.expenseCategoryDao(),
                 app.database.saleDao(),
-                app.businessClock
+                app.businessClock,
+                app.session
             ) as T
 
         modelClass.isAssignableFrom(ExpenseCategoryListViewModel::class.java) ->
@@ -110,12 +115,10 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
             BackupViewModel(app.backupManager) as T
 
         modelClass.isAssignableFrom(StaffAccountsViewModel::class.java) ->
-            StaffAccountsViewModel(
-                app.database.settingsDao(),
-                app.database.appUserDao(),
-                app.database.accountsDao(),
-                app.session
-            ) as T
+            StaffAccountsViewModel(app.database.settingsDao(), app.database.appUserDao()) as T
+
+        modelClass.isAssignableFrom(FirstRunViewModel::class.java) ->
+            FirstRunViewModel(app.database.accountsDao(), app.session) as T
 
         modelClass.isAssignableFrom(LockViewModel::class.java) ->
             LockViewModel(

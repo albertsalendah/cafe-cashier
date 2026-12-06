@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,11 +48,14 @@ import com.albertsalendah.cafecashier.ui.order.orderTypeLabel
 
 // The Sales tab: every sale paid on the chosen day, newest first, with the day's total on top.
 // Voided sales and bills cancelled before payment stay in the list, labelled and crossed out.
-// Tap a sale for its detail, where a paid sale can be voided.
+// Tap a sale for its detail, where an Admin can void a paid sale.
+// [fullHistory] false = the staff view (tier 1, design D5): today only, read-only, no day bar and no
+// Reports button.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SalesScreen(onOpenSale: (Long) -> Unit, onOpenReports: () -> Unit) {
+fun SalesScreen(onOpenSale: (Long) -> Unit, onOpenReports: () -> Unit, fullHistory: Boolean) {
     val viewModel = viewModel<SalesViewModel>(factory = appViewModelFactory())
+    LaunchedEffect(fullHistory) { if (!fullHistory) viewModel.followToday() }
     val day by viewModel.day.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Only use the state when it was built for the day being shown (see SalesViewModel.state).
@@ -62,23 +66,29 @@ fun SalesScreen(onOpenSale: (Long) -> Unit, onOpenReports: () -> Unit) {
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.sales_title)) },
+                title = {
+                    Text(stringResource(if (fullHistory) R.string.sales_title else R.string.sales_today_title))
+                },
                 actions = {
-                    TextButton(onClick = onOpenReports) { Text(stringResource(R.string.reports_title)) }
+                    if (fullHistory) {
+                        TextButton(onClick = onOpenReports) { Text(stringResource(R.string.reports_title)) }
+                    }
                 }
             )
         }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding)) {
-            DayBar(
-                day = day,
-                today = viewModel.today(),
-                onPrevious = viewModel::previousDay,
-                onNext = viewModel::nextDay,
-                onPick = { showDayPicker = true },
-                onToday = viewModel::goToToday
-            )
-            HorizontalDivider()
+            if (fullHistory) {
+                DayBar(
+                    day = day,
+                    today = viewModel.today(),
+                    onPrevious = viewModel::previousDay,
+                    onNext = viewModel::nextDay,
+                    onPick = { showDayPicker = true },
+                    onToday = viewModel::goToToday
+                )
+                HorizontalDivider()
+            }
 
             if (ui == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

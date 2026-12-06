@@ -57,10 +57,11 @@ import com.albertsalendah.cafecashier.ui.order.orderTypeLabel
 import java.time.LocalDate
 
 // One sale in full: its lines, every amount that makes up the total, the cash received and change,
-// and (for a paid sale) a Void button. A voided sale shows when and why it was voided.
+// who created, paid and cancelled it, and (for a paid sale, Admin only: [canVoid]) a Void button.
+// A voided sale shows when and why it was voided.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SaleDetailScreen(saleId: Long, onBack: () -> Unit) {
+fun SaleDetailScreen(saleId: Long, canVoid: Boolean, onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext as CafeCashierApp
     val viewModel = viewModel<SaleDetailViewModel>(
         factory = viewModelFactory {
@@ -69,7 +70,8 @@ fun SaleDetailScreen(saleId: Long, onBack: () -> Unit) {
                     saleId = saleId,
                     saleDao = app.database.saleDao(),
                     saleItemDao = app.database.saleItemDao(),
-                    saleWriteDao = app.database.saleWriteDao()
+                    saleWriteDao = app.database.saleWriteDao(),
+                    session = app.session
                 )
             }
         }
@@ -129,7 +131,8 @@ fun SaleDetailScreen(saleId: Long, onBack: () -> Unit) {
                     HorizontalDivider()
                     VoidInfo(sale, status)
                 }
-                if (status == HistoryStatus.PAID) {
+                People(sale, status)
+                if (status == HistoryStatus.PAID && canVoid) {
                     Button(
                         onClick = { showVoid = true },
                         enabled = !voiding,
@@ -279,6 +282,29 @@ private fun AmountLine(label: String, value: String, bold: Boolean = false, stri
     Row {
         Text(label, style = style, modifier = Modifier.weight(1f))
         Text(value, style = style, textDecoration = strike)
+    }
+}
+
+// Who created, paid and cancelled or voided it (#1), with the name as it was at that moment.
+// Sales made before accounts existed have no names: their lines are left out.
+@Composable
+private fun People(sale: Sale, status: HistoryStatus?) {
+    val lines = listOfNotNull(
+        sale.createdByName?.let { stringResource(R.string.sale_created_by, it) },
+        sale.paidByName?.let { stringResource(R.string.sale_paid_by, it) },
+        sale.cancelledByName?.let {
+            stringResource(
+                if (status == HistoryStatus.VOIDED) R.string.sale_voided_by else R.string.sale_cancelled_by,
+                it
+            )
+        }
+    )
+    if (lines.isEmpty()) return
+    HorizontalDivider()
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        lines.forEach {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

@@ -8,6 +8,7 @@ import com.albertsalendah.cafecashier.data.db.SaleDao
 import com.albertsalendah.cafecashier.domain.HistorySummary
 import com.albertsalendah.cafecashier.domain.summarizeHistory
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 // One day of the sales history, newest first.
 data class SalesUiState(
@@ -60,5 +62,16 @@ class SalesViewModel(
 
     fun goToToday() {
         _day.value = today()
+    }
+
+    private var followJob: Job? = null
+
+    // The staff view (tier 1, design D5) has no day picker: it always shows today, and moves on by
+    // itself at the new-day hour. Safe to call more than once.
+    fun followToday() {
+        if (followJob != null) return
+        followJob = viewModelScope.launch {
+            businessClock.todayFlow.collect { _day.value = it }
+        }
     }
 }

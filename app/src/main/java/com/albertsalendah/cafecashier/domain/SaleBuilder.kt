@@ -1,5 +1,6 @@
 package com.albertsalendah.cafecashier.domain
 
+import com.albertsalendah.cafecashier.data.db.Actor
 import com.albertsalendah.cafecashier.data.db.OrderType
 import com.albertsalendah.cafecashier.data.db.PaymentMethod
 import com.albertsalendah.cafecashier.data.db.Sale
@@ -29,6 +30,9 @@ data class AppliedDiscount(val name: String, val percent: Int)
  *   when they are written. A new sale has bill number 0 here: SaleWriteDao.saveSale gives it one.
  * - Cancelled lines are saved as CANCELLED items, so they stay visible in the history.
  * - A table number only counts for Dine In; blank table and customer names are saved as null.
+ * - [by] is the person signed in right now (#1): saved as who created it, and for a payment also as
+ *   who paid it. An existing bill keeps its creator (SaleWriteDao.saveSale). [discountByStaff] marks an
+ *   order discount chosen by a staff member (flagged, counts toward their cap, H3).
  */
 fun buildSale(
     draft: OrderDraft,
@@ -37,7 +41,9 @@ fun buildSale(
     pricingVersion: Int,
     discount: AppliedDiscount?,
     now: Long,
-    cashReceived: Long? = null
+    cashReceived: Long? = null,
+    by: Actor? = null,
+    discountByStaff: Boolean = false
 ): SaleWithItems {
     val paid = cashReceived != null
     val sale = Sale(
@@ -57,6 +63,7 @@ fun buildSale(
         productDiscountTotal = amounts.productDiscountTotal,
         orderDiscountPercent = discount?.percent,
         orderDiscountName = discount?.name,
+        orderDiscountByStaff = discount != null && discountByStaff,
         orderDiscountAmount = amounts.orderDiscountAmount,
         netAmount = amounts.netAmount,
         taxPercent = pricing.taxPercent,
@@ -67,7 +74,11 @@ fun buildSale(
         serviceAmount = amounts.serviceAmount,
         rounding = amounts.rounding,
         total = amounts.total,
-        pricingVersion = pricingVersion
+        pricingVersion = pricingVersion,
+        createdById = by?.id,
+        createdByName = by?.name,
+        paidById = if (paid) by?.id else null,
+        paidByName = if (paid) by?.name else null
     )
     val items = draft.lines.map { line ->
         SaleItem(

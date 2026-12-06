@@ -6,10 +6,12 @@ import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Update
+import com.albertsalendah.cafecashier.domain.StaffPermissions
 import com.albertsalendah.cafecashier.domain.UserRole
+import com.albertsalendah.cafecashier.domain.UserSummary
 import kotlinx.coroutines.flow.Flow
 
-// A person who signs in (only used when Settings.accountsEnabled is on). Never deleted: a user who
+// A person who signs in (accounts are always on). Never deleted: a user who
 // leaves is deactivated, so old sales keep pointing at a real row. The PIN is stored as a salted hash
 // (see domain/UserRules.kt), never as digits.
 @Entity(tableName = "app_user")
@@ -40,6 +42,30 @@ data class Actor(val id: Long, val name: String)
 
 fun AppUser.toActor() = Actor(id, name)
 
+fun AppUser.permissions() = StaffPermissions(
+    canOpenBook = canOpenBook,
+    canAddExpense = canAddExpense,
+    expenseCapEach = expenseCapEach,
+    expenseCapPerBook = expenseCapPerBook,
+    canApplyDiscount = canApplyDiscount,
+    discountCapPercent = discountCapPercent,
+    discountCapPerBook = discountCapPerBook,
+    canCloseBook = canCloseBook
+)
+
+fun AppUser.withPermissions(p: StaffPermissions) = copy(
+    canOpenBook = p.canOpenBook,
+    canAddExpense = p.canAddExpense,
+    expenseCapEach = p.expenseCapEach,
+    expenseCapPerBook = p.expenseCapPerBook,
+    canApplyDiscount = p.canApplyDiscount,
+    discountCapPercent = p.discountCapPercent,
+    discountCapPerBook = p.discountCapPerBook,
+    canCloseBook = p.canCloseBook
+)
+
+fun AppUser.toSummary() = UserSummary(id, name, role, active, permissions())
+
 @Dao
 interface AppUserDao {
     // Everyone, active first (the Users screen), then by name.
@@ -55,6 +81,10 @@ interface AppUserDao {
 
     @Query("SELECT COUNT(*) FROM app_user")
     suspend fun count(): Int
+
+    // For the "add a second Admin" banner (#16c).
+    @Query("SELECT COUNT(*) FROM app_user WHERE active = 1 AND role = 'ADMIN'")
+    fun observeActiveAdminCount(): Flow<Int>
 
     @Insert
     suspend fun insert(user: AppUser): Long

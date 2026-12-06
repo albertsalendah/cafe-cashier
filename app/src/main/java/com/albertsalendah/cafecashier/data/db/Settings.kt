@@ -1,6 +1,5 @@
 package com.albertsalendah.cafecashier.data.db
 
-import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -47,9 +46,7 @@ data class Settings(
     // Idle lock (Phase 5, #8/Q54): minutes without use before the app locks; 0 = off.
     val idleLockMinutes: Int = 0,
 
-    // Staff accounts: off = the app opens straight away, as before.
-    @ColumnInfo(defaultValue = "0") val accountsEnabled: Boolean = false,
-    // The Admin's recovery code, as a salted hash (the code itself is shown once and never stored).
+    // Accounts are always on (Phase 1, N1). The Admin's recovery code, as a salted hash (the code itself is shown once and never stored).
     val recoveryHash: String? = null,
     val recoverySalt: String? = null
 )

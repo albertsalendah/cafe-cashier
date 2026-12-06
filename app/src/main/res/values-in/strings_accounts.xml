@@ -2,10 +2,7 @@
 <resources>
     <!-- Staff accounts (Menu > Staff accounts). -->
     <string name="staff_accounts_title">Akun karyawan</string>
-    <string name="staff_accounts_menu_hint">Masuk dengan PIN, karyawan, dan siapa yang menangani tiap tagihan</string>
-    <string name="use_staff_accounts">Gunakan akun karyawan</string>
-    <string name="staff_accounts_explain_off">Semua orang memakai aplikasi tanpa masuk.</string>
-    <string name="staff_accounts_explain_on">Setiap orang masuk dengan PIN masing-masing. Karyawan hanya bisa mencatat pesanan dan mengelola tagihan; Admin bisa melakukan semuanya.</string>
+    <string name="staff_accounts_menu_hint">Semua orang yang masuk, dan apa yang boleh dilakukan masing-masing</string>
     <string name="users_section">Pengguna</string>
     <string name="user_role_admin">Admin</string>
     <string name="user_role_staff">Karyawan</string>
@@ -15,7 +12,7 @@
 
     <string name="accounts_setup_title">Siapkan Admin</string>
     <string name="accounts_setup_intro">Ini adalah akun pemilik (Admin). Pilih nama dan PIN 6 digit. Setelah itu Anda akan mendapat kode pemulihan, untuk berjaga-jaga jika PIN lupa.</string>
-    <string name="accounts_setup_failed">Akun karyawan tidak bisa disiapkan. Coba lagi.</string>
+    <string name="accounts_setup_failed">Admin tidak bisa dibuat. Coba lagi.</string>
     <string name="user_dialog_add_title">Tambah pengguna</string>
     <string name="user_dialog_edit_title">Ubah pengguna</string>
     <string name="user_name">Nama</string>
@@ -33,7 +30,6 @@
     <string name="user_deactivated_info">Pengguna ini dinonaktifkan dan tidak bisa masuk.</string>
 
     <string name="admin_pin_title">Masukkan PIN Admin</string>
-    <string name="admin_pin_turn_off">Mematikan akun karyawan memerlukan PIN Admin.</string>
     <string name="admin_pin_new_code">Kode pemulihan baru memerlukan PIN Admin. Kode yang lama tidak berlaku lagi.</string>
     <string name="pin_wrong">PIN salah.</string>
     <string name="pin_locked">Terlalu banyak percobaan salah. Coba lagi dalam %1$d detik.</string>

@@ -2,10 +2,7 @@
 <resources>
     <!-- Staff accounts (Menu > Staff accounts). -->
     <string name="staff_accounts_title">Staff accounts</string>
-    <string name="staff_accounts_menu_hint">PIN sign-in, staff and who handled each bill</string>
-    <string name="use_staff_accounts">Use staff accounts</string>
-    <string name="staff_accounts_explain_off">Everyone uses the app without signing in.</string>
-    <string name="staff_accounts_explain_on">Each person signs in with their own PIN. Staff can only take orders and work with bills; the Admin can do everything.</string>
+    <string name="staff_accounts_menu_hint">Everyone who signs in, and what each person may do</string>
     <string name="users_section">Users</string>
     <string name="user_role_admin">Admin</string>
     <string name="user_role_staff">Staff</string>
@@ -15,7 +12,7 @@
 
     <string name="accounts_setup_title">Set up the Admin</string>
     <string name="accounts_setup_intro">This is the owner\'s account (the Admin). Choose a name and a 6-digit PIN. A recovery code follows, for the day the PIN is forgotten.</string>
-    <string name="accounts_setup_failed">Couldn\'t set up staff accounts. Try again.</string>
+    <string name="accounts_setup_failed">Couldn\'t create the Admin. Try again.</string>
     <string name="user_dialog_add_title">Add user</string>
     <string name="user_dialog_edit_title">Edit user</string>
     <string name="user_name">Name</string>
@@ -33,7 +30,6 @@
     <string name="user_deactivated_info">This user is deactivated and can\'t sign in.</string>
 
     <string name="admin_pin_title">Enter an Admin PIN</string>
-    <string name="admin_pin_turn_off">Turning staff accounts off needs an Admin PIN.</string>
     <string name="admin_pin_new_code">A new recovery code needs an Admin PIN. The old code stops working.</string>
     <string name="pin_wrong">Wrong PIN.</string>
     <string name="pin_locked">Too many wrong tries. Try again in %1$d seconds.</string>

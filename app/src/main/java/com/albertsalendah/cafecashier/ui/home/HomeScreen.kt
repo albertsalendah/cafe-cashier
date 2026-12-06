@@ -47,8 +47,8 @@ import com.albertsalendah.cafecashier.ui.sales.SalesScreen
 
 // The Cash and Sales tabs' icons are the text "Rp" and "Σ": the app only has the core Material icon set,
 // which has no money or sum icon.
-// Each tab belongs to an area; with staff accounts on, a tab shows only if the user's role may open it
-// (staff: Order and Bills; Admin: all).
+// Each tab belongs to an area; a tab shows only if the signed-in person may open it
+// (staff: Order, Bills and a today-only Sales view; Admin: all).
 private enum class HomeTab(
     val area: AppArea,
     @StringRes val label: Int,
@@ -64,11 +64,10 @@ private enum class HomeTab(
 // The app's home: a bottom bar with Order, Bills, Cash, Sales and Menu. Every other screen (cart, categories,
 // product form...) is pushed on top of it and covers the bar. The ViewModels belong to this
 // back-stack entry, so switching tabs keeps each tab's state.
-// [currentUser] is null while staff accounts are off (everything is shown, no Lock button). With
-// accounts on, a strip above the bar shows who is signed in and the Lock button.
+// A strip above the bar shows who is signed in and the Lock button.
 @Composable
 fun HomeScreen(
-    currentUser: UserSummary?,
+    currentUser: UserSummary,
     onLock: () -> Unit,
     onOpenCart: () -> Unit,
     onOpenExpenseCategories: () -> Unit,
@@ -82,8 +81,7 @@ fun HomeScreen(
     onOpenBackup: () -> Unit,
     onOpenStaffAccounts: () -> Unit
 ) {
-    val role = currentUser?.role ?: UserRole.ADMIN
-    val tabs = HomeTab.entries.filter { canAccess(role, it.area) }
+    val tabs = HomeTab.entries.filter { canAccess(currentUser, it.area) }
     var selected by rememberSaveable { mutableStateOf(HomeTab.ORDER) }
     // The saved tab may belong to someone with more rights (or after a role change): never show it then.
     val tab = if (selected in tabs) selected else tabs.firstOrNull() ?: HomeTab.ORDER
@@ -91,7 +89,7 @@ fun HomeScreen(
     Scaffold(
         bottomBar = {
             Column {
-                if (currentUser != null) SessionStrip(currentUser, onLock)
+                SessionStrip(currentUser, onLock)
                 NavigationBar {
                     tabs.forEach { entry ->
                         NavigationBarItem(
@@ -111,7 +109,11 @@ fun HomeScreen(
                 HomeTab.ORDER -> OrderScreen(onOpenCart = onOpenCart)
                 HomeTab.BILLS -> BillsScreen(onOpenCart = onOpenCart)
                 HomeTab.CASH -> CashScreen(onOpenExpenseCategories = onOpenExpenseCategories)
-                HomeTab.SALES -> SalesScreen(onOpenSale = onOpenSale, onOpenReports = onOpenReports)
+                HomeTab.SALES -> SalesScreen(
+                    onOpenSale = onOpenSale,
+                    onOpenReports = onOpenReports,
+                    fullHistory = canAccess(currentUser, AppArea.SALES_HISTORY)
+                )
                 HomeTab.MENU -> MenuHomeScreen(
                     onOpenCategories = onOpenCategories,
                     onOpenProducts = onOpenProducts,

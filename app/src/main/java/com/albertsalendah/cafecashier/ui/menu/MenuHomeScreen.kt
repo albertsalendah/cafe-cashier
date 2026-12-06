@@ -1,18 +1,32 @@
 package com.albertsalendah.cafecashier.ui.menu
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.albertsalendah.cafecashier.CafeCashierApp
 import com.albertsalendah.cafecashier.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -26,12 +40,22 @@ fun MenuHomeScreen(
     onOpenBackup: () -> Unit,
     onOpenStaffAccounts: () -> Unit
 ) {
+    // #16c: while only one active Admin exists, suggest a second one (a lost PIN plus a lost recovery code
+    // is otherwise unrecoverable). Starts at 2 so the banner never flashes while loading.
+    val dao = (LocalContext.current.applicationContext as CafeCashierApp).database.appUserDao()
+    val adminCount by remember(dao) { dao.observeActiveAdminCount() }.collectAsStateWithLifecycle(initialValue = 2)
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = { TopAppBar(title = { Text(stringResource(R.string.menu_title)) }) }
     ) { innerPadding ->
         // One row per menu area.
-        Column(modifier = Modifier.padding(innerPadding)) {
+        Column(
+            modifier = Modifier
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+        ) {
+            if (adminCount == 1) OneAdminBanner(onOpenStaffAccounts)
             ListItem(
                 headlineContent = { Text(stringResource(R.string.categories)) },
                 modifier = Modifier.clickable(onClick = onOpenCategories)
@@ -70,6 +94,28 @@ fun MenuHomeScreen(
                 modifier = Modifier.clickable(onClick = onOpenStaffAccounts)
             )
             HorizontalDivider()
+        }
+    }
+}
+
+@Composable
+private fun OneAdminBanner(onOpenStaffAccounts: () -> Unit) {
+    ElevatedCard(
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 8.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(stringResource(R.string.one_admin_title), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.second_admin_suggestion), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = onOpenStaffAccounts) { Text(stringResource(R.string.one_admin_action)) }
         }
     }
 }

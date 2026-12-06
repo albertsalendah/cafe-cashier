@@ -15,6 +15,7 @@ import com.albertsalendah.cafecashier.domain.buildSale
 import com.albertsalendah.cafecashier.domain.calculateSale
 import com.albertsalendah.cafecashier.domain.pricing
 import com.albertsalendah.cafecashier.domain.toCalcLines
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -31,7 +32,8 @@ class CartViewModel(
     private val addOnOptionDao: AddOnOptionDao,
     private val saleWriteDao: SaleWriteDao,
     private val holder: OrderDraftHolder,
-    private val businessClock: BusinessClock
+    private val businessClock: BusinessClock,
+    private val session: SessionHolder
 ) : ViewModel() {
 
     val draft: StateFlow<OrderDraft> = holder.draft
@@ -108,7 +110,8 @@ class CartViewModel(
                     pricing = pricing,
                     pricingVersion = s.pricingVersion,
                     discount = null,
-                    now = businessClock.now()
+                    now = businessClock.now(),
+                    by = session.currentActor()
                 )
                 val id = saleWriteDao.saveSale(built.sale, built.items, businessClock.today())
                 if (id == null) _messages.tryEmit(R.string.bill_not_open) else holder.clear()
@@ -128,7 +131,10 @@ class CartViewModel(
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
             try {
-                val done = saleWriteDao.cancelOpenSale(saleId, trimmed, businessClock.now(), businessClock.today())
+                val done = saleWriteDao.cancelOpenSale(
+                    saleId, trimmed, businessClock.now(), businessClock.today(),
+                    by = session.currentActor()
+                )
                 if (done) holder.clear() else _messages.tryEmit(R.string.bill_not_open)
             } catch (e: CancellationException) {
                 throw e

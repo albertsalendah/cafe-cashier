@@ -7,9 +7,8 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.albertsalendah.cafecashier.domain.UserRole
 
-// Turning staff accounts on for the first time touches two tables (the first Admin and the Settings
-// row with the recovery code), so it is one all-or-nothing @Transaction, the same pattern as
-// SaleWriteDao. No schema change.
+// The first run (N1) touches two tables (the first Admin and the Settings row with the recovery code),
+// so it is one all-or-nothing @Transaction, the same pattern as SaleWriteDao.
 @Dao
 abstract class AccountsDao {
 
@@ -25,16 +24,16 @@ abstract class AccountsDao {
     @Query("SELECT COUNT(*) FROM app_user")
     abstract suspend fun userCount(): Int
 
-    // Creates the first Admin and switches accounts on, saving the recovery code's hash and salt.
-    // Returns false (nothing changed) if any user exists already or the Settings row is missing.
+    // Creates the first Admin and saves the recovery code's hash and salt. Returns the new Admin's id,
+    // or null (nothing changed) if any user exists already or the Settings row is missing.
     @Transaction
-    open suspend fun setUpAccounts(admin: AppUser, recoveryHash: String, recoverySalt: String): Boolean {
-        if (userCount() > 0) return false
-        val settings = getSettings() ?: return false
-        insertUser(admin.copy(id = 0, role = UserRole.ADMIN, active = true))
+    open suspend fun setUpAccounts(admin: AppUser, recoveryHash: String, recoverySalt: String): Long? {
+        if (userCount() > 0) return null
+        val settings = getSettings() ?: return null
+        val id = insertUser(admin.copy(id = 0, role = UserRole.ADMIN, active = true))
         updateSettings(
-            settings.copy(accountsEnabled = true, recoveryHash = recoveryHash, recoverySalt = recoverySalt)
+            settings.copy(recoveryHash = recoveryHash, recoverySalt = recoverySalt)
         )
-        return true
+        return id
     }
 }

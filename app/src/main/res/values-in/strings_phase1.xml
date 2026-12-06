@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 1: akun selalu aktif, pertama kali dibuka, akses per orang, siapa melakukan apa. -->
+
+    <!-- Pertama kali dibuka (N1) -->
+    <string name="first_run_title">Selamat datang di Cafe Cashier</string>
+    <string name="first_run_intro">Setiap orang masuk dengan PIN masing-masing. Mulai dengan membuat akun pemilik (Admin), atau pulihkan backup dari HP lain.</string>
+    <string name="first_run_create_admin">Buat Admin</string>
+    <string name="first_run_create_admin_help">Untuk kafe baru. Anda memilih nama dan PIN 6 digit, lalu mendapat kode pemulihan.</string>
+    <string name="first_run_restore">Pulihkan dari backup</string>
+    <string name="first_run_restore_help">Untuk file backup yang sudah Anda punya. Orang, PIN, dan kode pemulihannya ikut kembali: masuk dengan PIN dari backup itu.</string>
+
+    <!-- Panduan #16c -->
+    <string name="recovery_lose_both_warning">Jika PIN Admin dan kode pemulihan sama-sama hilang, satu-satunya jalan adalah menghapus data aplikasi. Backup membawa PIN dan kode yang sama, jadi tidak bisa membantu.</string>
+    <string name="second_admin_suggestion">Saran: tambahkan Admin kedua (misalnya rekan atau manajer). Jika satu Admin lupa PIN, yang lain tetap bisa masuk.</string>
+    <string name="one_admin_title">Hanya ada satu Admin</string>
+    <string name="one_admin_action">Tambah Admin kedua</string>
+
+    <!-- Halaman akses (temuan §2) -->
+    <string name="access_title">Yang boleh dilakukan orang ini</string>
+    <string name="access_admin_all">Admin boleh melakukan semuanya.</string>
+    <string name="access_always">Selalu boleh: mencatat pesanan, menyimpan dan membayar tagihan, membatalkan tagihan terbuka (dengan alasan), dan melihat penjualan hari ini.</string>
+    <string name="access_group_book">Buku kas (laci uang hari ini)</string>
+    <string name="access_open_book">Buka buku kas</string>
+    <string name="access_open_book_help">Memulai hari: memastikan uang awal di laci.</string>
+    <string name="access_close_book">Tutup buku kas</string>
+    <string name="access_close_book_help">Mengakhiri hari: menghitung laci lalu menutup. Perubahan yang belum diperiksa tetap menunggu Admin.</string>
+    <string name="access_group_money">Uang (risiko lebih tinggi)</string>
+    <string name="access_add_expense">Catat pengeluaran kas</string>
+    <string name="access_add_expense_help">Membayar keperluan kecil dari laci. Hanya pengeluaran laci, sampai batas di bawah.</string>
+    <string name="access_apply_discount">Beri diskon pesanan</string>
+    <string name="access_apply_discount_help">Memilih diskon pesanan saat pembayaran, sampai batas di bawah. Setiap diskon ditandai untuk Admin.</string>
+    <string name="access_cap_expense_each">Paling banyak per pengeluaran</string>
+    <string name="access_cap_expense_book">Paling banyak total per buku kas</string>
+    <string name="access_cap_discount_percent">Diskon tertinggi</string>
+    <string name="access_cap_discount_book">Total diskon paling banyak per buku kas</string>
+    <string name="access_rupiah_prefix">Rp </string>
+    <string name="access_no_limit">Tanpa batas</string>
+    <string name="access_no_limit_warning">Tanpa batas: orang ini bisa memakai jumlah berapa pun. Pilih ini hanya untuk orang yang benar-benar Anda percaya.</string>
+    <string name="access_error_expense_each">Isi batas per pengeluaran (di atas 0), atau centang Tanpa batas.</string>
+    <string name="access_error_expense_book">Isi batas total per buku kas (di atas 0), atau centang Tanpa batas.</string>
+    <string name="access_error_expense_each_above_book">Batas per pengeluaran tidak boleh lebih besar dari batas total per buku kas.</string>
+    <string name="access_error_discount_percent">Isi diskon tertinggi, dari 1 sampai 100%, atau centang Tanpa batas.</string>
+    <string name="access_error_discount_book">Isi batas total diskon per buku kas (di atas 0), atau centang Tanpa batas.</string>
+
+    <!-- Siapa melakukan apa (#1) -->
+    <string name="sale_created_by">Dibuat oleh %1$s</string>
+    <string name="sale_paid_by">Dibayar oleh %1$s</string>
+    <string name="sale_cancelled_by">Dibatalkan oleh %1$s</string>
+    <string name="sale_voided_by">Di-void oleh %1$s</string>
+    <string name="expense_by">oleh %1$s</string>
+
+    <!-- Tampilan Penjualan untuk karyawan, dan pembayaran -->
+    <string name="sales_today_title">Penjualan hari ini</string>
+    <string name="discount_not_allowed">Anda tidak bisa memberi diskon ini. Tanyakan ke Admin.</string>
+</resources>

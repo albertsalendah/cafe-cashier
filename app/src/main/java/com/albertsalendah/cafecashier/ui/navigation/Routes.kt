@@ -41,7 +41,11 @@ data object BackupRestore : NavKey
 @Serializable
 data object StaffAccounts : NavKey
 
-// One sale of the history, in full (and where a paid sale can be voided).
+// One person's access page; userId == null means "add a person".
+@Serializable
+data class UserAccess(val userId: Long? = null) : NavKey
+
+// One sale of the history, in full (and where an Admin can void a paid sale).
 @Serializable
 data class SaleDetail(val saleId: Long) : NavKey
 

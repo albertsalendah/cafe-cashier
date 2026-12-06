@@ -10,25 +10,7 @@ import java.util.Random
 
 class UserRulesTest {
 
-    // ---- permissions ----
-
-    @Test
-    fun anAdminMayDoEverything() {
-        AppArea.values().forEach { assertTrue(it.name, canAccess(UserRole.ADMIN, it)) }
-    }
-
-    @Test
-    fun staffMayOnlyTakeOrdersWorkWithBillsAndCancelAnOpenBill() {
-        val allowed = AppArea.values().filter { canAccess(UserRole.STAFF, it) }.toSet()
-        assertEquals(setOf(AppArea.ORDER, AppArea.BILLS, AppArea.CANCEL_BILL), allowed)
-    }
-
-    @Test
-    fun staffMayNotVoidViewReportsOrManage() {
-        listOf(AppArea.VOID_SALE, AppArea.SALES, AppArea.REPORTS, AppArea.CASH, AppArea.MENU,
-            AppArea.SETTINGS, AppArea.BACKUP, AppArea.USERS)
-            .forEach { assertFalse(it.name, canAccess(UserRole.STAFF, it)) }
-    }
+    // (Areas and switches are tested in AccessRulesTest.)
 
     // ---- PIN format ----
 

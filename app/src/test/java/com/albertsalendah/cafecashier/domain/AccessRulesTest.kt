@@ -13,61 +13,95 @@ class AccessRulesTest {
     private val gone = UserSummary(3, "Budi", UserRole.STAFF, active = false)
     private val users = listOf(owner, anna, gone)
 
+    // ---- resolveAccess ----
+
     @Test
-    fun accountsOffMeansOpenEvenWithUsersAndASession() {
-        assertEquals(Access.Open, resolveAccess(false, users, signedInId = null, setupHold = false))
-        assertEquals(Access.Open, resolveAccess(false, users, signedInId = 2, setupHold = false))
+    fun noUsersMeansFirstRun() {
+        assertEquals(Access.FirstRun, resolveAccess(emptyList(), signedInId = null, setupHold = false))
+        assertEquals(Access.FirstRun, resolveAccess(emptyList(), signedInId = 1, setupHold = false))
     }
 
     @Test
-    fun accountsOnWithoutASessionIsLocked() {
-        assertEquals(Access.Locked, resolveAccess(true, users, signedInId = null, setupHold = false))
+    fun withoutASessionTheAppIsLocked() {
+        assertEquals(Access.Locked, resolveAccess(users, signedInId = null, setupHold = false))
     }
 
     @Test
     fun aSignedInActiveUserGetsTheirOwnSummary() {
-        assertEquals(Access.SignedIn(anna), resolveAccess(true, users, 2, false))
-        assertEquals(Access.SignedIn(owner), resolveAccess(true, users, 1, false))
+        assertEquals(Access.SignedIn(anna), resolveAccess(users, 2, false))
+        assertEquals(Access.SignedIn(owner), resolveAccess(users, 1, false))
     }
 
     @Test
     fun aDeactivatedOrUnknownUserIsLockedOut() {
-        assertEquals(Access.Locked, resolveAccess(true, users, 3, false))
-        assertEquals(Access.Locked, resolveAccess(true, users, 99, false))
-        assertEquals(Access.Locked, resolveAccess(true, emptyList(), 1, false))
+        assertEquals(Access.Locked, resolveAccess(users, 3, false))
+        assertEquals(Access.Locked, resolveAccess(users, 99, false))
     }
 
     @Test
-    fun aRoleChangeAppliesAtOnce() {
+    fun aRoleOrSwitchChangeAppliesAtOnce() {
         val demoted = owner.copy(role = UserRole.STAFF)
-        assertEquals(UserRole.STAFF, (resolveAccess(true, listOf(demoted, anna), 1, false) as Access.SignedIn).user.role)
+        assertEquals(UserRole.STAFF, (resolveAccess(listOf(demoted, anna), 1, false) as Access.SignedIn).user.role)
+        val trusted = anna.copy(permissions = StaffPermissions(canCloseBook = true))
+        val user = (resolveAccess(listOf(owner, trusted), 2, false) as Access.SignedIn).user
+        assertTrue(canAccess(user, AppArea.CLOSE_BOOK))
     }
 
     @Test
-    fun theSetupHoldKeepsTheAppOpenUntilReleased() {
-        assertEquals(Access.Open, resolveAccess(true, listOf(owner), signedInId = null, setupHold = true))
-        assertEquals(Access.Open, resolveAccess(true, listOf(owner), signedInId = 1, setupHold = true))
-        assertEquals(Access.SignedIn(owner), resolveAccess(true, listOf(owner), signedInId = 1, setupHold = false))
-        assertEquals(Access.Locked, resolveAccess(true, listOf(owner), signedInId = null, setupHold = false))
+    fun theSetupHoldKeepsTheFirstRunScreenUntilReleased() {
+        assertEquals(Access.FirstRun, resolveAccess(listOf(owner), signedInId = null, setupHold = true))
+        assertEquals(Access.FirstRun, resolveAccess(listOf(owner), signedInId = 1, setupHold = true))
+        assertEquals(Access.SignedIn(owner), resolveAccess(listOf(owner), signedInId = 1, setupHold = false))
+    }
+
+    // ---- canAccess ----
+
+    @Test
+    fun anActiveAdminMayDoEverything() {
+        AppArea.entries.forEach { assertTrue("$it", canAccess(owner, it)) }
     }
 
     @Test
-    fun effectiveRoleIsAdminWhenOpenAndNullWhenLocked() {
-        assertEquals(UserRole.ADMIN, Access.Open.effectiveRole())
-        assertNull(Access.Locked.effectiveRole())
-        assertEquals(UserRole.STAFF, Access.SignedIn(anna).effectiveRole())
-        assertEquals(UserRole.ADMIN, Access.SignedIn(owner).effectiveRole())
+    fun staffWithDefaultSwitchesGetTierOneAndOpeningTheBook() {
+        val allowed = AppArea.entries.filter { canAccess(anna, it) }.toSet()
+        assertEquals(
+            setOf(AppArea.ORDER, AppArea.BILLS, AppArea.CANCEL_BILL, AppArea.SALES, AppArea.OPEN_BOOK),
+            allowed
+        )
     }
 
     @Test
-    fun staffNeverGetTheirOwnTabsAbove_OrderAndBills() {
-        // The tabs are filtered with canAccess; spot-check the areas the Home tabs and screens use.
-        assertTrue(canAccess(UserRole.STAFF, AppArea.ORDER))
-        assertTrue(canAccess(UserRole.STAFF, AppArea.BILLS))
-        assertTrue(canAccess(UserRole.STAFF, AppArea.CANCEL_BILL))
-        listOf(AppArea.CASH, AppArea.SALES, AppArea.MENU, AppArea.USERS, AppArea.REPORTS, AppArea.SETTINGS, AppArea.BACKUP, AppArea.VOID_SALE)
-            .forEach { assertFalse("$it", canAccess(UserRole.STAFF, it)) }
-        AppArea.entries.forEach { assertTrue("$it", canAccess(UserRole.ADMIN, it)) }
+    fun staffNeverGetTierThree() {
+        val everything = anna.copy(
+            permissions = StaffPermissions(
+                canOpenBook = true, canAddExpense = true, canApplyDiscount = true, canCloseBook = true
+            )
+        )
+        listOf(
+            AppArea.SALES_HISTORY, AppArea.CASH, AppArea.VOID_SALE, AppArea.REPORTS, AppArea.MENU,
+            AppArea.SETTINGS, AppArea.BACKUP, AppArea.USERS
+        ).forEach { assertFalse("$it", canAccess(everything, it)) }
+        listOf(AppArea.OPEN_BOOK, AppArea.ADD_EXPENSE, AppArea.APPLY_DISCOUNT, AppArea.CLOSE_BOOK)
+            .forEach { assertTrue("$it", canAccess(everything, it)) }
+    }
+
+    @Test
+    fun aDeactivatedPersonMayDoNothing() {
+        AppArea.entries.forEach { assertFalse("$it", canAccess(gone, it)) }
+        AppArea.entries.forEach { assertFalse("$it", canAccess(owner.copy(active = false), it)) }
+    }
+
+    // ---- maxDiscountPercent ----
+
+    @Test
+    fun theDiscountCapFollowsRoleSwitchAndCap() {
+        assertEquals(100, maxDiscountPercent(owner))
+        assertNull(maxDiscountPercent(anna))   // switch off
+        val capped = anna.copy(permissions = StaffPermissions(canApplyDiscount = true, discountCapPercent = 20))
+        assertEquals(20, maxDiscountPercent(capped))
+        val noLimit = anna.copy(permissions = StaffPermissions(canApplyDiscount = true, discountCapPercent = null))
+        assertEquals(100, maxDiscountPercent(noLimit))
+        assertNull(maxDiscountPercent(capped.copy(active = false)))
     }
 
     @Test

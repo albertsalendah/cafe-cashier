@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "f5744db4a7004bfe423301cc0932f037",
+    "identityHash": "1c27785b023cf6dade41c38fc094d41f",
     "entities": [
       {
         "tableName": "category",
@@ -231,7 +231,7 @@
       },
       {
         "tableName": "settings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `storeName` TEXT NOT NULL, `address` TEXT NOT NULL, `receiptFooter` TEXT NOT NULL, `logoPath` TEXT, `accentColor` INTEGER, `taxPercent` INTEGER NOT NULL, `pricesIncludeTax` INTEGER NOT NULL, `servicePercent` INTEGER NOT NULL, `serviceOnDineIn` INTEGER NOT NULL, `taxOnService` INTEGER NOT NULL, `roundingStep` INTEGER NOT NULL, `roundingMode` TEXT NOT NULL, `pricingVersion` INTEGER NOT NULL, `newDayHour` INTEGER NOT NULL, `handoverEnabled` INTEGER NOT NULL, `countTolerance` INTEGER NOT NULL, `idleLockMinutes` INTEGER NOT NULL, `accountsEnabled` INTEGER NOT NULL DEFAULT 0, `recoveryHash` TEXT, `recoverySalt` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `storeName` TEXT NOT NULL, `address` TEXT NOT NULL, `receiptFooter` TEXT NOT NULL, `logoPath` TEXT, `accentColor` INTEGER, `taxPercent` INTEGER NOT NULL, `pricesIncludeTax` INTEGER NOT NULL, `servicePercent` INTEGER NOT NULL, `serviceOnDineIn` INTEGER NOT NULL, `taxOnService` INTEGER NOT NULL, `roundingStep` INTEGER NOT NULL, `roundingMode` TEXT NOT NULL, `pricingVersion` INTEGER NOT NULL, `newDayHour` INTEGER NOT NULL, `handoverEnabled` INTEGER NOT NULL, `countTolerance` INTEGER NOT NULL, `idleLockMinutes` INTEGER NOT NULL, `recoveryHash` TEXT, `recoverySalt` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -338,13 +338,6 @@
             "columnName": "idleLockMinutes",
             "affinity": "INTEGER",
             "notNull": true
-          },
-          {
-            "fieldPath": "accountsEnabled",
-            "columnName": "accountsEnabled",
-            "affinity": "INTEGER",
-            "notNull": true,
-            "defaultValue": "0"
           },
           {
             "fieldPath": "recoveryHash",
@@ -2113,7 +2106,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f5744db4a7004bfe423301cc0932f037')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1c27785b023cf6dade41c38fc094d41f')"
     ]
   }
 }
