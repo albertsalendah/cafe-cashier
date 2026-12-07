@@ -27,6 +27,11 @@ object AuditAction {
     const val SALE_VOIDED = "SALE_VOIDED"
     const val BILL_CANCELLED = "BILL_CANCELLED"
     const val STAFF_DISCOUNT = "STAFF_DISCOUNT"
+    const val DISCOUNT_CREATED = "DISCOUNT_CREATED"
+    const val DISCOUNT_RENAMED = "DISCOUNT_RENAMED"
+    const val DISCOUNT_PERCENT_CHANGED = "DISCOUNT_PERCENT_CHANGED"
+    const val DISCOUNT_HIDDEN = "DISCOUNT_HIDDEN"
+    const val DISCOUNT_RESTORED = "DISCOUNT_RESTORED"
 }
 
 /** What an entry is about (with [AuditEntry.targetId]). */
@@ -34,6 +39,7 @@ object AuditTarget {
     const val USER = "user"
     const val SALE = "sale"
     const val SETTINGS = "settings"
+    const val DISCOUNT = "discount"
 }
 
 /** Stable codes for the thing that changed ([AuditEntry.field]). */
@@ -62,6 +68,9 @@ object AuditField {
     const val HANDOVER_ENABLED = "handoverEnabled"
     const val COUNT_TOLERANCE = "countTolerance"
     const val IDLE_LOCK_MINUTES = "idleLockMinutes"
+
+    // A discount preset (Phase 3)
+    const val DISCOUNT_PERCENT = "discountPercent"
 
     // A sale
     const val ORDER_DISCOUNT = "orderDiscount"

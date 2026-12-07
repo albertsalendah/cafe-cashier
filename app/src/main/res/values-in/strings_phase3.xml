@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 3: diskon (#7/#23, H3). -->
+
+    <!-- Daftar diskon: disembunyikan, bukan dihapus; nama harus unik -->
+    <string name="hide_discount">Sembunyikan diskon</string>
+    <string name="hide_order_discount_message">Kasir tidak akan melihat diskon ini lagi saat pembayaran. Penjualan sebelumnya tetap memakainya, dan Anda bisa menampilkannya lagi kapan saja.</string>
+    <plurals name="hidden_discounts_count">
+        <item quantity="other">%1$d diskon disembunyikan</item>
+    </plurals>
+    <string name="order_discount_name_taken">Diskon lain sudah memakai nama ini.</string>
+    <string name="discount_restore_name_taken">Diskon lain memakai nama ini. Ubah nama salah satunya dulu.</string>
+
+    <!-- Pembayaran: batas total diskon karyawan (H3) -->
+    <string name="discount_limit_reached">Batas diskon tercapai. Tanyakan ke Admin.</string>
+
+    <!-- Log audit -->
+    <string name="audit_action_discount_created">Diskon dibuat</string>
+    <string name="audit_action_discount_renamed">Nama diskon diubah</string>
+    <string name="audit_action_discount_percent_changed">Persen diskon diubah</string>
+    <string name="audit_action_discount_hidden">Diskon disembunyikan</string>
+    <string name="audit_action_discount_restored">Diskon ditampilkan lagi</string>
+    <string name="audit_field_discount_preset_percent">Persen diskon</string>
+</resources>

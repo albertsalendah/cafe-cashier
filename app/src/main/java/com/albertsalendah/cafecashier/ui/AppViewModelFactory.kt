@@ -43,7 +43,12 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
             AddOnListViewModel(app.database.categoryDao(), app.database.addOnOptionDao()) as T
 
         modelClass.isAssignableFrom(OrderDiscountListViewModel::class.java) ->
-            OrderDiscountListViewModel(app.database.orderDiscountDao()) as T
+            OrderDiscountListViewModel(
+                app.database.orderDiscountDao(),
+                app.database.auditedWriteDao(),
+                app.session,
+                app.businessClock
+            ) as T
 
         modelClass.isAssignableFrom(OrderViewModel::class.java) ->
             OrderViewModel(

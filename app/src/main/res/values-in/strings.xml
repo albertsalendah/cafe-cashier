@@ -129,7 +129,6 @@
     <string name="order_discount_name">Nama diskon</string>
     <string name="order_discount_value">Nilai</string>
     <string name="order_discount_value_percent">%1$d%%</string>
-    <string name="delete_order_discount_message">Diskon ini akan dihapus. Penjualan sebelumnya tidak terpengaruh.</string>
 
     <!-- Discount -->
     <string name="discount_percent">Diskon</string>

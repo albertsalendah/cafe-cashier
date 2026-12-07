@@ -18,6 +18,7 @@ import com.albertsalendah.cafecashier.domain.SaleAmounts
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.buildSale
 import com.albertsalendah.cafecashier.domain.calculateSale
+import com.albertsalendah.cafecashier.domain.discountWithinCap
 import com.albertsalendah.cafecashier.domain.maxDiscountPercent
 import com.albertsalendah.cafecashier.domain.pricing
 import com.albertsalendah.cafecashier.domain.toCalcLines
@@ -65,13 +66,14 @@ class CheckoutViewModel(
         session.currentUser
     ) { list, user ->
         val max = user?.let(::maxDiscountPercent)
-        if (max == null) emptyList() else list.filter { it.percent <= max }
+        // Hidden (archived) presets are never offered.
+        if (max == null) emptyList() else list.filter { !it.archived && it.percent <= max }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _selectedDiscountId = MutableStateFlow<Long?>(null)
     val selectedDiscountId: StateFlow<Long?> = _selectedDiscountId.asStateFlow()
 
-    // The chosen discount as the calculator needs it. If it was deleted meanwhile, none applies.
+    // The chosen discount as the calculator needs it. If it was hidden meanwhile, none applies.
     val amounts: StateFlow<SaleAmounts> = orderAmounts(
         holder.draft,
         settingsDao.observe(),
@@ -96,10 +98,33 @@ class CheckoutViewModel(
     private val _messages = MutableSharedFlow<Int>(extraBufferCapacity = 1)
     val messages: SharedFlow<Int> = _messages.asSharedFlow()
 
-    // Tapping the chosen discount again takes it off.
+    // Tapping the chosen discount again takes it off. A staff member whose total discount cap would be
+    // passed by this one is told so and the discount is not selected (H3).
     fun selectDiscount(id: Long?) {
-        _selectedDiscountId.value = if (id == _selectedDiscountId.value) null else id
+        if (id == null || id == _selectedDiscountId.value) {
+            _selectedDiscountId.value = null
+            return
+        }
+        viewModelScope.launch {
+            val percent = discounts.value?.firstOrNull { it.id == id }?.percent ?: return@launch
+            val user = session.currentAppUser()
+            val pricing = (settingsDao.get() ?: Settings()).pricing()
+            val current = holder.draft.value
+            val amount = calculateSale(current.toCalcLines(), percent, current.orderType, pricing).orderDiscountAmount
+            if (discountWithinCap(user?.role, user?.discountCapPerBook, staffDiscountUsedInBook(user?.id), amount)) {
+                _selectedDiscountId.value = id
+            } else {
+                _messages.tryEmit(R.string.discount_limit_reached)
+            }
+        }
     }
+
+    // PLACEHOLDER until Phase 4a (books): how much order discount this person has already given in the open
+    // book. Phase 4a replaces it with the real sum (their PAID sales in the open book with a staff discount,
+    // voided sales left out, refunds giving nothing back). Until then it is always 0, so the cap is not
+    // enforced yet; the rule and the message above are already in place and only this number is missing.
+    @Suppress("UNUSED_PARAMETER")
+    private suspend fun staffDiscountUsedInBook(userId: Long?): Long = 0L
 
     fun setCashText(text: String) {
         _cashText.value = text.filter { it.isDigit() }.take(MAX_CASH_DIGITS)
@@ -127,11 +152,12 @@ class CheckoutViewModel(
                 // signed in right now and what they may give.
                 val user = session.currentAppUser()
                 val chosenId = _selectedDiscountId.value
-                val discount = orderDiscountDao.observeAll().first()
-                    .firstOrNull { it.id == chosenId }
-                    ?.let { AppliedDiscount(it.name, it.percent) }
+                val chosen = orderDiscountDao.observeAll().first().firstOrNull { it.id == chosenId }
+                val discount = chosen?.takeIf { !it.archived }?.let { AppliedDiscount(it.name, it.percent) }
                 val max = user?.toSummary()?.let(::maxDiscountPercent)
-                if (discount != null && (max == null || discount.percent > max)) {
+                // A chosen preset that was hidden meanwhile is refused like one that is not allowed.
+                val hiddenMeanwhile = chosenId != null && discount == null
+                if (hiddenMeanwhile || (discount != null && (max == null || discount.percent > max))) {
                     _messages.tryEmit(R.string.discount_not_allowed)
                     _selectedDiscountId.value = null
                     _payState.value = PayState.Editing
@@ -139,6 +165,18 @@ class CheckoutViewModel(
                 }
                 // Recompute from the very draft being saved, so what is stored is what was calculated.
                 val finalAmounts = calculateSale(current.toCalcLines(), discount?.percent, current.orderType, pricing)
+                // The staff total cap (H3), checked again at payment: if it is passed, the discount is taken off
+                // and the cashier can pay at full price.
+                if (!discountWithinCap(
+                        user?.role, user?.discountCapPerBook,
+                        staffDiscountUsedInBook(user?.id), finalAmounts.orderDiscountAmount
+                    )
+                ) {
+                    _messages.tryEmit(R.string.discount_limit_reached)
+                    _selectedDiscountId.value = null
+                    _payState.value = PayState.Editing
+                    return@launch
+                }
                 if (cash < finalAmounts.total) {
                     _payState.value = PayState.Editing
                     return@launch

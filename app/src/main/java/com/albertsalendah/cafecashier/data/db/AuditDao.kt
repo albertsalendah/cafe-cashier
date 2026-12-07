@@ -74,6 +74,12 @@ abstract class AuditedWriteDao {
     @Insert
     abstract suspend fun insertAudit(entry: AuditEntry): Long
 
+    @Insert
+    abstract suspend fun insertDiscount(discount: OrderDiscount): Long
+
+    @Update
+    abstract suspend fun updateDiscount(discount: OrderDiscount)
+
     // A new person. [entriesFor] gets the new id and returns what to log about it.
     @Transaction
     open suspend fun addUser(user: AppUser, entriesFor: (Long) -> List<AuditEntry>): Long {
@@ -91,6 +97,21 @@ abstract class AuditedWriteDao {
     @Transaction
     open suspend fun changeSettings(settings: Settings, entries: List<AuditEntry>) {
         upsertSettings(settings)
+        entries.forEach { insertAudit(it) }
+    }
+
+    // A new order discount preset (Phase 3). [entriesFor] gets the saved preset (with its id).
+    @Transaction
+    open suspend fun addDiscount(discount: OrderDiscount, entriesFor: (OrderDiscount) -> List<AuditEntry>): Long {
+        val id = insertDiscount(discount.copy(id = 0))
+        entriesFor(discount.copy(id = id)).forEach { insertAudit(it) }
+        return id
+    }
+
+    // A preset edited, hidden or restored.
+    @Transaction
+    open suspend fun changeDiscount(discount: OrderDiscount, entries: List<AuditEntry>) {
+        updateDiscount(discount)
         entries.forEach { insertAudit(it) }
     }
 }

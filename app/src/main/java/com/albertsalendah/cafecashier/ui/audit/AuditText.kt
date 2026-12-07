@@ -33,6 +33,11 @@ fun auditActionRes(action: String): Int? = when (action) {
     AuditAction.SALE_VOIDED -> R.string.audit_action_sale_voided
     AuditAction.BILL_CANCELLED -> R.string.audit_action_bill_cancelled
     AuditAction.STAFF_DISCOUNT -> R.string.audit_action_staff_discount
+    AuditAction.DISCOUNT_CREATED -> R.string.audit_action_discount_created
+    AuditAction.DISCOUNT_RENAMED -> R.string.audit_action_discount_renamed
+    AuditAction.DISCOUNT_PERCENT_CHANGED -> R.string.audit_action_discount_percent_changed
+    AuditAction.DISCOUNT_HIDDEN -> R.string.audit_action_discount_hidden
+    AuditAction.DISCOUNT_RESTORED -> R.string.audit_action_discount_restored
     else -> null
 }
 
@@ -60,6 +65,7 @@ fun auditFieldRes(field: String): Int? = when (field) {
     AuditField.COUNT_TOLERANCE -> R.string.audit_field_tolerance
     AuditField.IDLE_LOCK_MINUTES -> R.string.audit_field_idle_lock
     AuditField.ORDER_DISCOUNT -> R.string.audit_field_order_discount
+    AuditField.DISCOUNT_PERCENT -> R.string.audit_field_discount_preset_percent
     else -> null
 }
 
@@ -69,7 +75,8 @@ private val RUPIAH_FIELDS = setOf(
 )
 
 private val PERCENT_FIELDS = setOf(
-    AuditField.DISCOUNT_CAP_PERCENT, AuditField.TAX_PERCENT, AuditField.SERVICE_PERCENT
+    AuditField.DISCOUNT_CAP_PERCENT, AuditField.TAX_PERCENT, AuditField.SERVICE_PERCENT,
+    AuditField.DISCOUNT_PERCENT
 )
 
 @Composable

@@ -132,7 +132,6 @@
     <string name="order_discount_name">Discount name</string>
     <string name="order_discount_value">Value</string>
     <string name="order_discount_value_percent">%1$d%%</string>
-    <string name="delete_order_discount_message">This discount will be removed. Past sales are not affected.</string>
 
     <!-- Discount -->
     <string name="discount_percent">Discount</string>

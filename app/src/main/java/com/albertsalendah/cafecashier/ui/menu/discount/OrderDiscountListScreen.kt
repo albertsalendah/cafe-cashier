@@ -2,6 +2,7 @@ package com.albertsalendah.cafecashier.ui.menu.discount
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -13,17 +14,23 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -31,56 +38,110 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.db.OrderDiscount
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
+import com.albertsalendah.cafecashier.ui.components.ShowHiddenRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OrderDiscountListScreen() {
     val viewModel = viewModel<OrderDiscountListViewModel>(factory = appViewModelFactory())
     val discounts by viewModel.discounts.collectAsStateWithLifecycle()
+    val hidden by viewModel.hiddenDiscounts.collectAsStateWithLifecycle()
+    val showHidden by viewModel.showHidden.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
     val discountList = discounts
+    val showingHidden = showHidden && hidden.isNotEmpty()
 
     // Which dialog is open. Ids (not objects) so the state survives rotation.
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var deletingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var hidingId by rememberSaveable { mutableStateOf<Long?>(null) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val takenText = stringResource(R.string.discount_restore_name_taken)
+    // Clear the message only after the snackbar has been shown (changing the key would cancel it).
+    LaunchedEffect(message) {
+        if (message == DiscountMessage.RestoreNameTaken) {
+            snackbarHostState.showSnackbar(takenText)
+            viewModel.messageShown()
+        }
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = { TopAppBar(title = { Text(stringResource(R.string.order_discounts)) }) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             ExtendedFloatingActionButton(onClick = { showAdd = true }) {
                 Text(stringResource(R.string.add_order_discount))
             }
         }
     ) { innerPadding ->
-        when {
-            discountList == null -> Box(
+        if (discountList == null) {
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
-
-            discountList.isEmpty() -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) { Text(stringResource(R.string.order_discounts_empty)) }
-
-            else -> LazyColumn(
-                modifier = Modifier.padding(innerPadding),
-                // Space at the bottom so the last row isn't hidden behind the button.
-                contentPadding = PaddingValues(bottom = 88.dp)
-            ) {
-                items(discountList, key = { it.id }) { discount ->
-                    ListItem(
-                        headlineContent = { Text(discount.name) },
-                        supportingContent = { Text(discountValueText(discount)) },
-                        modifier = Modifier.clickable { editingId = discount.id }
+        } else {
+            Column(modifier = Modifier.padding(innerPadding)) {
+                if (hidden.isNotEmpty()) {
+                    ShowHiddenRow(
+                        checked = showHidden,
+                        onCheckedChange = viewModel::setShowHidden,
+                        summary = pluralStringResource(R.plurals.hidden_discounts_count, hidden.size, hidden.size)
                     )
                     HorizontalDivider()
+                }
+
+                if (discountList.isEmpty() && !showingHidden) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text(stringResource(R.string.order_discounts_empty)) }
+                } else {
+                    LazyColumn(
+                        // Space at the bottom so the last row isn't hidden behind the button.
+                        contentPadding = PaddingValues(bottom = 88.dp)
+                    ) {
+                        items(discountList, key = { "active-${it.id}" }) { discount ->
+                            ListItem(
+                                headlineContent = { Text(discount.name) },
+                                supportingContent = { Text(discountValueText(discount)) },
+                                modifier = Modifier.clickable { editingId = discount.id }
+                            )
+                            HorizontalDivider()
+                        }
+
+                        if (showingHidden) {
+                            item(key = "hidden-header") {
+                                Text(
+                                    text = stringResource(R.string.hidden_section),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)
+                                )
+                            }
+                            items(hidden, key = { "hidden-${it.id}" }) { discount ->
+                                // Tap to rename or change a hidden preset (e.g. to free its name before restoring).
+                                ListItem(
+                                    headlineContent = {
+                                        Text(text = discount.name, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    },
+                                    supportingContent = { Text(discountValueText(discount)) },
+                                    trailingContent = {
+                                        TextButton(onClick = { viewModel.restore(discount) }) {
+                                            Text(stringResource(R.string.restore))
+                                        }
+                                    },
+                                    modifier = Modifier.clickable { editingId = discount.id }
+                                )
+                                HorizontalDivider()
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -95,11 +156,13 @@ fun OrderDiscountListScreen() {
                 viewModel.add(name, percent)
                 showAdd = false
             },
-            onDismiss = { showAdd = false }
+            onDismiss = { showAdd = false },
+            isNameTaken = { viewModel.isNameTaken(it) }
         )
     }
 
-    discountList?.firstOrNull { it.id == editingId }?.let { discount ->
+    // An open dialog may be for a visible or a hidden preset.
+    (discountList.orEmpty() + hidden).firstOrNull { it.id == editingId }?.let { discount ->
         OrderDiscountDialog(
             title = stringResource(R.string.edit_order_discount),
             initialName = discount.name,
@@ -109,29 +172,33 @@ fun OrderDiscountListScreen() {
                 editingId = null
             },
             onDismiss = { editingId = null },
+            isNameTaken = { viewModel.isNameTaken(it, exceptId = discount.id) },
+            // Only a visible preset can be hidden; a hidden one has its Restore button in the list.
             extra = {
-                TextButton(onClick = {
-                    editingId = null
-                    deletingId = discount.id
-                }) { Text(stringResource(R.string.delete)) }
+                if (!discount.archived) {
+                    TextButton(onClick = {
+                        editingId = null
+                        hidingId = discount.id
+                    }) { Text(stringResource(R.string.hide_discount)) }
+                }
             }
         )
     }
 
-    // A real delete (there is no hide for discounts), so confirm first and say what is not affected.
-    discountList?.firstOrNull { it.id == deletingId }?.let { discount ->
+    // Presets are hidden, never deleted: confirm first and say what is not affected.
+    discountList?.firstOrNull { it.id == hidingId }?.let { discount ->
         AlertDialog(
-            onDismissRequest = { deletingId = null },
-            title = { Text(stringResource(R.string.delete_item_title, discount.name)) },
-            text = { Text(stringResource(R.string.delete_order_discount_message)) },
+            onDismissRequest = { hidingId = null },
+            title = { Text(stringResource(R.string.hide_item_title, discount.name)) },
+            text = { Text(stringResource(R.string.hide_order_discount_message)) },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.delete(discount)
-                    deletingId = null
-                }) { Text(stringResource(R.string.delete)) }
+                    viewModel.archive(discount)
+                    hidingId = null
+                }) { Text(stringResource(R.string.hide)) }
             },
             dismissButton = {
-                TextButton(onClick = { deletingId = null }) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { hidingId = null }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 3: discounts (#7/#23, H3). -->
+
+    <!-- Discount list: hide instead of delete, unique names -->
+    <string name="hide_discount">Hide discount</string>
+    <string name="hide_order_discount_message">Cashiers will no longer see this discount at checkout. Past sales keep it, and you can show it again any time.</string>
+    <plurals name="hidden_discounts_count">
+        <item quantity="one">%1$d hidden discount</item>
+        <item quantity="other">%1$d hidden discounts</item>
+    </plurals>
+    <string name="order_discount_name_taken">Another discount already uses this name.</string>
+    <string name="discount_restore_name_taken">Another discount uses this name. Rename one of them first.</string>
+
+    <!-- Checkout: staff total cap (H3) -->
+    <string name="discount_limit_reached">Discount limit reached. Ask the Admin.</string>
+
+    <!-- Audit log -->
+    <string name="audit_action_discount_created">Discount created</string>
+    <string name="audit_action_discount_renamed">Discount renamed</string>
+    <string name="audit_action_discount_percent_changed">Discount percent changed</string>
+    <string name="audit_action_discount_hidden">Discount hidden</string>
+    <string name="audit_action_discount_restored">Discount shown again</string>
+    <string name="audit_field_discount_preset_percent">Discount percent</string>
+</resources>

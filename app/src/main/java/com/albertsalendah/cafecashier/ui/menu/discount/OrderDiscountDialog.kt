@@ -20,9 +20,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.domain.MAX_DISCOUNT_NAME_LENGTH
 
 // Add or edit an order discount: a name and a percent (presets are percent only, #7/#23).
-// Same structure as NameDialog; [extra] sits under the fields, for the Delete button when editing.
+// Same structure as NameDialog; [extra] sits under the fields, for the Hide button when editing.
+// [isNameTaken] says whether another visible discount already has the typed name (Save stays off then).
 @Composable
 fun OrderDiscountDialog(
     title: String,
@@ -30,12 +32,14 @@ fun OrderDiscountDialog(
     initialPercent: Int?,
     onSave: (name: String, percent: Int) -> Unit,
     onDismiss: () -> Unit,
+    isNameTaken: (String) -> Boolean,
     extra: (@Composable () -> Unit)? = null
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var valueText by rememberSaveable { mutableStateOf(initialPercent?.toString() ?: "") }
 
     val value = valueText.toIntOrNull() ?: 0
+    val taken = name.isNotBlank() && isNameTaken(name)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -47,8 +51,12 @@ fun OrderDiscountDialog(
             ) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = { name = it.take(MAX_DISCOUNT_NAME_LENGTH) },
                     singleLine = true,
+                    isError = taken,
+                    supportingText = if (taken) {
+                        { Text(stringResource(R.string.order_discount_name_taken)) }
+                    } else null,
                     label = { Text(stringResource(R.string.order_discount_name)) },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -67,10 +75,10 @@ fun OrderDiscountDialog(
             }
         },
         confirmButton = {
-            // Save stays disabled for a blank name or a value of 0.
+            // Save stays disabled for a blank or taken name, or a value of 0.
             TextButton(
                 onClick = { onSave(name, value) },
-                enabled = name.isNotBlank() && value > 0
+                enabled = name.isNotBlank() && !taken && value > 0
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {
