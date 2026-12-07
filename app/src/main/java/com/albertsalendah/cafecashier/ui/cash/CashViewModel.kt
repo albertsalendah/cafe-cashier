@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.DailyCash
+import com.albertsalendah.cafecashier.data.db.BookDao
 import com.albertsalendah.cafecashier.data.db.DailyCashDao
 import com.albertsalendah.cafecashier.data.db.Expense
 import com.albertsalendah.cafecashier.data.db.ExpenseCategory
@@ -42,6 +43,7 @@ class CashViewModel(
     private val expenseDao: ExpenseDao,
     private val expenseCategoryDao: ExpenseCategoryDao,
     private val saleDao: SaleDao,
+    private val bookDao: BookDao,
     private val businessClock: BusinessClock,
     private val session: SessionHolder
 ) : ViewModel() {
@@ -110,7 +112,8 @@ class CashViewModel(
                 createdAt = businessClock.now(),
                 by = session.currentActor()
             ) ?: return@launch
-            expenseDao.insert(expense)
+            // The book that is open now (null if none: blocking waits for Phase 4b).
+            expenseDao.insert(expense.copy(bookId = bookDao.getOpenBook()?.id))
         }
     }
 

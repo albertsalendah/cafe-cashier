@@ -32,6 +32,7 @@ object AuditAction {
     const val DISCOUNT_PERCENT_CHANGED = "DISCOUNT_PERCENT_CHANGED"
     const val DISCOUNT_HIDDEN = "DISCOUNT_HIDDEN"
     const val DISCOUNT_RESTORED = "DISCOUNT_RESTORED"
+    const val BOOK_OPENED = "BOOK_OPENED"
 }
 
 /** What an entry is about (with [AuditEntry.targetId]). */
@@ -40,6 +41,7 @@ object AuditTarget {
     const val SALE = "sale"
     const val SETTINGS = "settings"
     const val DISCOUNT = "discount"
+    const val BOOK = "book"
 }
 
 /** Stable codes for the thing that changed ([AuditEntry.field]). */
@@ -111,7 +113,8 @@ fun auditEntry(
     oldValue: String? = null,
     newValue: String? = null,
     note: String? = null,
-    amount: Long? = null
+    amount: Long? = null,
+    bookId: Long? = null
 ) = AuditEntry(
     at = at,
     actorId = who?.id,
@@ -124,6 +127,7 @@ fun auditEntry(
     newValue = newValue,
     note = note,
     amount = amount,
+    bookId = bookId,
     status = reviewStatusFor(who?.role)
 )
 

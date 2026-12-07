@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.BusinessClock
+import com.albertsalendah.cafecashier.data.db.BookDao
+import com.albertsalendah.cafecashier.data.db.NoOpenBookException
 import com.albertsalendah.cafecashier.data.db.OrderDiscount
 import com.albertsalendah.cafecashier.data.db.OrderDiscountDao
 import com.albertsalendah.cafecashier.data.db.SaleWriteDao
@@ -50,6 +52,7 @@ private const val MAX_CASH_DIGITS = 12
 class CheckoutViewModel(
     private val settingsDao: SettingsDao,
     private val orderDiscountDao: OrderDiscountDao,
+    private val bookDao: BookDao,
     private val saleWriteDao: SaleWriteDao,
     private val holder: OrderDraftHolder,
     private val businessClock: BusinessClock,
@@ -119,12 +122,13 @@ class CheckoutViewModel(
         }
     }
 
-    // PLACEHOLDER until Phase 4a (books): how much order discount this person has already given in the open
-    // book. Phase 4a replaces it with the real sum (their PAID sales in the open book with a staff discount,
-    // voided sales left out, refunds giving nothing back). Until then it is always 0, so the cap is not
-    // enforced yet; the rule and the message above are already in place and only this number is missing.
-    @Suppress("UNUSED_PARAMETER")
-    private suspend fun staffDiscountUsedInBook(userId: Long?): Long = 0L
+    // H3: how much order discount this person has already given in the open book (their PAID sales with a
+    // staff discount; voided sales left out; a refund gives no room back). No open book: nothing given yet.
+    private suspend fun staffDiscountUsedInBook(userId: Long?): Long {
+        if (userId == null) return 0L
+        val book = bookDao.getOpenBook() ?: return 0L
+        return bookDao.staffDiscountUsed(book.id, userId)
+    }
 
     fun setCashText(text: String) {
         _cashText.value = text.filter { it.isDigit() }.take(MAX_CASH_DIGITS)
@@ -202,6 +206,10 @@ class CheckoutViewModel(
                 }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: NoOpenBookException) {
+                // Nothing was saved: no book is open (it was closed meanwhile). The screen offers to open one.
+                _messages.tryEmit(R.string.book_needed_for_payment)
+                _payState.value = PayState.Editing
             } catch (e: Exception) {
                 _messages.tryEmit(R.string.pay_failed)
                 _payState.value = PayState.Editing

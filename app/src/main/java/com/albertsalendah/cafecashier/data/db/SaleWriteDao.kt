@@ -41,6 +41,10 @@ abstract class SaleWriteDao {
     @Insert
     abstract suspend fun insertAudit(entry: AuditEntry): Long
 
+    // The open book, for stamping a payment (Phase 4a).
+    @Query("SELECT * FROM book WHERE status = 'OPEN' LIMIT 1")
+    abstract suspend fun getOpenBook(): Book?
+
     @Query("SELECT lastNumber FROM bill_counter WHERE businessDate = :businessDate")
     abstract suspend fun lastBillNumber(businessDate: Long): Int?
 
@@ -57,10 +61,17 @@ abstract class SaleWriteDao {
     // same number and a number is never reused (a cancelled or voided bill keeps its own). An update
     // never touches the number, the business date or who created the sale, whatever [sale] says.
     //
+    // Book (Phase 4a): a payment needs an open book (the one accepted exception to "never block selling",
+    // findings §1). A PAID [sale] is stamped with the open book's id; with no open book nothing is saved
+    // and NoOpenBookException is thrown (the transaction rolls back). A bill saved unpaid needs no book and
+    // stays out of every book until it is paid.
+    //
     // Day it counts on: when [sale] is PAID (a direct payment or paying a saved bill), [businessDate] is
     // also stamped as its paidBusinessDate, so Sales, Cash and Reports count it on that day for good.
     @Transaction
     open suspend fun saveSale(sale: Sale, items: List<SaleItem>, businessDate: Long): Long? {
+        val paying = sale.status == SaleStatus.PAID
+        val bookId = if (paying) (getOpenBook() ?: throw NoOpenBookException()).id else null
         if (sale.id == 0L) {
             val number = (lastBillNumber(businessDate) ?: 0) + 1
             upsertBillCounter(BillCounter(businessDate = businessDate, lastNumber = number))
@@ -69,6 +80,7 @@ abstract class SaleWriteDao {
                     billNumber = number,
                     businessDate = businessDate,
                     paidBusinessDate = if (sale.status == SaleStatus.PAID) businessDate else null,
+                    bookId = bookId,
                     cancelledBusinessDate = null
                 )
             )
@@ -87,6 +99,7 @@ abstract class SaleWriteDao {
                 createdByName = existing.createdByName,
                 carriedFromBookId = existing.carriedFromBookId,
                 paidBusinessDate = if (sale.status == SaleStatus.PAID) businessDate else null,
+                bookId = bookId,
                 cancelledBusinessDate = null
             )
         )

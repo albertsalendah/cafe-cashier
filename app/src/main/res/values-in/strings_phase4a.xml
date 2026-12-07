@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 4a-1: buku kas (N2). -->
+
+    <!-- Kartu buku hari ini (tab Penjualan) -->
+    <string name="book_card_title">Buku hari ini</string>
+    <string name="book_none">Belum ada buku yang dibuka</string>
+    <string name="book_none_ask">Minta orang yang boleh membuka buku. Pembayaran butuh buku yang terbuka.</string>
+    <string name="book_open_button">Buka buku</string>
+    <string name="book_label">%1$s · %2$s</string>
+    <string name="book_net_sales">Penjualan bersih %1$s</string>
+    <string name="book_opened_line">Dibuka %1$s oleh %2$s</string>
+    <string name="book_unknown_person">tidak diketahui</string>
+
+    <!-- Dialog buka buku -->
+    <string name="book_open_title">Buka buku</string>
+    <string name="book_open_confirm">Buka</string>
+    <string name="book_opening_suggested">Sisa di laci terakhir kali: %1$s</string>
+    <string name="book_opening_note">Kenapa jumlahnya berbeda?</string>
+    <string name="book_opening_invalid">Kas awal tidak boleh di bawah 0.</string>
+    <string name="book_opening_note_required">Tulis alasan jumlahnya berbeda.</string>
+    <string name="book_open_not_allowed">Anda tidak bisa membuka buku. Tanyakan ke Admin.</string>
+    <string name="book_open_failed">Buku gagal dibuka. Coba lagi.</string>
+
+    <!-- Pembayaran -->
+    <string name="book_needed_for_payment">Belum ada buku yang dibuka. Buka buku untuk menerima pembayaran.</string>
+    <string name="book_needed_ask">Belum ada buku yang dibuka. Minta orang yang boleh membuka buku.</string>
+
+    <!-- Log audit -->
+    <string name="audit_action_book_opened">Buku dibuka</string>
+</resources>

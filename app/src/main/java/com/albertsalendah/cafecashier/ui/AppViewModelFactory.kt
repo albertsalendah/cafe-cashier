@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.albertsalendah.cafecashier.CafeCashierApp
 import com.albertsalendah.cafecashier.ui.backup.BackupViewModel
 import com.albertsalendah.cafecashier.ui.bills.BillsViewModel
+import com.albertsalendah.cafecashier.ui.book.BookViewModel
 import com.albertsalendah.cafecashier.ui.cash.CashViewModel
 import com.albertsalendah.cafecashier.ui.cash.category.ExpenseCategoryListViewModel
 import com.albertsalendah.cafecashier.ui.lock.LockViewModel
@@ -73,6 +74,7 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
             CheckoutViewModel(
                 app.database.settingsDao(),
                 app.database.orderDiscountDao(),
+                app.database.bookDao(),
                 app.database.saleWriteDao(),
                 app.orderDraftHolder,
                 app.businessClock,
@@ -93,9 +95,13 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.expenseDao(),
                 app.database.expenseCategoryDao(),
                 app.database.saleDao(),
+                app.database.bookDao(),
                 app.businessClock,
                 app.session
             ) as T
+
+        modelClass.isAssignableFrom(BookViewModel::class.java) ->
+            BookViewModel(app.database.bookDao(), app.session, app.businessClock) as T
 
         modelClass.isAssignableFrom(ExpenseCategoryListViewModel::class.java) ->
             ExpenseCategoryListViewModel(app.database.expenseCategoryDao()) as T

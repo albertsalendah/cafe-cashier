@@ -30,6 +30,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +49,9 @@ import com.albertsalendah.cafecashier.data.db.OrderDiscount
 import com.albertsalendah.cafecashier.domain.quickCashAmounts
 import com.albertsalendah.cafecashier.domain.servicePercentFor
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
+import com.albertsalendah.cafecashier.ui.book.BookState
+import com.albertsalendah.cafecashier.ui.book.BookViewModel
+import com.albertsalendah.cafecashier.ui.book.OpenBookDialog
 import com.albertsalendah.cafecashier.ui.components.ThousandsVisualTransformation
 import com.albertsalendah.cafecashier.ui.formatRupiah
 import com.albertsalendah.cafecashier.ui.theme.StatusColors
@@ -65,6 +71,15 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
     val selectedDiscountId by viewModel.selectedDiscountId.collectAsStateWithLifecycle()
     val cashText by viewModel.cashText.collectAsStateWithLifecycle()
     val payState by viewModel.payState.collectAsStateWithLifecycle()
+
+    // A payment needs an open book (findings §1, the one accepted exception): without one the screen says
+    // so and, for a person who may open it, the button opens the book first (the opening cash is confirmed
+    // on the spot), then the payment can go on.
+    val bookViewModel = viewModel<BookViewModel>(factory = appViewModelFactory())
+    val bookState by bookViewModel.state.collectAsStateWithLifecycle()
+    val canOpenBook by bookViewModel.canOpen.collectAsStateWithLifecycle()
+    val noBook = bookState == BookState.None
+    var showOpenBook by rememberSaveable { mutableStateOf(false) }
 
     val snackbarHost = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -168,14 +183,29 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
                     )
                 }
 
+                if (noBook) {
+                    Text(
+                        text = stringResource(
+                            if (canOpenBook) R.string.book_needed_for_payment else R.string.book_needed_ask
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
                 Button(
-                    onClick = viewModel::pay,
-                    enabled = canPay,
+                    onClick = { if (noBook) showOpenBook = true else viewModel.pay() },
+                    // With no book the button opens one (if allowed); otherwise it is the payment button.
+                    enabled = if (noBook) canOpenBook else canPay,
                     modifier = Modifier.fillMaxWidth()
-                ) { Text(stringResource(R.string.confirm_payment)) }
+                ) {
+                    Text(stringResource(if (noBook && canOpenBook) R.string.book_open_button else R.string.confirm_payment))
+                }
             }
         }
     }
+
+    if (showOpenBook) OpenBookDialog(viewModel = bookViewModel, onDismiss = { showOpenBook = false })
 }
 
 // Chips for "None" and every named order discount; one can be chosen, tapping it again clears it.

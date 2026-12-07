@@ -38,6 +38,7 @@ import com.albertsalendah.cafecashier.domain.HistoryStatus
 import com.albertsalendah.cafecashier.domain.HistorySummary
 import com.albertsalendah.cafecashier.domain.historyStatus
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
+import com.albertsalendah.cafecashier.ui.book.BookCard
 import com.albertsalendah.cafecashier.ui.components.DayBar
 import com.albertsalendah.cafecashier.ui.components.DayPickerDialog
 import com.albertsalendah.cafecashier.ui.formatBillTime
@@ -78,6 +79,8 @@ fun SalesScreen(onOpenSale: (Long) -> Unit, onOpenReports: () -> Unit, fullHisto
         }
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding)) {
+            // The open book, or the button to open one (everyone sees it; Phase 4a).
+            BookCard(modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp))
             if (fullHistory) {
                 DayBar(
                     day = day,
