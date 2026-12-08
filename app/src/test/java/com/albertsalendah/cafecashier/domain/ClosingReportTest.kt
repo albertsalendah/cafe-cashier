@@ -1,0 +1,116 @@
+package com.albertsalendah.cafecashier.domain
+
+import com.albertsalendah.cafecashier.data.db.Book
+import com.albertsalendah.cafecashier.data.db.OrderType
+import com.albertsalendah.cafecashier.data.db.ReviewStatus
+import com.albertsalendah.cafecashier.data.db.Sale
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ClosingReportTest {
+
+    private val admin = AuditWho(1, "Richard", UserRole.ADMIN)
+    private val staff = AuditWho(2, "Sari", UserRole.STAFF)
+
+    private val book = Book(
+        id = 7, labelYear = 2027, labelNumber = 3, openedAt = 1_000, openedBusinessDate = 100,
+        openedByName = "Richard", openingCash = 100_000
+    )
+
+    private fun bill(id: Long, total: Long) =
+        Sale(id = id, orderType = OrderType.DINE_IN, createdAt = 1, total = total)
+
+    private val aggregates = ReportAggregates(
+        sales = ReportSales(3, 1, 90_000, 5_000, 5_000, 80_000, 8_000, 4_000, 0, 92_000),
+        voided = ReportVoided(1, 20_000),
+        discounts = listOf(ReportDiscountLine("Member", 2, 10_000)),
+        cashiers = listOf(ReportCashierLine("Sari", 3, 80_000)),
+        dates = listOf(ReportDateLine(100, 2, 50_000), ReportDateLine(101, 1, 30_000))
+    )
+
+    private fun report(closedDate: Long = 100, unreviewed: Int = 0, byStaff: Boolean = false) = buildClosingReport(
+        book = book,
+        aggregates = aggregates,
+        closedAt = 5_000,
+        closedBusinessDate = closedDate,
+        closedBy = "Richard",
+        closedByStaff = byStaff,
+        unreviewed = unreviewed,
+        carried = ReportBills(1, 15_000),
+        cancelled = ReportBills(0, 0)
+    )
+
+    @Test
+    fun everyBillNeedsADecisionAndEveryCancelNeedsAReason() {
+        val ids = listOf(1L, 2L)
+        assertFalse(decisionsComplete(ids, listOf(BillDecision(1, null))))
+        assertTrue(decisionsComplete(ids, listOf(BillDecision(1, null), BillDecision(2, null))))
+        assertFalse(decisionsComplete(ids, listOf(BillDecision(1, null), BillDecision(2, ""))))
+        assertFalse(decisionsComplete(ids, listOf(BillDecision(1, null), BillDecision(2, "   "))))
+        assertTrue(decisionsComplete(ids, listOf(BillDecision(1, null), BillDecision(2, "customer left"))))
+        assertTrue(decisionsComplete(emptyList(), emptyList()))
+    }
+
+    @Test
+    fun splitBillsCountsAndTotalsCarriedAndCancelled() {
+        val open = listOf(bill(1, 10_000), bill(2, 25_000), bill(3, 5_000))
+        val (carried, cancelled) = splitBills(open, listOf(BillDecision(1, null), BillDecision(2, "left"), BillDecision(3, null)))
+        assertEquals(ReportBills(2, 15_000), carried)
+        assertEquals(ReportBills(1, 25_000), cancelled)
+    }
+
+    @Test
+    fun reportTakesTheBookAndTheAggregates() {
+        val r = report()
+        assertEquals("2027-003", r.bookLabel)
+        assertEquals(100_000, r.openingCash)
+        assertEquals(80_000, r.sales.netSales)
+        assertEquals(1, r.voided.count)
+        assertEquals(ReportBills(1, 15_000), r.carried)
+    }
+
+    @Test
+    fun spansDaysCountsCalendarDaysIncludingBothEnds() {
+        assertEquals(1, report(closedDate = 100).spansDays)
+        assertEquals(2, report(closedDate = 101).spansDays)
+        assertEquals(4, report(closedDate = 103).spansDays)
+        assertEquals(1, report(closedDate = 90).spansDays)
+    }
+
+    @Test
+    fun jsonRoundTripKeepsEverything() {
+        val r = report(closedDate = 101, unreviewed = 2, byStaff = true)
+        assertEquals(r, closingReportFromJson(r.toJson()))
+    }
+
+    @Test
+    fun unreadableJsonGivesNull() {
+        assertNull(closingReportFromJson(null))
+        assertNull(closingReportFromJson(""))
+        assertNull(closingReportFromJson("{not json"))
+        assertNotNull(closingReportFromJson(report().toJson()))
+    }
+
+    @Test
+    fun closeEntryIsPendingOnlyForStaff() {
+        assertEquals(ReviewStatus.NONE, bookClosedEntry(10, admin, book, 80_000).status)
+        assertEquals(ReviewStatus.PENDING, bookClosedEntry(10, staff, book, 80_000).status)
+        val e = bookClosedEntry(10, admin, book, 80_000)
+        assertEquals(AuditAction.BOOK_CLOSED, e.action)
+        assertEquals("2027-003", e.newValue)
+        assertEquals(7L, e.bookId)
+    }
+
+    @Test
+    fun openBookAgeCountsDaysAndNeverGoesNegative() {
+        assertEquals(0, openBookAgeDays(100, 100))
+        assertEquals(1, openBookAgeDays(100, 101))
+        assertEquals(3, openBookAgeDays(100, 103))
+        assertEquals(0, openBookAgeDays(100, 99))
+        assertTrue(openBookAgeDays(100, 103) >= BOOK_BANNER_RED_DAYS)
+    }
+}

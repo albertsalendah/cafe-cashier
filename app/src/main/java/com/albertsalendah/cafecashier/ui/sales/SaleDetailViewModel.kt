@@ -2,6 +2,7 @@ package com.albertsalendah.cafecashier.ui.sales
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.albertsalendah.cafecashier.data.db.BookDao
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.SaleDao
 import com.albertsalendah.cafecashier.data.db.SaleItem
@@ -24,13 +25,14 @@ data class SaleDetailState(val sale: Sale, val items: List<SaleItem>)
 
 // Voiding is Admin only (tier 3). The screen hides the button for others, and [void] checks again here,
 // with the person signed in at that moment, who is also recorded on the sale.
-// (The "type your PIN again" check for a void (H2) comes with Phase 5; "only while its book is open"
-// comes with books, Phase 4.)
+// (The "type your PIN again" check for a void (H2) comes with Phase 5.) Only while the sale's book is
+// open: see [voidable] and SaleWriteDao.voidPaidSale.
 class SaleDetailViewModel(
     private val saleId: Long,
     saleDao: SaleDao,
     saleItemDao: SaleItemDao,
     private val saleWriteDao: SaleWriteDao,
+    bookDao: BookDao,
     private val session: SessionHolder,
     private val now: () -> Long = System::currentTimeMillis
 ) : ViewModel() {
@@ -42,6 +44,14 @@ class SaleDetailViewModel(
         saleItemDao.observeBySale(saleId)
     ) { sale, items -> sale?.let { SaleDetailState(it, items) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    // A paid sale can be voided only while its own book is open (findings §3): once the book is closed
+    // its report is frozen. A sale with no book (from before books) can no longer be voided.
+    val voidable: StateFlow<Boolean> = combine(
+        saleDao.observeById(saleId),
+        bookDao.observeOpenBook()
+    ) { sale, open -> sale?.bookId != null && sale.bookId == open?.id }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val _voiding = MutableStateFlow(false)
     val voiding: StateFlow<Boolean> = _voiding.asStateFlow()

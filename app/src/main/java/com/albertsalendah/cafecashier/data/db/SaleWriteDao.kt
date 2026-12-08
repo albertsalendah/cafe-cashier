@@ -139,6 +139,8 @@ abstract class SaleWriteDao {
         return true
     }
 
+    // A paid sale can be voided only while its own book is still open (findings Q43); after that only a
+    // refund (Phase 4c) can undo it. A sale with no book (paid before books existed) cannot be voided.
     // Voids a PAID sale: status CANCELLED with the reason and time. Its paid time, payment details,
     // lines and amounts stay as they were, so the history still shows what was voided and when it was
     // paid. Every sum only counts PAID sales, so it drops out of the cash and the reports by itself.
@@ -154,6 +156,8 @@ abstract class SaleWriteDao {
     ): Boolean {
         val existing = getSale(saleId) ?: return false
         if (existing.status != SaleStatus.PAID) return false
+        val openBook = getOpenBook()
+        if (existing.bookId == null || existing.bookId != openBook?.id) return false
         updateSale(
             existing.copy(
                 status = SaleStatus.CANCELLED,

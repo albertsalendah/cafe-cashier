@@ -23,6 +23,7 @@ import com.albertsalendah.cafecashier.ui.reports.ReportsScreen
 import com.albertsalendah.cafecashier.ui.sales.SaleDetailScreen
 import com.albertsalendah.cafecashier.ui.settings.SettingsScreen
 import com.albertsalendah.cafecashier.ui.audit.AuditScreen
+import com.albertsalendah.cafecashier.ui.book.CloseBookScreen
 import com.albertsalendah.cafecashier.ui.users.StaffAccountsScreen
 import com.albertsalendah.cafecashier.ui.users.UserAccessScreen
 
@@ -61,6 +62,13 @@ fun AppNav(currentUser: UserSummary, onLock: () -> Unit) {
                     onOpenSettings = { backStack.add(Settings) },
                     onOpenBackup = { backStack.add(BackupRestore) },
                     onOpenStaffAccounts = { backStack.add(StaffAccounts) },
+                    onOpenAuditLog = { backStack.add(AuditLog) },
+                    onCloseBook = { backStack.add(CloseBook) }
+                )
+            }
+            entry<CloseBook> {
+                CloseBookScreen(
+                    onBack = { backStack.removeLastOrNull() },
                     onOpenAuditLog = { backStack.add(AuditLog) }
                 )
             }

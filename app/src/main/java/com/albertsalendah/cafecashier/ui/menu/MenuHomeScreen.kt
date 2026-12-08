@@ -39,7 +39,8 @@ fun MenuHomeScreen(
     onOpenSettings: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenStaffAccounts: () -> Unit,
-    onOpenAuditLog: () -> Unit
+    onOpenAuditLog: () -> Unit,
+    onOpenTodaysBook: () -> Unit
 ) {
     // #16c: while only one active Admin exists, suggest a second one (a lost PIN plus a lost recovery code
     // is otherwise unrecoverable). Starts at 2 so the banner never flashes while loading.
@@ -107,6 +108,13 @@ fun MenuHomeScreen(
                     )
                 },
                 modifier = Modifier.clickable(onClick = onOpenAuditLog)
+            )
+            HorizontalDivider()
+            // The same "Today's book" card as on the Sales tab (findings §4): this row takes the Admin there.
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.book_card_title)) },
+                supportingContent = { Text(stringResource(R.string.book_menu_hint)) },
+                modifier = Modifier.clickable(onClick = onOpenTodaysBook)
             )
             HorizontalDivider()
         }

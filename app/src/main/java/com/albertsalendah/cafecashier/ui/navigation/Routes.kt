@@ -45,6 +45,10 @@ data object StaffAccounts : NavKey
 @Serializable
 data object AuditLog : NavKey
 
+// Closing the open book: bills to carry over or cancel, then "Review and close" (Phase 4a-2).
+@Serializable
+data object CloseBook : NavKey
+
 // One person's access page; userId == null means "add a person".
 @Serializable
 data class UserAccess(val userId: Long? = null) : NavKey

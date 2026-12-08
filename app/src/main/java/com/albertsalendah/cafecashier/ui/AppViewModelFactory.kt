@@ -9,6 +9,7 @@ import com.albertsalendah.cafecashier.CafeCashierApp
 import com.albertsalendah.cafecashier.ui.backup.BackupViewModel
 import com.albertsalendah.cafecashier.ui.bills.BillsViewModel
 import com.albertsalendah.cafecashier.ui.book.BookViewModel
+import com.albertsalendah.cafecashier.ui.book.CloseBookViewModel
 import com.albertsalendah.cafecashier.ui.cash.CashViewModel
 import com.albertsalendah.cafecashier.ui.cash.category.ExpenseCategoryListViewModel
 import com.albertsalendah.cafecashier.ui.lock.LockViewModel
@@ -86,6 +87,7 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.saleDao(),
                 app.database.saleWriteDao(),
                 app.database.productDao(),
+                app.database.bookDao(),
                 app.orderDraftHolder
             ) as T
 
@@ -99,6 +101,9 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.businessClock,
                 app.session
             ) as T
+
+        modelClass.isAssignableFrom(CloseBookViewModel::class.java) ->
+            CloseBookViewModel(app.database.bookDao(), app.session, app.businessClock) as T
 
         modelClass.isAssignableFrom(BookViewModel::class.java) ->
             BookViewModel(app.database.bookDao(), app.session, app.businessClock) as T

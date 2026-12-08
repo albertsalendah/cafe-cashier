@@ -28,4 +28,59 @@
 
     <!-- Audit log -->
     <string name="audit_action_book_opened">Book opened</string>
+
+    <!-- Phase 4a-2: close the book (N2, findings §4) -->
+    <string name="book_close_button">Close for today</string>
+    <string name="book_close_now">Close it now</string>
+    <string name="book_banner_yesterday">%1$s is still open from yesterday.</string>
+    <plurals name="book_banner_days">
+        <item quantity="one">%1$s has been open for %2$d day.</item>
+        <item quantity="other">%1$s has been open for %2$d days.</item>
+    </plurals>
+    <string name="book_menu_hint">Open or close the book</string>
+
+    <string name="close_title">Close the book</string>
+    <string name="close_nothing_open">No book is open.</string>
+    <string name="close_not_allowed">You can\'t close the book. Ask the Admin.</string>
+    <string name="close_bills_title">Open bills</string>
+    <string name="close_bills_hint">Every open bill must be carried over to the next book or cancelled.</string>
+    <string name="close_carry_all">Carry all over</string>
+    <string name="close_carry">Carry over</string>
+    <string name="close_cancel_bill">Cancel</string>
+    <string name="close_cancel_reason">Why is it cancelled?</string>
+    <string name="close_next">Review and close</string>
+    <string name="close_review_title">Review</string>
+    <string name="close_sales_count">Paid sales</string>
+    <string name="close_net_sales">Net sales</string>
+    <string name="close_total">Total taken</string>
+    <string name="close_discounts">Discounts given</string>
+    <string name="close_voided">Voided, not counted (%1$d)</string>
+    <string name="close_carried">Carried over (%1$d)</string>
+    <string name="close_cancelled">Cancelled at close (%1$d)</string>
+    <string name="close_spans_days">Open for %1$d days</string>
+    <plurals name="close_pending_admin">
+        <item quantity="one">%1$d change still needs review. Review it in the Audit log before closing.</item>
+        <item quantity="other">%1$d changes still need review. Review them in the Audit log before closing.</item>
+    </plurals>
+    <plurals name="close_pending_staff">
+        <item quantity="one">%1$d change is not reviewed yet. The report will say so.</item>
+        <item quantity="other">%1$d changes are not reviewed yet. The report will say so.</item>
+    </plurals>
+    <plurals name="close_unreviewed">
+        <item quantity="one">Closed with %1$d change not reviewed.</item>
+        <item quantity="other">Closed with %1$d changes not reviewed.</item>
+    </plurals>
+    <string name="close_open_audit">Open the Audit log</string>
+    <string name="close_pin_hint">Type your own PIN to close the book. This can\'t be undone.</string>
+    <string name="close_pin_label">Your PIN</string>
+    <string name="close_button">Close the book</string>
+    <string name="close_done_title">Book closed</string>
+    <string name="close_done_hint">This report is saved as it is now.</string>
+    <string name="close_review_pending">Some changes still need review. Review them in the Audit log first.</string>
+    <string name="close_bills_changed">The open bills changed. Check them again.</string>
+    <string name="close_failed">Could not close the book. Try again.</string>
+
+    <string name="bill_from_book">From book %1$s</string>
+    <string name="void_book_closed">The book of this sale is closed, so it can no longer be voided.</string>
+    <string name="audit_action_book_closed">Book closed</string>
 </resources>

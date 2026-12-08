@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
@@ -27,10 +28,11 @@ import com.albertsalendah.cafecashier.ui.formatRupiah
 // so far and who opened it, or says no book is open and, for people who may open one, offers to open it.
 // Closing comes with Phase 4a-2.
 @Composable
-fun BookCard(modifier: Modifier = Modifier) {
+fun BookCard(onClose: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel = viewModel<BookViewModel>(factory = appViewModelFactory())
     val state by viewModel.state.collectAsStateWithLifecycle()
     val canOpen by viewModel.canOpen.collectAsStateWithLifecycle()
+    val canClose by viewModel.canClose.collectAsStateWithLifecycle()
     var showOpen by rememberSaveable { mutableStateOf(false) }
 
     when (val current = state) {
@@ -79,6 +81,18 @@ fun BookCard(modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // Only for people who may close (hidden, not greyed, for the others). It starts the closing
+                // flow; nothing is closed until the PIN is accepted there.
+                if (canClose) {
+                    Button(
+                        onClick = onClose,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        ),
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) { Text(stringResource(R.string.book_close_button)) }
+                }
             }
         }
     }

@@ -71,6 +71,7 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, onBack: () -> Unit) {
                     saleDao = app.database.saleDao(),
                     saleItemDao = app.database.saleItemDao(),
                     saleWriteDao = app.database.saleWriteDao(),
+                    bookDao = app.database.bookDao(),
                     session = app.session
                 )
             }
@@ -79,6 +80,7 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, onBack: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val voiding by viewModel.voiding.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
+    val voidable by viewModel.voidable.collectAsStateWithLifecycle()
     var showVoid by rememberSaveable { mutableStateOf(false) }
     var reason by rememberSaveable { mutableStateOf("") }
 
@@ -132,7 +134,14 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, onBack: () -> Unit) {
                     VoidInfo(sale, status)
                 }
                 People(sale, status)
-                if (status == HistoryStatus.PAID && canVoid) {
+                if (status == HistoryStatus.PAID && canVoid && !voidable) {
+                    Text(
+                        text = stringResource(R.string.void_book_closed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (status == HistoryStatus.PAID && canVoid && voidable) {
                     Button(
                         onClick = { showVoid = true },
                         enabled = !voiding,

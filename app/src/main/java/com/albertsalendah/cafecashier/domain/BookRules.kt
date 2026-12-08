@@ -56,3 +56,28 @@ fun bookOpenedEntry(at: Long, who: AuditWho?, book: Book): AuditEntry {
         bookId = book.id
     ).copy(status = if (flagged) ReviewStatus.PENDING else ReviewStatus.NONE)
 }
+
+/**
+ * The log row for a closed book. A staff member's close waits for the Admin's review (findings §3); an
+ * Admin's own close is just logged. The amount is the net sales of the frozen report.
+ */
+fun bookClosedEntry(at: Long, who: AuditWho?, book: Book, netSales: Long): AuditEntry =
+    auditEntry(
+        at = at,
+        who = who,
+        action = AuditAction.BOOK_CLOSED,
+        targetType = AuditTarget.BOOK,
+        targetId = book.id,
+        newValue = bookLabel(book),
+        amount = netSales,
+        bookId = book.id
+    )
+
+/**
+ * How many days old an open book is on the business date [today]: 0 = opened today, 1 = from yesterday.
+ * Drives the forgotten-close banner (yellow, red from 3 days; findings §4).
+ */
+fun openBookAgeDays(openedBusinessDate: Long, today: Long): Int =
+    (today - openedBusinessDate).coerceAtLeast(0).toInt()
+
+const val BOOK_BANNER_RED_DAYS = 3

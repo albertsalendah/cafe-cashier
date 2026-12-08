@@ -39,6 +39,7 @@ fun auditActionRes(action: String): Int? = when (action) {
     AuditAction.DISCOUNT_HIDDEN -> R.string.audit_action_discount_hidden
     AuditAction.DISCOUNT_RESTORED -> R.string.audit_action_discount_restored
     AuditAction.BOOK_OPENED -> R.string.audit_action_book_opened
+    AuditAction.BOOK_CLOSED -> R.string.audit_action_book_closed
     else -> null
 }
 

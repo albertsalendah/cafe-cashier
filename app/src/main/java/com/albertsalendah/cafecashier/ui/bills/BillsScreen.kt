@@ -50,6 +50,7 @@ fun BillsScreen(onOpenCart: () -> Unit) {
     val viewModel = viewModel<BillsViewModel>(factory = appViewModelFactory())
     val bills by viewModel.bills.collectAsStateWithLifecycle()
     val billList = bills
+    val bookLabels by viewModel.bookLabels.collectAsStateWithLifecycle()
 
     // The bill waiting for the "replace the current order?" answer (its id, so it survives rotation).
     var pendingBillId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -85,6 +86,7 @@ fun BillsScreen(onOpenCart: () -> Unit) {
                 items(billList, key = { it.id }) { sale ->
                     BillRow(
                         sale = sale,
+                        carriedFrom = sale.carriedFromBookId?.let { bookLabels[it] },
                         onClick = {
                             if (viewModel.needsReplaceConfirm(sale.id)) {
                                 pendingBillId = sale.id
@@ -121,7 +123,7 @@ fun BillsScreen(onOpenCart: () -> Unit) {
 // is not already the number), order type, time and the customer (when the title is the table). The
 // total is on the right.
 @Composable
-private fun BillRow(sale: Sale, onClick: () -> Unit) {
+private fun BillRow(sale: Sale, carriedFrom: String?, onClick: () -> Unit) {
     val table = sale.tableNumber?.takeIf { it.isNotBlank() && sale.orderType == OrderType.DINE_IN }
     val customer = sale.customerName?.takeIf { it.isNotBlank() }
     val title = when {
@@ -133,7 +135,8 @@ private fun BillRow(sale: Sale, onClick: () -> Unit) {
         billNumberText(sale).takeIf { table != null || customer != null },
         orderTypeLabel(sale.orderType),
         formatBillTime(sale.createdAt),
-        customer.takeIf { table != null }
+        customer.takeIf { table != null },
+        carriedFrom?.let { stringResource(R.string.bill_from_book, it) }
     ).joinToString(" · ")
 
     ListItem(

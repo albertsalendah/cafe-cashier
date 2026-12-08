@@ -54,7 +54,12 @@ import com.albertsalendah.cafecashier.ui.order.orderTypeLabel
 // Reports button.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SalesScreen(onOpenSale: (Long) -> Unit, onOpenReports: () -> Unit, fullHistory: Boolean) {
+fun SalesScreen(
+    onOpenSale: (Long) -> Unit,
+    onOpenReports: () -> Unit,
+    fullHistory: Boolean,
+    onCloseBook: () -> Unit
+) {
     val viewModel = viewModel<SalesViewModel>(factory = appViewModelFactory())
     LaunchedEffect(fullHistory) { if (!fullHistory) viewModel.followToday() }
     val day by viewModel.day.collectAsStateWithLifecycle()
@@ -80,7 +85,7 @@ fun SalesScreen(onOpenSale: (Long) -> Unit, onOpenReports: () -> Unit, fullHisto
     ) { innerPadding ->
         Column(modifier = Modifier.padding(innerPadding)) {
             // The open book, or the button to open one (everyone sees it; Phase 4a).
-            BookCard(modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp))
+            BookCard(onClose = onCloseBook, modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp))
             if (fullHistory) {
                 DayBar(
                     day = day,

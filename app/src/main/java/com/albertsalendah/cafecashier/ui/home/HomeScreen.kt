@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,12 +37,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.domain.AppArea
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.UserSummary
 import com.albertsalendah.cafecashier.domain.canAccess
+import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.bills.BillsScreen
+import com.albertsalendah.cafecashier.ui.book.BookBanner
+import com.albertsalendah.cafecashier.ui.book.BookState
+import com.albertsalendah.cafecashier.ui.book.BookViewModel
 import com.albertsalendah.cafecashier.ui.cash.CashScreen
 import com.albertsalendah.cafecashier.ui.menu.MenuHomeScreen
 import com.albertsalendah.cafecashier.ui.order.OrderScreen
@@ -80,12 +89,20 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenStaffAccounts: () -> Unit,
-    onOpenAuditLog: () -> Unit
+    onOpenAuditLog: () -> Unit,
+    onCloseBook: () -> Unit
 ) {
     val tabs = HomeTab.entries.filter { canAccess(currentUser, it.area) }
     var selected by rememberSaveable { mutableStateOf(HomeTab.ORDER) }
     // The saved tab may belong to someone with more rights (or after a role change): never show it then.
     val tab = if (selected in tabs) selected else tabs.firstOrNull() ?: HomeTab.ORDER
+
+    // The forgotten-close banner (findings §4): an open book from an earlier day, shown on every tab.
+    val bookViewModel = viewModel<BookViewModel>(factory = appViewModelFactory())
+    val bookState by bookViewModel.state.collectAsStateWithLifecycle()
+    val bookAge by bookViewModel.ageDays.collectAsStateWithLifecycle()
+    val canClose by bookViewModel.canClose.collectAsStateWithLifecycle()
+    val staleBook = (bookState as? BookState.Open)?.book?.takeIf { bookAge >= 1 }
 
     Scaffold(
         bottomBar = {
@@ -105,7 +122,22 @@ fun HomeScreen(
         }
     ) { innerPadding ->
         // The tabs have their own Scaffold and top bar; tell them the insets are already handled here.
-        Box(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)) {
+        Column(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)) {
+            if (staleBook != null) {
+                BookBanner(
+                    book = staleBook,
+                    ageDays = bookAge,
+                    canClose = canClose,
+                    onClose = onCloseBook,
+                    // The banner sits under the status bar, so the tab below must not pad for it again.
+                    modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .let { if (staleBook != null) it.consumeWindowInsets(WindowInsets.statusBars) else it }
+            ) {
             when (tab) {
                 HomeTab.ORDER -> OrderScreen(onOpenCart = onOpenCart)
                 HomeTab.BILLS -> BillsScreen(onOpenCart = onOpenCart)
@@ -113,7 +145,8 @@ fun HomeScreen(
                 HomeTab.SALES -> SalesScreen(
                     onOpenSale = onOpenSale,
                     onOpenReports = onOpenReports,
-                    fullHistory = canAccess(currentUser, AppArea.SALES_HISTORY)
+                    fullHistory = canAccess(currentUser, AppArea.SALES_HISTORY),
+                    onCloseBook = onCloseBook
                 )
                 HomeTab.MENU -> MenuHomeScreen(
                     onOpenCategories = onOpenCategories,
@@ -123,8 +156,10 @@ fun HomeScreen(
                     onOpenSettings = onOpenSettings,
                     onOpenBackup = onOpenBackup,
                     onOpenStaffAccounts = onOpenStaffAccounts,
-                    onOpenAuditLog = onOpenAuditLog
+                    onOpenAuditLog = onOpenAuditLog,
+                    onOpenTodaysBook = { selected = HomeTab.SALES }
                 )
+            }
             }
         }
     }

@@ -11,6 +11,7 @@ import com.albertsalendah.cafecashier.domain.OpeningError
 import com.albertsalendah.cafecashier.domain.canAccess
 import com.albertsalendah.cafecashier.domain.checkOpening
 import com.albertsalendah.cafecashier.domain.cleanOpeningNote
+import com.albertsalendah.cafecashier.domain.openBookAgeDays
 import com.albertsalendah.cafecashier.domain.toAuditWho
 import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -55,6 +57,17 @@ class BookViewModel(
     val canOpen: StateFlow<Boolean> = session.currentUser
         .map { user -> user != null && canAccess(user, AppArea.OPEN_BOOK) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    // Whether the signed-in person may close the book (Admin, or trusted staff with the switch).
+    val canClose: StateFlow<Boolean> = session.currentUser
+        .map { user -> user != null && canAccess(user, AppArea.CLOSE_BOOK) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    // How old the open book is on today's business date (0 = opened today). Moves on by itself at the
+    // new-day hour; drives the forgotten-close banner.
+    val ageDays: StateFlow<Int> = combine(state, clock.todayFlow) { current, today ->
+        if (current is BookState.Open) openBookAgeDays(current.book.openedBusinessDate, today) else 0
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     // What was left in the drawer last time, pre-filled in the opening dialog; null for the first book.
     private val _suggested = MutableStateFlow<Long?>(null)

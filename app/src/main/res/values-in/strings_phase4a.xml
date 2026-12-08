@@ -26,6 +26,57 @@
     <string name="book_needed_for_payment">Belum ada buku yang dibuka. Buka buku untuk menerima pembayaran.</string>
     <string name="book_needed_ask">Belum ada buku yang dibuka. Minta orang yang boleh membuka buku.</string>
 
-    <!-- Log audit -->
+    <!-- Audit log -->
     <string name="audit_action_book_opened">Buku dibuka</string>
+
+    <!-- Phase 4a-2: tutup buku (N2, temuan §4) -->
+    <string name="book_close_button">Tutup hari ini</string>
+    <string name="book_close_now">Tutup sekarang</string>
+    <string name="book_banner_yesterday">%1$s masih terbuka sejak kemarin.</string>
+    <plurals name="book_banner_days">
+        <item quantity="other">%1$s sudah terbuka selama %2$d hari.</item>
+    </plurals>
+    <string name="book_menu_hint">Buka atau tutup buku</string>
+
+    <string name="close_title">Tutup buku</string>
+    <string name="close_nothing_open">Tidak ada buku yang terbuka.</string>
+    <string name="close_not_allowed">Anda tidak bisa menutup buku. Minta Admin.</string>
+    <string name="close_bills_title">Tagihan terbuka</string>
+    <string name="close_bills_hint">Setiap tagihan terbuka harus dibawa ke buku berikutnya atau dibatalkan.</string>
+    <string name="close_carry_all">Bawa semua</string>
+    <string name="close_carry">Bawa</string>
+    <string name="close_cancel_bill">Batalkan</string>
+    <string name="close_cancel_reason">Kenapa dibatalkan?</string>
+    <string name="close_next">Periksa dan tutup</string>
+    <string name="close_review_title">Periksa</string>
+    <string name="close_sales_count">Penjualan lunas</string>
+    <string name="close_net_sales">Penjualan bersih</string>
+    <string name="close_total">Total diterima</string>
+    <string name="close_discounts">Diskon diberikan</string>
+    <string name="close_voided">Di-void, tidak dihitung (%1$d)</string>
+    <string name="close_carried">Dibawa (%1$d)</string>
+    <string name="close_cancelled">Dibatalkan saat tutup (%1$d)</string>
+    <string name="close_spans_days">Terbuka selama %1$d hari</string>
+    <plurals name="close_pending_admin">
+        <item quantity="other">%1$d perubahan belum diperiksa. Periksa di Audit log sebelum menutup.</item>
+    </plurals>
+    <plurals name="close_pending_staff">
+        <item quantity="other">%1$d perubahan belum diperiksa. Laporan akan mencatatnya.</item>
+    </plurals>
+    <plurals name="close_unreviewed">
+        <item quantity="other">Ditutup dengan %1$d perubahan belum diperiksa.</item>
+    </plurals>
+    <string name="close_open_audit">Buka Audit log</string>
+    <string name="close_pin_hint">Ketik PIN Anda sendiri untuk menutup buku. Ini tidak bisa dibatalkan.</string>
+    <string name="close_pin_label">PIN Anda</string>
+    <string name="close_button">Tutup buku</string>
+    <string name="close_done_title">Buku ditutup</string>
+    <string name="close_done_hint">Laporan ini disimpan seperti sekarang.</string>
+    <string name="close_review_pending">Masih ada perubahan yang belum diperiksa. Periksa dulu di Audit log.</string>
+    <string name="close_bills_changed">Tagihan terbuka berubah. Periksa lagi.</string>
+    <string name="close_failed">Gagal menutup buku. Coba lagi.</string>
+
+    <string name="bill_from_book">Dari buku %1$s</string>
+    <string name="void_book_closed">Buku penjualan ini sudah ditutup, jadi tidak bisa di-void lagi.</string>
+    <string name="audit_action_book_closed">Buku ditutup</string>
 </resources>

@@ -33,6 +33,7 @@ object AuditAction {
     const val DISCOUNT_HIDDEN = "DISCOUNT_HIDDEN"
     const val DISCOUNT_RESTORED = "DISCOUNT_RESTORED"
     const val BOOK_OPENED = "BOOK_OPENED"
+    const val BOOK_CLOSED = "BOOK_CLOSED"
 }
 
 /** What an entry is about (with [AuditEntry.targetId]). */

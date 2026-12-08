@@ -3,11 +3,13 @@ package com.albertsalendah.cafecashier.ui.bills
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.db.BookDao
 import com.albertsalendah.cafecashier.data.db.ProductDao
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.SaleDao
 import com.albertsalendah.cafecashier.data.db.SaleStatus
 import com.albertsalendah.cafecashier.data.db.SaleWriteDao
+import com.albertsalendah.cafecashier.domain.bookLabel
 import com.albertsalendah.cafecashier.domain.draftFromSale
 import com.albertsalendah.cafecashier.ui.order.OrderDraftHolder
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -23,12 +26,18 @@ class BillsViewModel(
     saleDao: SaleDao,
     private val saleWriteDao: SaleWriteDao,
     private val productDao: ProductDao,
+    bookDao: BookDao,
     private val holder: OrderDraftHolder
 ) : ViewModel() {
 
     // The open bills, newest first. null until the first load.
     val bills: StateFlow<List<Sale>?> = saleDao.observeByStatus(SaleStatus.OPEN)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    // Book id -> "2027-001", to mark a bill carried over from an earlier book.
+    val bookLabels: StateFlow<Map<Long, String>> = bookDao.observeLabels()
+        .map { list -> list.associate { it.id to bookLabel(it.labelYear, it.labelNumber) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _messages = MutableSharedFlow<Int>(extraBufferCapacity = 1)
     val messages: SharedFlow<Int> = _messages.asSharedFlow()
