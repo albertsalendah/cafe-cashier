@@ -20,7 +20,8 @@ fun buildExpense(
     pool: ExpensePool,
     day: Long,
     createdAt: Long = 0,
-    by: Actor? = null
+    by: Actor? = null,
+    photoPath: String? = null
 ): Expense? {
     val trimmed = name.trim()
     if (categoryId == null || trimmed.isEmpty()) return null
@@ -34,6 +35,7 @@ fun buildExpense(
         total = unitAmount * quantity,
         pool = pool,
         day = day,
+        photoPath = photoPath,
         createdAt = createdAt,
         createdById = by?.id,
         createdByName = by?.name

@@ -55,7 +55,8 @@ data class CashMovement(
     val note: String,                       // required
     val at: Long,
     val byId: Long? = null,
-    val byName: String? = null
+    val byName: String? = null,
+    val expectedCashAfter: Long? = null     // set only when this cash out took the drawer below zero (Q19)
 )
 
 enum class CorrectionKind {

@@ -43,10 +43,12 @@ import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.MIME_CSV
 import com.albertsalendah.cafecashier.data.MIME_PDF
 import com.albertsalendah.cafecashier.data.ReportExporter
+import com.albertsalendah.cafecashier.domain.CategoryExpense
 import com.albertsalendah.cafecashier.domain.RangePreset
 import com.albertsalendah.cafecashier.domain.expensesCsv
 import com.albertsalendah.cafecashier.domain.productsCsv
 import com.albertsalendah.cafecashier.domain.salesCsv
+import com.albertsalendah.cafecashier.domain.sharePercent
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.components.DayPickerDialog
 import com.albertsalendah.cafecashier.ui.formatEpochDay
@@ -187,12 +189,10 @@ fun ReportsScreen(onBack: () -> Unit) {
                                 text = formatRupiah(e.total),
                                 style = MaterialTheme.typography.headlineSmall
                             )
-                            Line(stringResource(R.string.expense_pool_daily), formatRupiah(e.dailyCash))
-                            Line(stringResource(R.string.expense_pool_operational), formatRupiah(e.operational))
-                            if (e.byCategory.isNotEmpty()) {
-                                HorizontalDivider()
-                                e.byCategory.forEach { Line(it.categoryName, formatRupiah(it.total)) }
-                            }
+                            ExpenseGroup(stringResource(R.string.expense_pool_daily), e.dailyCash, e.drawerCategories)
+                            ExpenseGroup(
+                                stringResource(R.string.expense_pool_operational), e.operational, e.operationalCategories
+                            )
                         }
                     }
 
@@ -419,6 +419,18 @@ private fun Line(
             text = value,
             style = style,
             color = valueColor ?: androidx.compose.ui.graphics.Color.Unspecified
+        )
+    }
+}
+
+// One kind of expense (Drawer or Operational): its total, then each category with its share of that total.
+@Composable
+private fun ExpenseGroup(title: String, total: Long, categories: List<CategoryExpense>) {
+    Line(title, formatRupiah(total), bold = true)
+    categories.forEach {
+        Line(
+            label = "  " + stringResource(R.string.report_category_share, it.categoryName, sharePercent(it.total, total)),
+            value = formatRupiah(it.total)
         )
     }
 }

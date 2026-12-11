@@ -2,6 +2,10 @@ package com.albertsalendah.cafecashier.domain
 
 import com.albertsalendah.cafecashier.data.db.AppUser
 import com.albertsalendah.cafecashier.data.db.AuditEntry
+import com.albertsalendah.cafecashier.data.db.CashDirection
+import com.albertsalendah.cafecashier.data.db.CashMovement
+import com.albertsalendah.cafecashier.data.db.CorrectionEntry
+import com.albertsalendah.cafecashier.data.db.Expense
 import com.albertsalendah.cafecashier.data.db.ReviewStatus
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.Settings
@@ -34,6 +38,14 @@ object AuditAction {
     const val DISCOUNT_RESTORED = "DISCOUNT_RESTORED"
     const val BOOK_OPENED = "BOOK_OPENED"
     const val BOOK_CLOSED = "BOOK_CLOSED"
+    const val OPENING_CASH_CHANGED = "OPENING_CASH_CHANGED"
+    const val EXPENSE_ADDED = "EXPENSE_ADDED"
+    const val EXPENSE_CANCELLED = "EXPENSE_CANCELLED"
+    const val CASH_IN = "CASH_IN"
+    const val CASH_OUT = "CASH_OUT"
+    const val HANDOVER_DISPUTED = "HANDOVER_DISPUTED"
+    const val HANDOVER_NO_OUTGOING = "HANDOVER_NO_OUTGOING"
+    const val CORRECTION_ADDED = "CORRECTION_ADDED"
 }
 
 /** What an entry is about (with [AuditEntry.targetId]). */
@@ -43,6 +55,9 @@ object AuditTarget {
     const val SETTINGS = "settings"
     const val DISCOUNT = "discount"
     const val BOOK = "book"
+    const val EXPENSE = "expense"
+    const val CASH = "cash"
+    const val CORRECTION = "correction"
 }
 
 /** Stable codes for the thing that changed ([AuditEntry.field]). */
@@ -77,6 +92,12 @@ object AuditField {
 
     // A sale
     const val ORDER_DISCOUNT = "orderDiscount"
+
+    // A book
+    const val OPENING_CASH = "openingCash"
+
+    // A correction entry (Phase 4c-3a): its kind is the value
+    const val CORRECTION_KIND = "correctionKind"
 }
 
 /** A cap that was set to "No limit" on purpose. */
@@ -301,6 +322,64 @@ fun staffDiscountEntry(sale: Sale): AuditEntry? {
         amount = sale.orderDiscountAmount
     )
 }
+
+// ---- expenses ----
+
+/**
+ * A new expense. A staff member's waits for review (the money has moved, so a rejection only marks it).
+ * The note is the reason given when it took the drawer below zero (Q19).
+ */
+fun expenseAddedEntry(who: AuditWho?, expense: Expense) =
+    auditEntry(
+        expense.createdAt, who, AuditAction.EXPENSE_ADDED, AuditTarget.EXPENSE, expense.id,
+        note = expense.negativeCashReason, amount = expense.total, bookId = expense.bookId
+    )
+
+fun expenseCancelledEntry(at: Long, who: AuditWho?, expense: Expense, reason: String) =
+    auditEntry(
+        at, who, AuditAction.EXPENSE_CANCELLED, AuditTarget.EXPENSE, expense.id,
+        note = reason, amount = expense.total, bookId = expense.bookId
+    )
+
+// ---- cash in and out ----
+
+/** Admin only, so it is "Logged". The note is the one typed with the movement. */
+fun cashMovementEntry(who: AuditWho?, movement: CashMovement) =
+    auditEntry(
+        movement.at, who,
+        if (movement.direction == CashDirection.IN) AuditAction.CASH_IN else AuditAction.CASH_OUT,
+        AuditTarget.CASH, movement.id,
+        note = movement.note, amount = movement.amount, bookId = movement.bookId
+    )
+
+/**
+ * The incoming cashier disputed the outgoing cashier's figure (N5). The amount is the gap between the two
+ * counts; the note is the incoming cashier's reason. A staff entry waits for the Admin's review.
+ */
+fun handoverDisputedEntry(at: Long, who: AuditWho?, bookId: Long, outgoingCounted: Long, incomingCounted: Long, note: String?) =
+    auditEntry(
+        at, who, AuditAction.HANDOVER_DISPUTED, AuditTarget.BOOK, bookId,
+        note = note, amount = kotlin.math.abs(incomingCounted - outgoingCounted), bookId = bookId
+    )
+
+/** Nobody counted when the previous cashier left (H1): the Admin is told. The amount is the starting figure counted. */
+fun handoverNoOutgoingEntry(at: Long, who: AuditWho?, bookId: Long, counted: Long, note: String?) =
+    auditEntry(
+        at, who, AuditAction.HANDOVER_NO_OUTGOING, AuditTarget.BOOK, bookId,
+        note = note, amount = counted, bookId = bookId
+    )
+
+/**
+ * A correction entry (Q23-Q27, Admin only, so "Logged"). The field holds its kind, the amount is signed
+ * (+ more cash expected, - less), the note is the Admin's reason. The old book it points at is read from the
+ * correction row itself, so the audit screen can name it.
+ */
+fun correctionEntryAudit(who: AuditWho?, entry: CorrectionEntry) =
+    auditEntry(
+        entry.at, who, AuditAction.CORRECTION_ADDED, AuditTarget.CORRECTION, entry.id,
+        field = AuditField.CORRECTION_KIND, newValue = entry.kind.name,
+        note = entry.note, amount = entry.amount, bookId = entry.bookId
+    )
 
 // ---- review ----
 

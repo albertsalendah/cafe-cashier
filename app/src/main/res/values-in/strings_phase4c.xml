@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 4c-1: hitung kas buta dan uang yang diambil saat menutup buku. -->
+    <string name="close_count_title">Hitung isi laci</string>
+    <string name="close_count_hint">Hitung semua uang di laci lalu ketik totalnya. Jumlah yang seharusnya baru ditampilkan setelah hitungan diperiksa, dan hitungan tidak bisa diubah lagi setelah itu.</string>
+    <string name="close_expected_hidden">Kas seharusnya: Rp ••••••</string>
+    <string name="close_count_label">Kas yang dihitung</string>
+    <string name="close_count_by_notes">Hitung per lembar</string>
+    <string name="close_count_check">Periksa hitungan</string>
+    <string name="close_counted">Kas yang dihitung</string>
+    <string name="close_difference">Selisih</string>
+    <string name="close_count_locked">Hitungan sudah final. Hanya catatan yang masih bisa diubah.</string>
+    <string name="close_count_note_label">Mengapa ada selisih?</string>
+    <string name="close_count_note_needed">Selisihnya lebih dari batas %1$s. Tulis alasannya sebelum lanjut.</string>
+    <string name="close_count_invalid">Kas yang seharusnya berubah saat Anda menghitung. Periksa angkanya lagi.</string>
+    <string name="close_count_note_shown">Catatan: %1$s</string>
+    <string name="close_step_next">Lanjut</string>
+    <string name="close_notes_title">Hitung per lembar</string>
+    <string name="close_notes_hint">Ketik jumlah tiap lembar uang atau koin.</string>
+    <string name="close_notes_total">Total</string>
+    <string name="close_notes_use">Pakai total ini</string>
+    <string name="close_out_title">Uang yang diambil</string>
+    <string name="close_out_hint">Uang yang Anda ambil dari laci sekarang, untuk pemilik atau disetor ke bank. Sisanya di laci menjadi kas awal berikutnya. Kosongkan jika tidak ada yang diambil.</string>
+    <string name="close_out_label">Uang yang diambil</string>
+    <string name="close_out_too_high">Lebih dari kas yang dihitung.</string>
+    <string name="close_left_in_drawer">Sisa di laci</string>
+    <string name="close_count_summary_title">Hitung kas</string>
+    <string name="count_tolerance">Batas selisih hitung kas</string>
+    <string name="count_tolerance_hint">Hitungan saat tutup buku yang selisihnya lebih dari ini harus diberi catatan. 0 berarti setiap selisih harus diberi catatan.</string>
+    <string name="count_tolerance_invalid">Pakai bilangan bulat dari 0 sampai Rp 1.000.000.</string>
+
+    <!-- Phase 4c-2: serah terima laci antar kasir. -->
+    <string name="handover_switch">Hitung serah terima</string>
+    <string name="handover_switch_hint">Saat kasir lain menerima pembayaran, hitungan laci dari kasir sebelumnya harus diterima atau disanggah dulu. Berlaku mulai penjualan berikutnya.</string>
+    <string name="handover_lock_title">Hitung isi laci sebelum pergi?</string>
+    <string name="handover_lock_hint">Kasir berikutnya akan menerima atau menyanggah hitungan Anda. Jika dilewati, mereka menghitung laci sendiri.</string>
+    <string name="handover_lock_save">Simpan hitungan dan kunci</string>
+    <string name="handover_lock_skip">Kunci tanpa menghitung</string>
+    <string name="handover_previous_cashier">Kasir sebelumnya</string>
+    <string name="handover_unknown">Tidak diketahui</string>
+    <string name="handover_in_title">Mengambil alih laci</string>
+    <string name="handover_in_text">%1$s menghitung %2$s di laci saat pergi. Apakah Anda menerima jumlah ini?</string>
+    <string name="handover_accept">Terima</string>
+    <string name="handover_dispute">Sanggah</string>
+    <string name="handover_dispute_title">Sanggah hitungan</string>
+    <string name="handover_dispute_hint">Hitung laci sendiri dan tulis alasan Anda tidak setuju. Anda tetap bisa berjualan; Admin diberi tahu.</string>
+    <string name="handover_dispute_count">Hitungan Anda</string>
+    <string name="handover_dispute_note">Mengapa Anda tidak setuju?</string>
+    <string name="handover_dispute_send">Kirim sanggahan</string>
+    <string name="handover_alone_title">Hitung isi laci</string>
+    <string name="handover_alone_text">%1$s tidak menghitung laci saat pergi. Hitung sekarang sebelum menerima pembayaran.</string>
+    <string name="handover_alone_save">Simpan hitungan</string>
+    <string name="handover_save_failed">Hitungan gagal disimpan. Coba lagi.</string>
+    <string name="audit_action_handover_disputed">Serah terima disanggah</string>
+    <string name="audit_action_handover_no_outgoing">Tanpa hitungan saat pergi</string>
+    <string name="handover_title">Serah terima</string>
+    <string name="handover_off_note">Hitung serah terima nonaktif selama buku ini.</string>
+    <string name="handover_line_out">%1$s menghitung saat pergi</string>
+    <string name="handover_line_accepted">%1$s menerima laci</string>
+    <string name="handover_line_disputed">%1$s menyanggah laci</string>
+    <string name="handover_line_alone">%1$s menghitung sendiri (tidak ada yang menghitung saat pergi)</string>
+    <string name="handover_small_expected">Seharusnya %1$s · selisih %2$s</string>
+    <string name="handover_small_disputed">Hitungan sebelumnya %1$s · selisih %2$s</string>
+</resources>

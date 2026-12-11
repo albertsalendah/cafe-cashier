@@ -32,7 +32,8 @@ class ProductImageStore(private val context: Context) {
 
     // Copies the picked photo (a content Uri from the photo picker) into app storage.
     // Returns the new file name, or null if the photo could not be read or saved.
-    suspend fun import(uri: Uri): String? = withContext(Dispatchers.IO) {
+    // [maxSide] is the longest side kept; receipt photos use a larger one so their text stays readable.
+    suspend fun import(uri: Uri, maxSide: Int = MAX_IMAGE_SIDE): String? = withContext(Dispatchers.IO) {
         try {
             val resolver = context.contentResolver
 
@@ -43,7 +44,7 @@ class ProductImageStore(private val context: Context) {
 
             // 2) Decode at the reduced size.
             val options = BitmapFactory.Options().apply {
-                inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight)
+                inSampleSize = sampleSizeFor(bounds.outWidth, bounds.outHeight, maxSide)
             }
             val decoded = resolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, options)
@@ -56,7 +57,7 @@ class ProductImageStore(private val context: Context) {
             val upright = applyOrientation(decoded, orientation)
 
             // 4) Final size, then flatten onto white (JPEG has no transparency; a transparent PNG would turn black).
-            val (width, height) = fitWithin(upright.width, upright.height)
+            val (width, height) = fitWithin(upright.width, upright.height, maxSide)
             val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             Canvas(result).apply {
                 drawColor(Color.WHITE)

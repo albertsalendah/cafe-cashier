@@ -32,7 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.db.ExpensePool
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
+import com.albertsalendah.cafecashier.ui.cash.PoolChips
+import com.albertsalendah.cafecashier.ui.cash.poolLabel
 import com.albertsalendah.cafecashier.ui.components.ExpandableText
 import com.albertsalendah.cafecashier.ui.components.NameDialog
 import com.albertsalendah.cafecashier.ui.components.ShowHiddenRow
@@ -54,6 +57,7 @@ fun ExpenseCategoryListScreen() {
 
     // Which dialog is open. Ids (not objects) so the state survives rotation.
     var showAdd by rememberSaveable { mutableStateOf(false) }
+    var addPool by rememberSaveable { mutableStateOf(ExpensePool.DAILY_CASH) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var hidingId by rememberSaveable { mutableStateOf<Long?>(null) }
 
@@ -61,7 +65,10 @@ fun ExpenseCategoryListScreen() {
         modifier = Modifier.fillMaxSize(),
         topBar = { TopAppBar(title = { Text(stringResource(R.string.expense_categories)) }) },
         floatingActionButton = {
-            ExtendedFloatingActionButton(onClick = { showAdd = true }) {
+            ExtendedFloatingActionButton(onClick = {
+                addPool = ExpensePool.DAILY_CASH
+                showAdd = true
+            }) {
                 Text(stringResource(R.string.add_expense_category))
             }
         }
@@ -101,6 +108,7 @@ fun ExpenseCategoryListScreen() {
                         items(list, key = { "active-${it.id}" }) { category ->
                             ListItem(
                                 headlineContent = { Text(category.name) },
+                                supportingContent = { Text(poolLabel(category.defaultPool)) },
                                 modifier = Modifier.clickable { editingId = category.id }
                             )
                             HorizontalDivider()
@@ -144,25 +152,28 @@ fun ExpenseCategoryListScreen() {
             label = stringResource(R.string.expense_category_name),
             initialName = "",
             onSave = {
-                viewModel.add(it)
+                viewModel.add(it, addPool)
                 showAdd = false
             },
-            onDismiss = { showAdd = false }
+            onDismiss = { showAdd = false },
+            extra = { DefaultKind(addPool) { addPool = it } }
         )
     }
 
     list?.firstOrNull { it.id == editingId }?.let { category ->
+        var editPool by rememberSaveable(category.id) { mutableStateOf(category.defaultPool) }
         NameDialog(
             title = stringResource(R.string.edit_expense_category),
             label = stringResource(R.string.expense_category_name),
             initialName = category.name,
             onSave = {
-                viewModel.rename(category, it)
+                viewModel.save(category, it, editPool)
                 editingId = null
             },
             onDismiss = { editingId = null },
             // The "Hide category" button and its explanation show only when editing.
             extra = {
+                DefaultKind(editPool) { editPool = it }
                 TextButton(onClick = {
                     editingId = null
                     hidingId = category.id
@@ -193,5 +204,17 @@ fun ExpenseCategoryListScreen() {
                 TextButton(onClick = { hidingId = null }) { Text(stringResource(R.string.cancel)) }
             }
         )
+    }
+}
+
+// "Usually paid from: Drawer / Operational" for a category.
+@Composable
+private fun DefaultKind(selected: ExpensePool, onSelect: (ExpensePool) -> Unit) {
+    Column(modifier = Modifier.padding(top = 12.dp)) {
+        Text(
+            text = stringResource(R.string.expense_category_default_kind),
+            style = MaterialTheme.typography.labelMedium
+        )
+        PoolChips(selected, onSelect)
     }
 }

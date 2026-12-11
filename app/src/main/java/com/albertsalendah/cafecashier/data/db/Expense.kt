@@ -4,10 +4,8 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
-import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
-import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 // DAILY_CASH reduces the cash drawer; OPERATIONAL does not.
@@ -43,6 +41,7 @@ data class Expense(
     // Saved although it made the expected drawer cash negative (Q19): flagged, with the reason given.
     val negativeCash: Boolean = false,
     val negativeCashReason: String? = null,
+    val expectedCashAfter: Long? = null,    // expected drawer cash right after saving, only when negativeCash
     val cancelled: Boolean = false,         // a wrong expense is cancelled, never deleted
     val cancelledAt: Long? = null,
     val cancelReason: String? = null,
@@ -50,13 +49,11 @@ data class Expense(
     val cancelledByName: String? = null
 )
 
+// Reads for Reports. Writing goes through CashDao, which checks the open book and logs the change.
 // No delete. Cancelling = update with cancelled = true; the list queries still return cancelled
 // rows so the UI can show them struck through, while sumTotal skips them.
 @Dao
 interface ExpenseDao {
-    @Query("SELECT * FROM expense WHERE day = :day ORDER BY id")
-    fun observeByDay(day: Long): Flow<List<Expense>>
-
     @Query("SELECT * FROM expense WHERE day >= :fromDay AND day <= :toDay ORDER BY day, id")
     fun observeBetween(fromDay: Long, toDay: Long): Flow<List<Expense>>
 
@@ -70,10 +67,4 @@ interface ExpenseDao {
 
     @Query("SELECT * FROM expense WHERE id = :id")
     suspend fun getById(id: Long): Expense?
-
-    @Insert
-    suspend fun insert(expense: Expense): Long
-
-    @Update
-    suspend fun update(expense: Expense)
 }

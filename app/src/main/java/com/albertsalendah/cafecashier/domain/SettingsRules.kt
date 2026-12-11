@@ -27,3 +27,13 @@ fun parseRoundingStep(text: String): Long? {
     val value = text.trim().toLongOrNull() ?: return null
     return value.takeIf { it in 1..MAX_ROUNDING_STEP }
 }
+
+// The count tolerance in rupiah: blank counts as 0 (any difference needs a note), otherwise a whole number
+// from 0 to MAX_COUNT_TOLERANCE, or null when it is not valid.
+const val MAX_COUNT_TOLERANCE = 1_000_000L
+
+fun parseCountTolerance(text: String): Long? {
+    val trimmed = text.trim()
+    if (trimmed.isEmpty()) return 0L
+    return trimmed.toLongOrNull()?.takeIf { it in 0..MAX_COUNT_TOLERANCE }
+}

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="correction_button">Correction entry</string>
+    <string name="corrections_title">Corrections</string>
+    <string name="corrections_item_label">Correction</string>
+    <string name="correction_title">Correction entry</string>
+    <string name="correction_intro">A closed book is never changed. This adds a visible entry to the open book that can point back at the earlier one.</string>
+    <string name="correction_kind_opening">Opening cash fixed</string>
+    <string name="correction_kind_count">Wrong count in an earlier book</string>
+    <string name="correction_kind_expense_missing">Expense found late</string>
+    <string name="correction_kind_expense_cancelled">Expense cancelled late</string>
+    <string name="correction_kind_other">Other correction</string>
+    <string name="correction_pick_book">Which earlier book?</string>
+    <string name="correction_pick_book_optional">Which earlier book? (optional)</string>
+    <string name="correction_no_book">No earlier book</string>
+    <string name="correction_no_closed_books">There is no closed book yet.</string>
+    <string name="correction_pick_expense">Which expense?</string>
+    <string name="correction_no_expenses">This book has no expense that can still be cancelled.</string>
+    <string name="correction_moved_title">Did the money move today?</string>
+    <string name="correction_moved_yes">Yes, today</string>
+    <string name="correction_moved_no">No, only the record was wrong</string>
+    <string name="correction_moved_hint">Choose one. It decides whether today\'s expected cash changes.</string>
+    <string name="correction_moved_yes_hint">Today\'s expected cash changes by this amount.</string>
+    <string name="correction_moved_no_hint">Today\'s expected cash does not change. The entry is shown with the earlier book.</string>
+    <string name="correction_amount_from_expense">Amount: %1$s (the expense\'s amount, given back)</string>
+    <string name="correction_more">More cash expected</string>
+    <string name="correction_less">Less cash expected</string>
+    <string name="correction_missing_direction">A missing expense means less cash expected.</string>
+    <string name="correction_note">Reason (required)</string>
+    <string name="correction_pin_label">Your PIN</string>
+    <string name="correction_error_book">Pick the earlier book (it must be a closed one).</string>
+    <string name="correction_error_expense">That expense can\'t be cancelled any more. Pick another.</string>
+    <string name="correction_error_moved">Say whether the money moved today.</string>
+    <string name="correction_error_amount">Enter an amount above zero.</string>
+    <string name="correction_error_note">Write the reason.</string>
+    <string name="correction_for_book">for book %1$s</string>
+    <string name="correction_record_only">record only, cash unchanged</string>
+    <string name="audit_action_correction_added">Correction entry</string>
+    <string name="audit_field_correction_kind">Correction type</string>
+</resources>

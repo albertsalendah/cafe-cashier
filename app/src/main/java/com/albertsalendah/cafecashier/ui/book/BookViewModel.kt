@@ -5,9 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.Book
 import com.albertsalendah.cafecashier.data.db.BookDao
+import com.albertsalendah.cafecashier.data.db.OpeningChangeResult
 import com.albertsalendah.cafecashier.data.db.toSummary
 import com.albertsalendah.cafecashier.domain.AppArea
 import com.albertsalendah.cafecashier.domain.OpeningError
+import com.albertsalendah.cafecashier.domain.UserRole
+import com.albertsalendah.cafecashier.domain.canChangeOpeningCash
 import com.albertsalendah.cafecashier.domain.canAccess
 import com.albertsalendah.cafecashier.domain.checkOpening
 import com.albertsalendah.cafecashier.domain.cleanOpeningNote
@@ -68,6 +71,34 @@ class BookViewModel(
     val ageDays: StateFlow<Int> = combine(state, clock.todayFlow) { current, today ->
         if (current is BookState.Open) openBookAgeDays(current.book.openedBusinessDate, today) else 0
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    // Whether the signed-in person may still change the opening cash: the opener or an Admin, until the
+    // book's first sale.
+    val canEditOpening: StateFlow<Boolean> = dao.observeOpenBook().flatMapLatest { book ->
+        if (book == null) {
+            flowOf(false)
+        } else {
+            combine(dao.observeSalesEver(book.id), session.currentUser) { salesEver, user ->
+                user != null && canChangeOpeningCash(book, user.id, user.role == UserRole.ADMIN, salesEver)
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Changes the opening cash; [onResult] gets null if saving failed. */
+    fun changeOpeningCash(bookId: Long, amount: Long, note: String, onResult: (OpeningChangeResult?) -> Unit) {
+        viewModelScope.launch {
+            val result = try {
+                val user = session.currentAppUser()
+                if (user == null) OpeningChangeResult.NOT_ALLOWED
+                else dao.changeOpeningCash(bookId, user.id, amount, note, clock.now())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            onResult(result)
+        }
+    }
 
     // What was left in the drawer last time, pre-filled in the opening dialog; null for the first book.
     private val _suggested = MutableStateFlow<Long?>(null)

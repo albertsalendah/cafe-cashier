@@ -171,7 +171,7 @@
     <string name="remove_photo">Remove photo</string>
     <string name="photo_failed">Couldn\'t use that photo. Try another one.</string>
 
-    <!-- Cash tab: opening cash, expenses and the closing summary -->
+    <!-- Cash tab: the drawer of the open book and its expenses -->
     <string name="tab_cash">Cash</string>
     <string name="cash_title">Cash</string>
     <string name="go_to_today">Go to today</string>
@@ -179,27 +179,23 @@
     <string name="previous_day">Previous day</string>
     <string name="next_day">Next day</string>
     <string name="opening_cash">Opening cash</string>
-    <string name="opening_cash_not_set">Not set. Tap to enter it.</string>
-    <string name="set_opening_cash">Opening cash</string>
     <string name="closing_title">Cash in the drawer</string>
     <string name="closing_cash_sales">Cash sales</string>
-    <string name="closing_daily_expenses">Daily cash expenses</string>
+    <string name="closing_daily_expenses">Drawer expenses</string>
     <string name="closing_expected">Expected cash in the drawer</string>
-    <string name="closing_opening_missing">No opening cash is set for this day, so it counts as Rp 0.</string>
     <string name="closing_operational">Operational expenses (not from the drawer)</string>
 
     <!-- Expenses -->
     <string name="expenses_title">Expenses</string>
-    <string name="expenses_hint">Tap an expense to cancel it.</string>
-    <string name="expenses_empty">No expenses on this day.</string>
+    <string name="expenses_hint">Tap an expense to see it.</string>
+    <string name="expenses_empty">No expenses in this book yet.</string>
     <string name="add_expense">Add expense</string>
     <string name="expense_description">Description</string>
     <string name="expense_amount">Amount each</string>
     <string name="expense_quantity">Quantity</string>
     <string name="expense_total">Total %1$s</string>
-    <string name="expense_pool_daily">Daily cash</string>
+    <string name="expense_pool_daily">Drawer</string>
     <string name="expense_pool_operational">Operational</string>
-    <string name="expense_pool_helper">Daily cash is paid from the drawer, so it lowers the expected cash. Operational is paid some other way and does not.</string>
     <string name="expense_no_categories">Add an expense category first (Categories, top right of the Cash tab).</string>
     <string name="expense_cancelled">Cancelled</string>
     <string name="expense_cancel_title">Cancel this expense?</string>

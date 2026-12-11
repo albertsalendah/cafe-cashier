@@ -11,6 +11,7 @@ import com.albertsalendah.cafecashier.data.db.AuditedWriteDao
 import com.albertsalendah.cafecashier.data.db.DEFAULT_NEW_DAY_HOUR
 import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.db.SettingsDao
+import com.albertsalendah.cafecashier.domain.parseCountTolerance
 import com.albertsalendah.cafecashier.domain.parseRoundingStep
 import com.albertsalendah.cafecashier.domain.pricingChanged
 import com.albertsalendah.cafecashier.domain.settingsChanges
@@ -54,6 +55,10 @@ class SettingsViewModel(
         private set
     var newDayHour by mutableStateOf(DEFAULT_NEW_DAY_HOUR)
         private set
+    var toleranceText by mutableStateOf("0")
+        private set
+    var handoverEnabled by mutableStateOf(true)
+        private set
 
     var accentColor by mutableStateOf<Int?>(null)
         private set
@@ -84,6 +89,8 @@ class SettingsViewModel(
             taxText = if (s.taxPercent > 0) s.taxPercent.toString() else ""
             roundingText = s.roundingStep.toString()
             newDayHour = s.newDayHour
+            toleranceText = s.countTolerance.toString()
+            handoverEnabled = s.handoverEnabled
             accentColor = s.accentColor
             logoName = s.logoPath
             ready = true
@@ -93,11 +100,13 @@ class SettingsViewModel(
     // What Save would store, or null while a field is not valid yet.
     private val taxToSave: Int? get() = parseTaxPercent(taxEnabled, taxText)
     private val stepToSave: Long? get() = parseRoundingStep(roundingText)
+    private val toleranceToSave: Long? get() = parseCountTolerance(toleranceText)
 
     val taxInvalid: Boolean get() = taxEnabled && taxText.isNotEmpty() && taxToSave == null
     val roundingInvalid: Boolean get() = roundingText.isNotEmpty() && stepToSave == null
+    val toleranceInvalid: Boolean get() = toleranceToSave == null
 
-    val canSave: Boolean get() = ready && !saving && !importing && taxToSave != null && stepToSave != null
+    val canSave: Boolean get() = ready && !saving && !importing && taxToSave != null && stepToSave != null && toleranceToSave != null
 
     // Something differs from what is saved.
     val isDirty: Boolean
@@ -109,6 +118,8 @@ class SettingsViewModel(
                 (if (taxEnabled) taxText else "") != (if (original.taxPercent > 0) original.taxPercent.toString() else "") ||
                 roundingText != original.roundingStep.toString() ||
                 newDayHour != original.newDayHour ||
+                (toleranceToSave ?: -1L) != original.countTolerance ||
+                handoverEnabled != original.handoverEnabled ||
                 accentColor != original.accentColor ||
                 logoName != original.logoPath
             )
@@ -135,6 +146,14 @@ class SettingsViewModel(
 
     fun onRoundingChange(value: String) {
         roundingText = cleanAmountDigits(value, maxDigits = 6)
+    }
+
+    fun onToleranceChange(value: String) {
+        toleranceText = cleanAmountDigits(value, maxDigits = 7)
+    }
+
+    fun onHandoverEnabledChange(enabled: Boolean) {
+        handoverEnabled = enabled
     }
 
     fun onNewDayHourChange(hour: Int) {
@@ -182,6 +201,7 @@ class SettingsViewModel(
     fun save(onDone: () -> Unit) {
         val tax = taxToSave ?: return
         val step = stepToSave ?: return
+        val tolerance = toleranceToSave ?: return
         if (!canSave) return
         saving = true
         viewModelScope.launch {
@@ -193,6 +213,8 @@ class SettingsViewModel(
                 taxPercent = tax,
                 roundingStep = step,
                 newDayHour = newDayHour,
+                countTolerance = tolerance,
+                handoverEnabled = handoverEnabled,
                 logoPath = logoName,
                 accentColor = accentColor
             )

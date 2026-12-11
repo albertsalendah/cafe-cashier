@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -41,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import coil3.compose.AsyncImage
 import com.albertsalendah.cafecashier.CafeCashierApp
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.db.ReviewStatus
@@ -49,6 +52,13 @@ import com.albertsalendah.cafecashier.domain.AuditTarget
 import com.albertsalendah.cafecashier.domain.ReviewError
 import com.albertsalendah.cafecashier.domain.waitingDays
 import com.albertsalendah.cafecashier.ui.formatBillTime
+
+// A review of these only marks them: nothing can be undone.
+private val MARKS_ONLY_ACTIONS =
+    setOf(
+        AuditAction.STAFF_DISCOUNT, AuditAction.BILL_CANCELLED, AuditAction.EXPENSE_ADDED,
+        AuditAction.HANDOVER_DISPUTED, AuditAction.HANDOVER_NO_OUTGOING
+    )
 
 // Menu > Audit log (Admin only): who changed what, and what still waits for a review (N3). Waiting
 // items first; "All" shows the latest entries. Tapping an entry opens its detail, where a waiting entry
@@ -231,8 +241,17 @@ private fun AuditDetailDialog(
                         Text(stringResource(R.string.audit_open_sale))
                     }
                 }
-                if (waiting && e.action == AuditAction.STAFF_DISCOUNT || waiting && e.action == AuditAction.BILL_CANCELLED) {
-                    // Money has moved and a cancel cannot be taken back: a review only marks it.
+                row.expense?.photoPath?.let { photo ->
+                    val app = LocalContext.current.applicationContext as CafeCashierApp
+                    AsyncImage(
+                        model = app.imageStore.fileFor(photo),
+                        contentDescription = stringResource(R.string.expense_photo),
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxWidth().height(220.dp)
+                    )
+                }
+                if (waiting && e.action in MARKS_ONLY_ACTIONS) {
+                    // Money has moved, or a cancel cannot be taken back: a review only marks it.
                     Text(stringResource(R.string.audit_review_marks_only), style = MaterialTheme.typography.bodySmall)
                 }
                 if (waiting && rejecting) {

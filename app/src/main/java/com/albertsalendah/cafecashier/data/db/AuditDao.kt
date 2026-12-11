@@ -14,6 +14,27 @@ data class BillRef(val id: Long, val billNumber: Int, val businessDate: Long)
 /** A person as the audit screen names them. */
 data class UserNameRef(val id: Long, val name: String)
 
+/** An expense as the audit screen shows it: what it was, its receipt photo and the negative-cash flag. */
+data class ExpenseRef(
+    val id: Long,
+    val name: String,
+    val categoryName: String,
+    val photoPath: String?,
+    val negativeCash: Boolean
+)
+
+/** A cash in or out as the audit screen shows it; [expectedCashAfter] is set only if it went below zero. */
+data class CashRef(val id: Long, val reason: CashMovementReason, val expectedCashAfter: Long?)
+
+/** A correction entry as the audit screen shows it: its kind and the earlier book it points at (if any). */
+data class CorrectionRef(
+    val id: Long,
+    val kind: CorrectionKind,
+    val moneyMovedToday: Boolean?,
+    val forBookLabelYear: Int?,
+    val forBookLabelNumber: Int?
+)
+
 // Reads for the Admin audit screen and the one allowed change to a row: the review (N3). An entry is
 // never edited or deleted otherwise.
 @Dao
@@ -39,6 +60,19 @@ interface AuditDao {
 
     @Query("SELECT id, name FROM app_user WHERE id IN (:ids)")
     suspend fun userNames(ids: List<Long>): List<UserNameRef>
+
+    @Query("SELECT id, name, categoryName, photoPath, negativeCash FROM expense WHERE id IN (:ids)")
+    suspend fun expenseRefs(ids: List<Long>): List<ExpenseRef>
+
+    @Query("SELECT id, reason, expectedCashAfter FROM cash_movement WHERE id IN (:ids)")
+    suspend fun cashRefs(ids: List<Long>): List<CashRef>
+
+    @Query(
+        "SELECT c.id AS id, c.kind AS kind, c.moneyMovedToday AS moneyMovedToday, " +
+            "b.labelYear AS forBookLabelYear, b.labelNumber AS forBookLabelNumber " +
+            "FROM correction_entry c LEFT JOIN book b ON b.id = c.forBookId WHERE c.id IN (:ids)"
+    )
+    suspend fun correctionRefs(ids: List<Long>): List<CorrectionRef>
 
     // Fills the review fields once. Only a PENDING entry changes, so a second tap, or a second Admin
     // reviewing at the same time, changes nothing. Returns the number of rows changed (1 or 0).

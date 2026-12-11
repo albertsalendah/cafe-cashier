@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="correction_button">Entri koreksi</string>
+    <string name="corrections_title">Koreksi</string>
+    <string name="corrections_item_label">Koreksi</string>
+    <string name="correction_title">Entri koreksi</string>
+    <string name="correction_intro">Buku yang sudah ditutup tidak pernah diubah. Ini menambah entri yang terlihat di buku yang sedang buka dan bisa menunjuk ke buku sebelumnya.</string>
+    <string name="correction_kind_opening">Kas awal diperbaiki</string>
+    <string name="correction_kind_count">Hitungan salah di buku sebelumnya</string>
+    <string name="correction_kind_expense_missing">Pengeluaran baru ditemukan</string>
+    <string name="correction_kind_expense_cancelled">Pengeluaran dibatalkan belakangan</string>
+    <string name="correction_kind_other">Koreksi lain</string>
+    <string name="correction_pick_book">Buku sebelumnya yang mana?</string>
+    <string name="correction_pick_book_optional">Buku sebelumnya yang mana? (opsional)</string>
+    <string name="correction_no_book">Tanpa buku sebelumnya</string>
+    <string name="correction_no_closed_books">Belum ada buku yang ditutup.</string>
+    <string name="correction_pick_expense">Pengeluaran yang mana?</string>
+    <string name="correction_no_expenses">Buku ini tidak punya pengeluaran yang masih bisa dibatalkan.</string>
+    <string name="correction_moved_title">Apakah uangnya bergerak hari ini?</string>
+    <string name="correction_moved_yes">Ya, hari ini</string>
+    <string name="correction_moved_no">Tidak, hanya catatannya yang salah</string>
+    <string name="correction_moved_hint">Pilih satu. Ini menentukan apakah kas yang diharapkan hari ini berubah.</string>
+    <string name="correction_moved_yes_hint">Kas yang diharapkan hari ini berubah sebesar jumlah ini.</string>
+    <string name="correction_moved_no_hint">Kas yang diharapkan hari ini tidak berubah. Entri ditampilkan bersama buku sebelumnya.</string>
+    <string name="correction_amount_from_expense">Jumlah: %1$s (jumlah pengeluaran, dikembalikan)</string>
+    <string name="correction_more">Kas diharapkan lebih banyak</string>
+    <string name="correction_less">Kas diharapkan lebih sedikit</string>
+    <string name="correction_missing_direction">Pengeluaran yang terlewat berarti kas yang diharapkan lebih sedikit.</string>
+    <string name="correction_note">Alasan (wajib)</string>
+    <string name="correction_pin_label">PIN Anda</string>
+    <string name="correction_error_book">Pilih buku sebelumnya (harus yang sudah ditutup).</string>
+    <string name="correction_error_expense">Pengeluaran itu tidak bisa dibatalkan lagi. Pilih yang lain.</string>
+    <string name="correction_error_moved">Katakan apakah uangnya bergerak hari ini.</string>
+    <string name="correction_error_amount">Masukkan jumlah di atas nol.</string>
+    <string name="correction_error_note">Tulis alasannya.</string>
+    <string name="correction_for_book">untuk buku %1$s</string>
+    <string name="correction_record_only">hanya catatan, kas tidak berubah</string>
+    <string name="audit_action_correction_added">Entri koreksi</string>
+    <string name="audit_field_correction_kind">Jenis koreksi</string>
+</resources>

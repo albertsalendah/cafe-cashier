@@ -168,7 +168,7 @@
     <string name="remove_photo">Hapus foto</string>
     <string name="photo_failed">Foto itu tidak bisa dipakai. Coba foto lain.</string>
 
-    <!-- Cash tab: opening cash, expenses and the closing summary -->
+    <!-- Cash tab: the drawer of the open book and its expenses -->
     <string name="tab_cash">Kas</string>
     <string name="cash_title">Kas</string>
     <string name="go_to_today">Ke hari ini</string>
@@ -176,27 +176,23 @@
     <string name="previous_day">Hari sebelumnya</string>
     <string name="next_day">Hari berikutnya</string>
     <string name="opening_cash">Modal awal</string>
-    <string name="opening_cash_not_set">Belum diisi. Ketuk untuk mengisinya.</string>
-    <string name="set_opening_cash">Modal awal</string>
     <string name="closing_title">Uang di laci kas</string>
     <string name="closing_cash_sales">Penjualan tunai</string>
-    <string name="closing_daily_expenses">Pengeluaran kas harian</string>
+    <string name="closing_daily_expenses">Pengeluaran dari laci</string>
     <string name="closing_expected">Perkiraan uang di laci kas</string>
-    <string name="closing_opening_missing">Modal awal hari ini belum diisi, jadi dihitung Rp 0.</string>
     <string name="closing_operational">Pengeluaran operasional (tidak dari laci kas)</string>
 
     <!-- Expenses -->
     <string name="expenses_title">Pengeluaran</string>
-    <string name="expenses_hint">Ketuk pengeluaran untuk membatalkannya.</string>
-    <string name="expenses_empty">Tidak ada pengeluaran pada hari ini.</string>
+    <string name="expenses_hint">Ketuk pengeluaran untuk melihatnya.</string>
+    <string name="expenses_empty">Belum ada pengeluaran di buku ini.</string>
     <string name="add_expense">Tambah pengeluaran</string>
     <string name="expense_description">Keterangan</string>
     <string name="expense_amount">Harga satuan</string>
     <string name="expense_quantity">Jumlah</string>
     <string name="expense_total">Total %1$s</string>
-    <string name="expense_pool_daily">Kas harian</string>
+    <string name="expense_pool_daily">Laci kas</string>
     <string name="expense_pool_operational">Operasional</string>
-    <string name="expense_pool_helper">Kas harian dibayar dari laci kas, jadi mengurangi perkiraan uang di laci. Operasional dibayar dengan cara lain dan tidak mengurangi.</string>
     <string name="expense_no_categories">Tambahkan kategori pengeluaran dulu (Kategori, di kanan atas tab Kas).</string>
     <string name="expense_cancelled">Dibatalkan</string>
     <string name="expense_cancel_title">Batalkan pengeluaran ini?</string>

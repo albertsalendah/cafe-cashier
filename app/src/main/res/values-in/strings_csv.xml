@@ -41,6 +41,6 @@
     <string name="csv_cancelled">Dibatalkan</string>
     <string name="csv_dine_in">Makan di tempat</string>
     <string name="csv_takeaway">Bawa pulang</string>
-    <string name="csv_daily_cash">Kas harian</string>
+    <string name="csv_daily_cash">Laci kas</string>
     <string name="csv_operational">Operasional</string>
 </resources>

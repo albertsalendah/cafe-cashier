@@ -266,6 +266,46 @@ fun SettingsScreen(onDone: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
+                // Count tolerance (findings Q12): a closing count that differs by more than this needs a note.
+                OutlinedTextField(
+                    value = viewModel.toleranceText,
+                    onValueChange = viewModel::onToleranceChange,
+                    singleLine = true,
+                    prefix = { Text("Rp ") },
+                    label = { Text(stringResource(R.string.count_tolerance)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = ThousandsVisualTransformation,
+                    isError = viewModel.toleranceInvalid,
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                if (viewModel.toleranceInvalid) R.string.count_tolerance_invalid else R.string.count_tolerance_hint
+                            )
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Handover counts (findings N5): on by default, effective from the next sale.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.handover_switch),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = stringResource(R.string.handover_switch_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = viewModel.handoverEnabled,
+                        onCheckedChange = viewModel::onHandoverEnabledChange,
+                        modifier = Modifier.padding(start = 12.dp)
+                    )
+                }
+
                 // ---- Appearance ----
                 SectionTitle(stringResource(R.string.settings_section_appearance))
 

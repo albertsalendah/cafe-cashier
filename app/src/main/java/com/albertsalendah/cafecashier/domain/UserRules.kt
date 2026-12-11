@@ -56,6 +56,13 @@ fun canAccess(user: UserSummary, area: AppArea): Boolean {
 }
 
 /**
+ * The Cash tab: the whole drawer for an Admin; for staff with the expense switch a limited view with their
+ * own expenses of the open book and no expected cash (blind count).
+ */
+fun canSeeCashTab(user: UserSummary): Boolean =
+    canAccess(user, AppArea.CASH) || canAccess(user, AppArea.ADD_EXPENSE)
+
+/**
  * The highest order-discount percent [user] may choose at checkout, or null if they may not choose one.
  * An Admin: any. Staff with the switch: their percent cap, or any when the cap is "No limit" (null).
  */

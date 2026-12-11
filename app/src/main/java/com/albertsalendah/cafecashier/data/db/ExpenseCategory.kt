@@ -32,6 +32,13 @@ val DEFAULT_EXPENSE_CATEGORIES = listOf(
     "Other"
 )
 
+// The starting categories usually paid some other way than from the drawer (Q29). The rest default to
+// drawer. The Admin can change any category's default.
+private val OPERATIONAL_BY_DEFAULT = setOf("Salaries", "Rent", "Utilities")
+
+fun defaultPoolFor(seedName: String): ExpensePool =
+    if (seedName in OPERATIONAL_BY_DEFAULT) ExpensePool.OPERATIONAL else ExpensePool.DAILY_CASH
+
 // An abstract class (not an interface like the simpler DAOs) so that seedIfEmpty can be a
 // @Transaction method with a body, the same pattern as SaleWriteDao.
 // Expense categories are never deleted: hiding = update with archived = true.
@@ -66,7 +73,7 @@ abstract class ExpenseCategoryDao {
     @Transaction
     open suspend fun seedIfEmpty(names: List<String>): Boolean {
         if (count() > 0) return false
-        insertAll(names.map { ExpenseCategory(name = it) })
+        insertAll(names.map { ExpenseCategory(name = it, defaultPool = defaultPoolFor(it)) })
         return true
     }
 }

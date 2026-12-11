@@ -44,11 +44,14 @@ import com.albertsalendah.cafecashier.domain.AppArea
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.UserSummary
 import com.albertsalendah.cafecashier.domain.canAccess
+import com.albertsalendah.cafecashier.domain.canSeeCashTab
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.bills.BillsScreen
 import com.albertsalendah.cafecashier.ui.book.BookBanner
 import com.albertsalendah.cafecashier.ui.book.BookState
 import com.albertsalendah.cafecashier.ui.book.BookViewModel
+import com.albertsalendah.cafecashier.ui.book.LockHandoverDialog
+import com.albertsalendah.cafecashier.ui.book.LockHandoverViewModel
 import com.albertsalendah.cafecashier.ui.cash.CashScreen
 import com.albertsalendah.cafecashier.ui.menu.MenuHomeScreen
 import com.albertsalendah.cafecashier.ui.order.OrderScreen
@@ -57,7 +60,8 @@ import com.albertsalendah.cafecashier.ui.sales.SalesScreen
 // The Cash and Sales tabs' icons are the text "Rp" and "Σ": the app only has the core Material icon set,
 // which has no money or sum icon.
 // Each tab belongs to an area; a tab shows only if the signed-in person may open it
-// (staff: Order, Bills and a today-only Sales view; Admin: all).
+// (staff: Order, Bills, a today-only Sales view and, with the expense switch, a limited Cash tab;
+// Admin: all).
 private enum class HomeTab(
     val area: AppArea,
     @StringRes val label: Int,
@@ -92,7 +96,10 @@ fun HomeScreen(
     onOpenAuditLog: () -> Unit,
     onCloseBook: () -> Unit
 ) {
-    val tabs = HomeTab.entries.filter { canAccess(currentUser, it.area) }
+    // The Cash tab also shows, in a limited form, for staff with the expense switch.
+    val tabs = HomeTab.entries.filter {
+        if (it == HomeTab.CASH) canSeeCashTab(currentUser) else canAccess(currentUser, it.area)
+    }
     var selected by rememberSaveable { mutableStateOf(HomeTab.ORDER) }
     // The saved tab may belong to someone with more rights (or after a role change): never show it then.
     val tab = if (selected in tabs) selected else tabs.firstOrNull() ?: HomeTab.ORDER
@@ -104,10 +111,14 @@ fun HomeScreen(
     val canClose by bookViewModel.canClose.collectAsStateWithLifecycle()
     val staleBook = (bookState as? BookState.Open)?.book?.takeIf { bookAge >= 1 }
 
+    // The Lock button first offers the outgoing cashier's drawer count when it applies (findings N5).
+    val lockHandover = viewModel<LockHandoverViewModel>(factory = appViewModelFactory())
+    if (lockHandover.offering) LockHandoverDialog(lockHandover)
+
     Scaffold(
         bottomBar = {
             Column {
-                SessionStrip(currentUser, onLock)
+                SessionStrip(currentUser) { lockHandover.requestLock(onLock) }
                 NavigationBar {
                     tabs.forEach { entry ->
                         NavigationBarItem(
@@ -141,7 +152,10 @@ fun HomeScreen(
             when (tab) {
                 HomeTab.ORDER -> OrderScreen(onOpenCart = onOpenCart)
                 HomeTab.BILLS -> BillsScreen(onOpenCart = onOpenCart)
-                HomeTab.CASH -> CashScreen(onOpenExpenseCategories = onOpenExpenseCategories)
+                HomeTab.CASH -> CashScreen(
+                    adminView = canAccess(currentUser, AppArea.CASH),
+                    onOpenExpenseCategories = onOpenExpenseCategories
+                )
                 HomeTab.SALES -> SalesScreen(
                     onOpenSale = onOpenSale,
                     onOpenReports = onOpenReports,

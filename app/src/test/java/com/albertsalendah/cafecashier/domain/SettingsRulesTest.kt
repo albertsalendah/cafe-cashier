@@ -37,4 +37,16 @@ class SettingsRulesTest {
         assertNull(parseRoundingStep((MAX_ROUNDING_STEP + 1).toString()))
         assertNull(parseRoundingStep("1.5"))
     }
+
+    @Test
+    fun countToleranceIsZeroWhenBlankAndOtherwiseAWholeNumberUpToTheMaximum() {
+        assertEquals(0L, parseCountTolerance(""))
+        assertEquals(0L, parseCountTolerance("  "))
+        assertEquals(0L, parseCountTolerance("0"))
+        assertEquals(1_000L, parseCountTolerance("1000"))
+        assertEquals(MAX_COUNT_TOLERANCE, parseCountTolerance(MAX_COUNT_TOLERANCE.toString()))
+        assertNull(parseCountTolerance((MAX_COUNT_TOLERANCE + 1).toString()))
+        assertNull(parseCountTolerance("-1"))
+        assertNull(parseCountTolerance("1.5"))
+    }
 }

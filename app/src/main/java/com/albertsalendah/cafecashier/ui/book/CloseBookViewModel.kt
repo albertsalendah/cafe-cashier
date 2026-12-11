@@ -1,7 +1,6 @@
 package com.albertsalendah.cafecashier.ui.book
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,28 +17,36 @@ import com.albertsalendah.cafecashier.data.db.toSummary
 import com.albertsalendah.cafecashier.domain.AppArea
 import com.albertsalendah.cafecashier.domain.BillDecision
 import com.albertsalendah.cafecashier.domain.ClosingReport
+import com.albertsalendah.cafecashier.domain.MAX_AUDIT_NOTE_LENGTH
+import com.albertsalendah.cafecashier.domain.ReportCount
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.buildClosingReport
 import com.albertsalendah.cafecashier.domain.canAccess
+import com.albertsalendah.cafecashier.domain.countDifference
+import com.albertsalendah.cafecashier.domain.countNoteRequired
+import com.albertsalendah.cafecashier.domain.denominationsTotal
 import com.albertsalendah.cafecashier.domain.cleanAuditNote
 import com.albertsalendah.cafecashier.domain.decisionsComplete
+import com.albertsalendah.cafecashier.domain.leftInDrawer
 import com.albertsalendah.cafecashier.domain.remainingLockoutMillis
 import com.albertsalendah.cafecashier.domain.splitBills
 import com.albertsalendah.cafecashier.domain.toAuditWho
 import com.albertsalendah.cafecashier.domain.verifySecret
+import com.albertsalendah.cafecashier.ui.cleanAmountDigits
 import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
-enum class CloseStep { LOADING, BILLS, REVIEW, DONE, NOTHING_OPEN, NOT_ALLOWED }
+enum class CloseStep { LOADING, COUNT, BILLS, CASH_OUT, REVIEW, DONE, NOTHING_OPEN, NOT_ALLOWED }
 
-// The closing flow (findings §4): 1) every open bill is carried over or cancelled (with a reason),
-// 2) "Review and close": the figures, the person's own PIN, then the red Close button. Nothing is frozen
-// until the PIN is accepted. The rules are checked here with the person signed in at that moment, and again
-// inside the close transaction (BookDao.closeBook). The blind count and the cash taken out are added by
-// Phase 4c; until then the close records no counted cash.
+// The closing flow (findings §4): 1) the blind count (the expected cash is shown only after the count is
+// checked, and the count is then final; a difference above the tolerance needs a note), 2) every open bill
+// is carried over or cancelled (with a reason), 3) cash taken out (Admin only; a staff close leaves
+// everything counted in the drawer), 4) "Review and close": the figures, the person's own PIN, then the red
+// Close button. Nothing is frozen until the PIN is accepted. The rules are checked here with the person
+// signed in at that moment, and again inside the close transaction (BookDao.closeBook).
 class CloseBookViewModel(
     private val dao: BookDao,
     private val session: SessionHolder,
@@ -64,6 +71,25 @@ class CloseBookViewModel(
         private set
     var report by mutableStateOf<ClosingReport?>(null)
         private set
+
+    // The blind count. [expected] stays null until the count is checked; after that the count is final.
+    var countText by mutableStateOf("")
+        private set
+    var counted by mutableStateOf<Long?>(null)
+        private set
+    var expected by mutableStateOf<Long?>(null)
+        private set
+    var tolerance by mutableStateOf(0L)
+        private set
+    var countNote by mutableStateOf("")
+        private set
+    var takenOutText by mutableStateOf("")
+        private set
+
+    // The "Count by notes" helper: how many of each note or coin, as typed.
+    var notesOpen by mutableStateOf(false)
+        private set
+    val noteQuantities = mutableStateMapOf<Long, String>()
 
     var busy by mutableStateOf(false)
         private set
@@ -99,10 +125,90 @@ class CloseBookViewModel(
             bills = dao.getOpenSales()
             // Bills that are gone (paid or cancelled elsewhere) lose their choice.
             cancelReasons.keys.retainAll(bills.map { it.id }.toSet())
-            step = if (bills.isEmpty()) CloseStep.REVIEW else CloseStep.BILLS
+            tolerance = dao.countTolerance() ?: 0L
+            // After a reload (a bill changed meanwhile) the count that was checked stays as it is.
+            step = if (counted == null) CloseStep.COUNT else flow().first { it != CloseStep.COUNT }
             if (step == CloseStep.REVIEW) refreshPreview()
         }
     }
+
+    // The steps of this person's close, in order.
+    private fun flow(): List<CloseStep> = buildList {
+        add(CloseStep.COUNT)
+        if (bills.isNotEmpty()) add(CloseStep.BILLS)
+        if (!closedByStaff) add(CloseStep.CASH_OUT)
+        add(CloseStep.REVIEW)
+    }
+
+    // ---- the count ----
+
+    val countAmount: Long? get() = countText.toLongOrNull()
+
+    /** The difference of the checked count: counted minus expected. */
+    val difference: Long? get() {
+        val c = counted ?: return null
+        val e = expected ?: return null
+        return countDifference(e, c)
+    }
+
+    val needsCountNote: Boolean get() = difference?.let { countNoteRequired(it, tolerance) } == true
+
+    private val cleanCountNote: String? get() = cleanAuditNote(countNote)
+
+    val countDone: Boolean get() = counted != null && (!needsCountNote || cleanCountNote != null)
+
+    fun onCountChange(text: String) {
+        if (counted != null) return
+        countText = cleanAmountDigits(text, maxDigits = 10)
+    }
+
+    fun onCountNoteChange(text: String) {
+        countNote = text.take(MAX_AUDIT_NOTE_LENGTH)
+    }
+
+    /** Locks the typed count and shows what was expected and the difference. */
+    fun checkCount() {
+        val typed = countAmount ?: return
+        val current = book ?: return
+        if (counted != null) return
+        viewModelScope.launch {
+            expected = dao.expectedCash(current)
+            counted = typed
+        }
+    }
+
+    fun openNotes() {
+        notesOpen = true
+    }
+
+    fun closeNotes() {
+        notesOpen = false
+    }
+
+    fun onNoteQuantity(value: Long, text: String) {
+        noteQuantities[value] = text.filter { it.isDigit() }.take(4)
+    }
+
+    val notesTotal: Long
+        get() = denominationsTotal(noteQuantities.mapValues { it.value.toIntOrNull() ?: 0 })
+
+    /** Puts the notes total into the count field (it can still be edited until the count is checked). */
+    fun useNotesTotal() {
+        if (counted == null) countText = cleanAmountDigits(notesTotal.toString(), maxDigits = 10)
+        notesOpen = false
+    }
+
+    // ---- cash taken out (Admin) ----
+
+    fun onTakenOutChange(text: String) {
+        takenOutText = cleanAmountDigits(text, maxDigits = 10)
+    }
+
+    val takenOut: Long get() = if (closedByStaff) 0L else (takenOutText.toLongOrNull() ?: 0L)
+
+    val takenOutTooHigh: Boolean get() = counted?.let { takenOut > it } == true
+
+    val drawerLeft: Long? get() = counted?.let { leftInDrawer(it, takenOut) }
 
     fun carryAll() {
         cancelReasons.clear()
@@ -124,14 +230,52 @@ class CloseBookViewModel(
     /** Every cancelled bill has a reason. */
     fun billsComplete(): Boolean = decisionsComplete(bills.map { it.id }, decisions())
 
+    /** The current step may be left forward. */
+    val canGoNext: Boolean
+        get() = when (step) {
+            CloseStep.COUNT -> countDone
+            CloseStep.BILLS -> billsComplete()
+            CloseStep.CASH_OUT -> !takenOutTooHigh
+            else -> false
+        }
+
+    val canGoBack: Boolean get() = flow().indexOf(step) > 0
+
+    /** The step after this one is the final "Review and close". */
+    val nextIsReview: Boolean
+        get() {
+            val steps = flow()
+            val index = steps.indexOf(step)
+            return index >= 0 && index + 1 == steps.lastIndex
+        }
+
     fun next() {
-        if (step != CloseStep.BILLS || !billsComplete()) return
-        step = CloseStep.REVIEW
-        viewModelScope.launch { refreshPreview() }
+        if (!canGoNext) return
+        val steps = flow()
+        val index = steps.indexOf(step)
+        if (index < 0 || index >= steps.lastIndex) return
+        step = steps[index + 1]
+        if (step == CloseStep.REVIEW) viewModelScope.launch { refreshPreview() }
     }
 
     fun back() {
-        if (step == CloseStep.REVIEW && bills.isNotEmpty()) step = CloseStep.BILLS
+        val steps = flow()
+        val index = steps.indexOf(step)
+        if (index > 0) step = steps[index - 1]
+    }
+
+    // The count part of the report as it stands now; null until the count is checked.
+    private fun currentCount(): ReportCount? {
+        val c = counted ?: return null
+        val e = expected ?: return null
+        return ReportCount(
+            expected = e,
+            counted = c,
+            note = cleanCountNote,
+            tolerance = tolerance,
+            takenOut = takenOut,
+            leftInDrawer = leftInDrawer(c, takenOut)
+        )
     }
 
     fun messageShown() {
@@ -145,20 +289,22 @@ class CloseBookViewModel(
         pendingReview = dao.pendingSince(current.openedAt)
         preview = buildClosingReport(
             book = current,
-            aggregates = dao.aggregates(current.id),
+            aggregates = dao.aggregates(current),
             closedAt = clock.now(),
             closedBusinessDate = clock.today(),
             closedBy = user?.name,
             closedByStaff = user?.role == UserRole.STAFF,
             unreviewed = if (user?.role == UserRole.STAFF) pendingReview else 0,
             carried = carried,
-            cancelled = cancelled
+            cancelled = cancelled,
+            count = currentCount()
         )
     }
 
     /** The closing step: needs the signed-in person's own PIN. */
     fun close(pin: String) {
         val current = book ?: return
+        val countedNow = counted ?: return
         if (step != CloseStep.REVIEW || busy) return
         val wait = remainingLockoutMillis(failedPins, lastPinFailureAt, System.currentTimeMillis())
         if (wait > 0) {
@@ -190,7 +336,10 @@ class CloseBookViewModel(
                         closedAt = clock.now(),
                         closedBusinessDate = clock.today(),
                         who = user.toAuditWho(),
-                        decisions = decisions()
+                        decisions = decisions(),
+                        counted = countedNow,
+                        countNote = cleanCountNote,
+                        takenOut = takenOut
                     )
                 )
                 when (result) {
@@ -202,6 +351,13 @@ class CloseBookViewModel(
                     is CloseResult.ReviewPending -> {
                         pendingReview = result.count
                         message = R.string.close_review_pending
+                    }
+                    is CloseResult.CountInvalid -> {
+                        // Most likely a sale or expense changed the expected cash while the count was being
+                        // checked: show the figures of this moment on the count step.
+                        message = R.string.close_count_invalid
+                        expected = dao.expectedCash(current)
+                        step = CloseStep.COUNT
                     }
                     CloseResult.BillsChanged -> {
                         message = R.string.close_bills_changed

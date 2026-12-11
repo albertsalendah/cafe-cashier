@@ -2,9 +2,11 @@ package com.albertsalendah.cafecashier.ui.reports
 
 import android.content.Context
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.domain.CategoryExpense
 import com.albertsalendah.cafecashier.domain.PdfDoc
 import com.albertsalendah.cafecashier.domain.PdfRow
 import com.albertsalendah.cafecashier.domain.PdfSection
+import com.albertsalendah.cafecashier.domain.sharePercent
 import com.albertsalendah.cafecashier.ui.formatEpochDay
 import com.albertsalendah.cafecashier.ui.formatRupiah
 
@@ -41,12 +43,19 @@ fun buildReportPdfDoc(context: Context, ui: ReportUiState): PdfDoc {
     sales += PdfRow(context.getString(R.string.report_average), formatRupiah(s.averageSale))
     sections += PdfSection(context.getString(R.string.report_sales_section), sales)
 
-    val expenses = mutableListOf(
-        PdfRow(context.getString(R.string.expense_pool_daily), formatRupiah(e.dailyCash)),
-        PdfRow(context.getString(R.string.expense_pool_operational), formatRupiah(e.operational)),
-        PdfRow(context.getString(R.string.report_total), formatRupiah(e.total), bold = true)
-    )
-    e.byCategory.forEach { expenses += PdfRow("  " + it.categoryName, formatRupiah(it.total)) }
+    val expenses = mutableListOf<PdfRow>()
+    fun group(titleRes: Int, total: Long, categories: List<CategoryExpense>) {
+        expenses += PdfRow(context.getString(titleRes), formatRupiah(total), bold = true)
+        categories.forEach {
+            expenses += PdfRow(
+                "  " + context.getString(R.string.report_category_share, it.categoryName, sharePercent(it.total, total)),
+                formatRupiah(it.total)
+            )
+        }
+    }
+    group(R.string.expense_pool_daily, e.dailyCash, e.drawerCategories)
+    group(R.string.expense_pool_operational, e.operational, e.operationalCategories)
+    expenses += PdfRow(context.getString(R.string.report_total), formatRupiah(e.total), bold = true)
     sections += PdfSection(context.getString(R.string.report_expenses_section), expenses)
 
     sections += PdfSection(

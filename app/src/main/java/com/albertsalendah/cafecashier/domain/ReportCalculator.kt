@@ -29,13 +29,19 @@ data class ProductSales(val productId: Long, val name: String, val quantity: Int
 
 data class CategoryExpense(val categoryName: String, val total: Long)
 
+// Each kind lists its own categories, biggest first (Q45). A category's share is of its own kind's total.
 data class ExpenseSummary(
     val dailyCash: Long,
     val operational: Long,
-    val byCategory: List<CategoryExpense>
+    val drawerCategories: List<CategoryExpense>,
+    val operationalCategories: List<CategoryExpense>
 ) {
     val total: Long get() = dailyCash + operational
 }
+
+/** [part] as a whole percent of [whole], rounded half up; 0 when there is nothing to share. */
+fun sharePercent(part: Long, whole: Long): Int =
+    if (whole <= 0L) 0 else ((part * 100 + whole / 2) / whole).toInt()
 
 // Sales that were paid in the range and voided afterwards. They are not part of the sales totals.
 data class VoidedSummary(val count: Int, val total: Long)
@@ -106,13 +112,20 @@ fun buildReport(
         )
 
     val counted = expenses.filter { !it.cancelled && it.day in range.fromDay..range.toDay }
+    // The name saved on the expense wins, so renaming a category never rewrites old reports; an expense
+    // from before the snapshot existed falls back to the category's current name.
+    fun groups(pool: ExpensePool) = counted
+        .filter { it.pool == pool }
+        .groupBy { it.categoryName.ifEmpty { categoryNames[it.categoryId].orEmpty().ifEmpty { "?" } } }
+        .map { (name, rows) -> CategoryExpense(name, rows.sumOf { it.total }) }
+        .sortedWith(compareByDescending<CategoryExpense> { it.total }.thenBy { it.categoryName.lowercase() })
+    val drawerGroups = groups(ExpensePool.DAILY_CASH)
+    val operationalGroups = groups(ExpensePool.OPERATIONAL)
     val expenseSummary = ExpenseSummary(
-        dailyCash = counted.filter { it.pool == ExpensePool.DAILY_CASH }.sumOf { it.total },
-        operational = counted.filter { it.pool == ExpensePool.OPERATIONAL }.sumOf { it.total },
-        byCategory = counted
-            .groupBy { it.categoryId }
-            .map { (id, rows) -> CategoryExpense(categoryNames[id].orEmpty().ifEmpty { "?" }, rows.sumOf { it.total }) }
-            .sortedWith(compareByDescending<CategoryExpense> { it.total }.thenBy { it.categoryName.lowercase() })
+        dailyCash = drawerGroups.sumOf { it.total },
+        operational = operationalGroups.sumOf { it.total },
+        drawerCategories = drawerGroups,
+        operationalCategories = operationalGroups
     )
 
     return SalesReport(

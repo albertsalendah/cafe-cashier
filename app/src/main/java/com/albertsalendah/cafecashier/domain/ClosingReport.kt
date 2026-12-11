@@ -1,6 +1,13 @@
 package com.albertsalendah.cafecashier.domain
 
 import com.albertsalendah.cafecashier.data.db.Book
+import com.albertsalendah.cafecashier.data.db.CashDirection
+import com.albertsalendah.cafecashier.data.db.CashMovement
+import com.albertsalendah.cafecashier.data.db.CashMovementReason
+import com.albertsalendah.cafecashier.data.db.CorrectionEntry
+import com.albertsalendah.cafecashier.data.db.CorrectionKind
+import com.albertsalendah.cafecashier.data.db.Expense
+import com.albertsalendah.cafecashier.data.db.ExpensePool
 import com.albertsalendah.cafecashier.data.db.Sale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -10,8 +17,8 @@ import kotlinx.serialization.json.Json
 // line classes double as the results of the aggregate queries in BookDao (the property names are the
 // column names there), so none of them has default values (Room picks the one constructor).
 //
-// Not in the report yet (later phases): expected/counted cash and the difference, cash in/out, expenses,
-// corrections, refunds, handover checkpoints, pricing-change notes.
+// Not in the report yet (later phases): expected/counted cash and the difference, corrections, refunds,
+// handover checkpoints, pricing-change notes.
 
 @Serializable
 data class ReportSales(
@@ -43,13 +50,106 @@ data class ReportDateLine(val date: Long, val count: Int, val netSales: Long)
 @Serializable
 data class ReportBills(val count: Int, val total: Long)
 
-/** What the database says about the sales of one book, at one moment. */
+/** One expense category of the drawer: how many expenses and how much. */
+@Serializable
+data class ReportExpenseLine(val name: String, val count: Int, val amount: Long)
+
+/**
+ * A correction entered in this book (Phase 4c-3a). [forBook] is the label of the earlier book it points at.
+ * [amount] is signed; when [movedToday] is false it is a record fix only and left out of the cash math.
+ */
+@Serializable
+data class ReportCorrection(
+    val kind: CorrectionKind,
+    val forBook: String? = null,
+    val amount: Long,
+    val movedToday: Boolean? = null,
+    val note: String
+) {
+    val movesCash: Boolean get() = movedToday != false
+}
+
+fun reportCorrection(entry: CorrectionEntry, forBookLabel: String?) = ReportCorrection(
+    kind = entry.kind, forBook = forBookLabel, amount = entry.amount,
+    movedToday = entry.moneyMovedToday, note = entry.note
+)
+
+@Serializable
+data class ReportCashLine(
+    val direction: CashDirection,
+    val reason: CashMovementReason,
+    val note: String,
+    val amount: Long
+)
+
+/**
+ * The drawer side of the report (Phase 4b-2). Cancelled expenses are not counted. Operational expenses are
+ * one information line: they don't touch the drawer. [lowestExpected] is the lowest expected cash that an
+ * expense or a cash out left behind, null when it never went below zero (Q19).
+ */
+@Serializable
+data class ReportCash(
+    val drawerExpenses: List<ReportExpenseLine> = emptyList(),
+    val operationalTotal: Long = 0,
+    val movements: List<ReportCashLine> = emptyList(),
+    val lowestExpected: Long? = null,
+    // Added in Phase 4c-3a; a report frozen before it has none.
+    val corrections: List<ReportCorrection> = emptyList()
+) {
+    val drawerTotal: Long get() = drawerExpenses.sumOf { it.amount }
+}
+
+/** A change of this book that an Admin rejected before the close. Also a query result (no defaults). */
+@Serializable
+data class ReportRejected(val action: String, val amount: Long?, val note: String?)
+
+fun buildReportCash(
+    expenses: List<Expense>,
+    movements: List<CashMovement>,
+    corrections: List<ReportCorrection> = emptyList()
+): ReportCash {
+    val live = expenses.filter { !it.cancelled }
+    val drawer = live.filter { it.pool == ExpensePool.DAILY_CASH }
+        .groupBy { it.categoryName }
+        .map { (name, rows) -> ReportExpenseLine(name, rows.size, rows.sumOf { it.total }) }
+        .sortedWith(compareByDescending<ReportExpenseLine> { it.amount }.thenBy { it.name.lowercase() })
+    return ReportCash(
+        drawerExpenses = drawer,
+        operationalTotal = live.filter { it.pool == ExpensePool.OPERATIONAL }.sumOf { it.total },
+        movements = movements.map { ReportCashLine(it.direction, it.reason, it.note, it.amount) },
+        lowestExpected = (live.mapNotNull { it.expectedCashAfter } + movements.mapNotNull { it.expectedCashAfter })
+            .minOrNull(),
+        corrections = corrections
+    )
+}
+
+/**
+ * The blind count of the close (Phase 4c-1). [expected] is what the app expected at that moment, [counted]
+ * what was typed, [note] the counter's reason when the difference was above the [tolerance]. [takenOut] is
+ * the cash an Admin took out at closing; [leftInDrawer] = counted - takenOut is the next opening cash.
+ */
+@Serializable
+data class ReportCount(
+    val expected: Long,
+    val counted: Long,
+    val note: String? = null,
+    val tolerance: Long = 0,
+    val takenOut: Long = 0,
+    val leftInDrawer: Long
+) {
+    val difference: Long get() = counted - expected
+}
+
+/** What the database says about one book, at one moment. */
 data class ReportAggregates(
     val sales: ReportSales,
     val voided: ReportVoided,
     val discounts: List<ReportDiscountLine>,
     val cashiers: List<ReportCashierLine>,
-    val dates: List<ReportDateLine>
+    val dates: List<ReportDateLine>,
+    val cash: ReportCash = ReportCash(),
+    val rejected: List<ReportRejected> = emptyList(),
+    val handover: ReportHandover? = null
 )
 
 @Serializable
@@ -71,7 +171,14 @@ data class ClosingReport(
     val dates: List<ReportDateLine>,
     val carried: ReportBills,
     val cancelled: ReportBills,
-    val spansDays: Int          // calendar (business) days from the opening to the close, 1 = same day
+    val spansDays: Int,         // calendar (business) days from the opening to the close, 1 = same day
+    // Added in Phase 4b-2; a report frozen before it has none.
+    val cash: ReportCash = ReportCash(),
+    val rejected: List<ReportRejected> = emptyList(),
+    // Added in Phase 4c-1; a report frozen before it has no count.
+    val count: ReportCount? = null,
+    // Added in Phase 4c-2; a report frozen before it has no handover part.
+    val handover: ReportHandover? = null
 )
 
 /** What to do with one open bill at close: carry it over (null reason) or cancel it with a reason. */
@@ -104,7 +211,8 @@ fun buildClosingReport(
     closedByStaff: Boolean,
     unreviewed: Int,
     carried: ReportBills,
-    cancelled: ReportBills
+    cancelled: ReportBills,
+    count: ReportCount? = null
 ) = ClosingReport(
     bookLabel = bookLabel(book),
     openedAt = book.openedAt,
@@ -122,7 +230,11 @@ fun buildClosingReport(
     dates = aggregates.dates,
     carried = carried,
     cancelled = cancelled,
-    spansDays = (closedBusinessDate - book.openedBusinessDate + 1).coerceAtLeast(1).toInt()
+    spansDays = (closedBusinessDate - book.openedBusinessDate + 1).coerceAtLeast(1).toInt(),
+    cash = aggregates.cash,
+    rejected = aggregates.rejected,
+    count = count,
+    handover = aggregates.handover
 )
 
 private val reportJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }

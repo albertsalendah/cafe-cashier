@@ -4,4 +4,8 @@
     <cache-path
         name="exports"
         path="exports/" />
+    <!-- A receipt photo while the camera app writes it: cacheDir/camera/ -->
+    <cache-path
+        name="camera"
+        path="camera/" />
 </paths>

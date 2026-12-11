@@ -8,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.db.AuditDao
 import com.albertsalendah.cafecashier.data.db.AuditEntry
 import com.albertsalendah.cafecashier.data.db.BillRef
+import com.albertsalendah.cafecashier.data.db.CashRef
+import com.albertsalendah.cafecashier.data.db.CorrectionRef
+import com.albertsalendah.cafecashier.data.db.ExpenseRef
 import com.albertsalendah.cafecashier.data.db.ReviewStatus
 import com.albertsalendah.cafecashier.domain.AuditTarget
 import com.albertsalendah.cafecashier.domain.ReviewError
@@ -28,8 +31,15 @@ import kotlin.coroutines.cancellation.CancellationException
 
 enum class AuditFilter { WAITING, ALL }
 
-/** An entry with the names it points at, so the list can say "Bill #17 · 1 Dec" and "Sari". */
-data class AuditRow(val entry: AuditEntry, val bill: BillRef?, val userName: String?)
+/** An entry with what it points at, so the list can say "Bill #17 · 1 Dec", "Sari" or the expense. */
+data class AuditRow(
+    val entry: AuditEntry,
+    val bill: BillRef?,
+    val userName: String?,
+    val expense: ExpenseRef? = null,
+    val cash: CashRef? = null,
+    val correction: CorrectionRef? = null
+)
 
 // How many entries "All" shows. Waiting items are always listed in full.
 private const val ALL_LIMIT = 500
@@ -114,11 +124,21 @@ class AuditViewModel(
         val userIds = list.filter { it.targetType == AuditTarget.USER }.mapNotNull { it.targetId }.distinct()
         val bills = if (saleIds.isEmpty()) emptyMap() else auditDao.billRefs(saleIds).associateBy { it.id }
         val users = if (userIds.isEmpty()) emptyMap() else auditDao.userNames(userIds).associate { it.id to it.name }
+        val expenseIds = list.filter { it.targetType == AuditTarget.EXPENSE }.mapNotNull { it.targetId }.distinct()
+        val expenses = if (expenseIds.isEmpty()) emptyMap() else auditDao.expenseRefs(expenseIds).associateBy { it.id }
+        val cashIds = list.filter { it.targetType == AuditTarget.CASH }.mapNotNull { it.targetId }.distinct()
+        val cash = if (cashIds.isEmpty()) emptyMap() else auditDao.cashRefs(cashIds).associateBy { it.id }
+        val correctionIds = list.filter { it.targetType == AuditTarget.CORRECTION }.mapNotNull { it.targetId }.distinct()
+        val corrections = if (correctionIds.isEmpty()) emptyMap()
+        else auditDao.correctionRefs(correctionIds).associateBy { it.id }
         return list.map { e ->
             AuditRow(
                 entry = e,
                 bill = if (e.targetType == AuditTarget.SALE) bills[e.targetId] else null,
-                userName = if (e.targetType == AuditTarget.USER) users[e.targetId] else null
+                userName = if (e.targetType == AuditTarget.USER) users[e.targetId] else null,
+                expense = if (e.targetType == AuditTarget.EXPENSE) expenses[e.targetId] else null,
+                cash = if (e.targetType == AuditTarget.CASH) cash[e.targetId] else null,
+                correction = if (e.targetType == AuditTarget.CORRECTION) corrections[e.targetId] else null
             )
         }
     }

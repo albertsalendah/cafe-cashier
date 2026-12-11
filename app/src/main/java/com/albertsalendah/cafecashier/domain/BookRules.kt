@@ -38,6 +38,30 @@ fun checkOpening(openingCash: Long, suggested: Long?, note: String): OpeningErro
 fun cleanOpeningNote(raw: String): String? = cleanAuditNote(raw)?.take(MAX_OPENING_NOTE_LENGTH)
 
 /**
+ * Opening cash can be changed by the person who opened the book, or an Admin, until the first sale
+ * (a voided one counts too). After that only a correction entry can fix it (Phase 4c).
+ */
+fun canChangeOpeningCash(book: Book, userId: Long?, isAdmin: Boolean, salesEver: Int): Boolean =
+    salesEver == 0 && userId != null && (isAdmin || book.openedById == userId)
+
+/**
+ * The log row for a changed opening cash. A staff member's change waits for the Admin's review.
+ */
+fun openingCashChangedEntry(at: Long, who: AuditWho?, book: Book, newAmount: Long, note: String): AuditEntry =
+    auditEntry(
+        at = at,
+        who = who,
+        action = AuditAction.OPENING_CASH_CHANGED,
+        targetType = AuditTarget.BOOK,
+        targetId = book.id,
+        field = AuditField.OPENING_CASH,
+        oldValue = book.openingCash.toString(),
+        newValue = newAmount.toString(),
+        note = note,
+        bookId = book.id
+    )
+
+/**
  * The log row for an opened book. Opening is routine, so it is "Logged", not waiting for review; only a
  * staff member who changed the pre-filled amount is flagged for the Admin.
  */

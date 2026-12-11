@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "1c27785b023cf6dade41c38fc094d41f",
+    "identityHash": "2fa008cce6a2a2ff5ca973324473f561",
     "entities": [
       {
         "tableName": "category",
@@ -768,30 +768,6 @@
         ]
       },
       {
-        "tableName": "daily_cash",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`day` INTEGER NOT NULL, `openingCash` INTEGER NOT NULL, PRIMARY KEY(`day`))",
-        "fields": [
-          {
-            "fieldPath": "day",
-            "columnName": "day",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "openingCash",
-            "columnName": "openingCash",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "day"
-          ]
-        }
-      },
-      {
         "tableName": "expense_category",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `defaultPool` TEXT NOT NULL, `archived` INTEGER NOT NULL)",
         "fields": [
@@ -829,7 +805,7 @@
       },
       {
         "tableName": "expense",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `categoryId` INTEGER NOT NULL, `categoryName` TEXT NOT NULL, `name` TEXT NOT NULL, `unitAmount` INTEGER NOT NULL, `quantity` INTEGER NOT NULL, `total` INTEGER NOT NULL, `pool` TEXT NOT NULL, `day` INTEGER NOT NULL, `bookId` INTEGER, `photoPath` TEXT, `createdAt` INTEGER NOT NULL, `createdById` INTEGER, `createdByName` TEXT, `negativeCash` INTEGER NOT NULL, `negativeCashReason` TEXT, `cancelled` INTEGER NOT NULL, `cancelledAt` INTEGER, `cancelReason` TEXT, `cancelledById` INTEGER, `cancelledByName` TEXT, FOREIGN KEY(`categoryId`) REFERENCES `expense_category`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `categoryId` INTEGER NOT NULL, `categoryName` TEXT NOT NULL, `name` TEXT NOT NULL, `unitAmount` INTEGER NOT NULL, `quantity` INTEGER NOT NULL, `total` INTEGER NOT NULL, `pool` TEXT NOT NULL, `day` INTEGER NOT NULL, `bookId` INTEGER, `photoPath` TEXT, `createdAt` INTEGER NOT NULL, `createdById` INTEGER, `createdByName` TEXT, `negativeCash` INTEGER NOT NULL, `negativeCashReason` TEXT, `expectedCashAfter` INTEGER, `cancelled` INTEGER NOT NULL, `cancelledAt` INTEGER, `cancelReason` TEXT, `cancelledById` INTEGER, `cancelledByName` TEXT, FOREIGN KEY(`categoryId`) REFERENCES `expense_category`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -921,6 +897,11 @@
             "fieldPath": "negativeCashReason",
             "columnName": "negativeCashReason",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "expectedCashAfter",
+            "columnName": "expectedCashAfter",
+            "affinity": "INTEGER"
           },
           {
             "fieldPath": "cancelled",
@@ -1431,7 +1412,7 @@
       },
       {
         "tableName": "cash_movement",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `bookId` INTEGER NOT NULL, `direction` TEXT NOT NULL, `amount` INTEGER NOT NULL, `reason` TEXT NOT NULL, `note` TEXT NOT NULL, `at` INTEGER NOT NULL, `byId` INTEGER, `byName` TEXT, FOREIGN KEY(`bookId`) REFERENCES `book`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `bookId` INTEGER NOT NULL, `direction` TEXT NOT NULL, `amount` INTEGER NOT NULL, `reason` TEXT NOT NULL, `note` TEXT NOT NULL, `at` INTEGER NOT NULL, `byId` INTEGER, `byName` TEXT, `expectedCashAfter` INTEGER, FOREIGN KEY(`bookId`) REFERENCES `book`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1484,6 +1465,11 @@
             "fieldPath": "byName",
             "columnName": "byName",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "expectedCashAfter",
+            "columnName": "expectedCashAfter",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -2106,7 +2092,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1c27785b023cf6dade41c38fc094d41f')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2fa008cce6a2a2ff5ca973324473f561')"
     ]
   }
 }

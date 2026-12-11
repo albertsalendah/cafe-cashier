@@ -4,6 +4,8 @@ import com.albertsalendah.cafecashier.data.db.Book
 import com.albertsalendah.cafecashier.data.db.ReviewStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.time.LocalDate
 
@@ -72,5 +74,16 @@ class BookRulesTest {
         assertEquals(ReviewStatus.NONE, bookOpenedEntry(10, staff, book(100_000, 100_000)).status)
         assertEquals(ReviewStatus.PENDING, bookOpenedEntry(10, staff, book(90_000, 100_000, "change")).status)
         assertEquals(ReviewStatus.NONE, bookOpenedEntry(10, admin, book(90_000, 100_000, "change")).status)
+    }
+
+    @Test
+    fun openingCashCanBeChangedByTheOpenerOrAnAdminUntilTheFirstSale() {
+        val book = Book(id = 1, labelYear = 2027, labelNumber = 1, openedAt = 0, openedBusinessDate = 0, openingCash = 5_000, openedById = 2)
+        assertTrue(canChangeOpeningCash(book, userId = 2, isAdmin = false, salesEver = 0))
+        assertTrue(canChangeOpeningCash(book, userId = 9, isAdmin = true, salesEver = 0))
+        assertFalse(canChangeOpeningCash(book, userId = 9, isAdmin = false, salesEver = 0))
+        assertFalse(canChangeOpeningCash(book, userId = 2, isAdmin = false, salesEver = 1))
+        assertFalse(canChangeOpeningCash(book, userId = 9, isAdmin = true, salesEver = 1))
+        assertFalse(canChangeOpeningCash(book, userId = null, isAdmin = true, salesEver = 0))
     }
 }

@@ -5,6 +5,9 @@ import kotlin.math.roundToInt
 // Product photos are stored with their longest side at most this many pixels.
 const val MAX_IMAGE_SIDE = 1024
 
+// Receipt photos of expenses keep more detail so the printed text can still be read.
+const val MAX_RECEIPT_SIDE = 1600
+
 // Power-of-two shrink factor for decoding: as large as possible while the decoded image still has
 // its longest side at least [maxSide]. Decoding a 12 MP photo at 1/4 size avoids ever holding the
 // full bitmap in memory.

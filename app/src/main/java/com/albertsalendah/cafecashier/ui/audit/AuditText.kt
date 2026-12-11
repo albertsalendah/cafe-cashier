@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.db.CorrectionKind
+import com.albertsalendah.cafecashier.data.db.CorrectionRef
 import com.albertsalendah.cafecashier.data.db.ReviewStatus
 import com.albertsalendah.cafecashier.domain.AUDIT_NOT_SET
 import com.albertsalendah.cafecashier.domain.AUDIT_NO_LIMIT
@@ -11,6 +13,10 @@ import com.albertsalendah.cafecashier.domain.AUDIT_VIA_RECOVERY_CODE
 import com.albertsalendah.cafecashier.domain.AuditAction
 import com.albertsalendah.cafecashier.domain.AuditField
 import com.albertsalendah.cafecashier.domain.UserRole
+import com.albertsalendah.cafecashier.domain.bookLabel
+import com.albertsalendah.cafecashier.ui.book.signedAmountText
+import com.albertsalendah.cafecashier.ui.cash.cashReasonRes
+import com.albertsalendah.cafecashier.ui.cash.correctionKindRes
 import com.albertsalendah.cafecashier.ui.formatRupiah
 import com.albertsalendah.cafecashier.ui.order.billNumberText
 import com.albertsalendah.cafecashier.ui.users.roleName
@@ -40,6 +46,14 @@ fun auditActionRes(action: String): Int? = when (action) {
     AuditAction.DISCOUNT_RESTORED -> R.string.audit_action_discount_restored
     AuditAction.BOOK_OPENED -> R.string.audit_action_book_opened
     AuditAction.BOOK_CLOSED -> R.string.audit_action_book_closed
+    AuditAction.OPENING_CASH_CHANGED -> R.string.audit_action_opening_changed
+    AuditAction.EXPENSE_ADDED -> R.string.audit_action_expense_added
+    AuditAction.EXPENSE_CANCELLED -> R.string.audit_action_expense_cancelled
+    AuditAction.CASH_IN -> R.string.audit_action_cash_in
+    AuditAction.CASH_OUT -> R.string.audit_action_cash_out
+    AuditAction.HANDOVER_DISPUTED -> R.string.audit_action_handover_disputed
+    AuditAction.HANDOVER_NO_OUTGOING -> R.string.audit_action_handover_no_outgoing
+    AuditAction.CORRECTION_ADDED -> R.string.audit_action_correction_added
     else -> null
 }
 
@@ -68,12 +82,14 @@ fun auditFieldRes(field: String): Int? = when (field) {
     AuditField.IDLE_LOCK_MINUTES -> R.string.audit_field_idle_lock
     AuditField.ORDER_DISCOUNT -> R.string.audit_field_order_discount
     AuditField.DISCOUNT_PERCENT -> R.string.audit_field_discount_preset_percent
+    AuditField.OPENING_CASH -> R.string.opening_cash
+    AuditField.CORRECTION_KIND -> R.string.audit_field_correction_kind
     else -> null
 }
 
 private val RUPIAH_FIELDS = setOf(
     AuditField.EXPENSE_CAP_EACH, AuditField.EXPENSE_CAP_PER_BOOK, AuditField.DISCOUNT_CAP_PER_BOOK,
-    AuditField.ROUNDING_STEP, AuditField.COUNT_TOLERANCE
+    AuditField.ROUNDING_STEP, AuditField.COUNT_TOLERANCE, AuditField.OPENING_CASH
 )
 
 private val PERCENT_FIELDS = setOf(
@@ -111,6 +127,8 @@ fun auditValueText(field: String?, value: String?): String {
             "DOWN" -> stringResource(R.string.audit_rounding_down)
             else -> value
         }
+        field == AuditField.CORRECTION_KIND ->
+            CorrectionKind.entries.firstOrNull { it.name == value }?.let { stringResource(correctionKindRes(it)) } ?: value
         field == AuditField.ROLE -> UserRole.entries.firstOrNull { it.name == value }?.let { roleName(it) } ?: value
         else -> value
     }
@@ -126,11 +144,23 @@ fun auditStatusLabel(status: ReviewStatus): String = stringResource(
     }
 )
 
-/** "Bill #17 · 1 Dec" or "Sari": what the entry is about, when it points at a sale or a person. */
+/** The label of the earlier book a correction points at ("2027-004"), or null. */
+private fun correctionForBook(ref: CorrectionRef): String? {
+    val year = ref.forBookLabelYear ?: return null
+    val number = ref.forBookLabelNumber ?: return null
+    return bookLabel(year, number)
+}
+
+/** "Bill #17 · 1 Dec", "Sari" or "Cleaning supplies · Soap": what the entry is about. */
 @Composable
 fun auditTargetText(row: AuditRow): String? = when {
     row.bill != null -> stringResource(R.string.bill_title, billNumberText(row.bill.billNumber, row.bill.businessDate))
     row.userName != null -> row.userName
+    row.expense != null -> listOf(row.expense.categoryName, row.expense.name)
+        .filter { it.isNotEmpty() }.joinToString(" · ")
+    row.cash != null -> stringResource(cashReasonRes(row.cash.reason))
+    row.correction != null && correctionForBook(row.correction) != null ->
+        stringResource(R.string.correction_for_book, correctionForBook(row.correction).orEmpty())
     else -> null
 }
 
@@ -153,6 +183,14 @@ fun auditDetailLine(row: AuditRow): String? {
     } else {
         null
     }
-    val amount = e.amount?.let(::formatRupiah)
-    return listOfNotNull(changed, amount).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    val amount = e.amount?.let { if (e.action == AuditAction.CORRECTION_ADDED) signedAmountText(it) else formatRupiah(it) }
+    // What the Admin should look at on a new expense: drawer below zero, or staff without a receipt photo.
+    val added = row.expense?.takeIf { e.action == AuditAction.EXPENSE_ADDED }
+    val negative = stringResource(R.string.expense_flag_negative)
+        .takeIf { added?.negativeCash == true || row.cash?.expectedCashAfter != null }
+    val noPhoto = stringResource(R.string.expense_no_photo).takeIf {
+        added != null && added.photoPath == null && e.status != ReviewStatus.NONE
+    }
+    val recordOnly = stringResource(R.string.correction_record_only).takeIf { row.correction?.moneyMovedToday == false }
+    return listOfNotNull(changed, amount, recordOnly, negative, noPhoto).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }

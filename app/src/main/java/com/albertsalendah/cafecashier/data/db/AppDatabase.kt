@@ -12,7 +12,6 @@ import androidx.room.RoomDatabase
         Settings::class,
         Sale::class,
         SaleItem::class,
-        DailyCash::class,
         ExpenseCategory::class,
         Expense::class,
         AppUser::class,
@@ -41,7 +40,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun saleDao(): SaleDao
     abstract fun saleItemDao(): SaleItemDao
     abstract fun saleWriteDao(): SaleWriteDao
-    abstract fun dailyCashDao(): DailyCashDao
+    abstract fun cashDao(): CashDao
     abstract fun expenseCategoryDao(): ExpenseCategoryDao
     abstract fun expenseDao(): ExpenseDao
     abstract fun appUserDao(): AppUserDao

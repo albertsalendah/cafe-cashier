@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.db.OrderDiscount
+import com.albertsalendah.cafecashier.domain.HandoverNeed
 import com.albertsalendah.cafecashier.domain.quickCashAmounts
 import com.albertsalendah.cafecashier.domain.servicePercentFor
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
@@ -71,6 +72,7 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
     val selectedDiscountId by viewModel.selectedDiscountId.collectAsStateWithLifecycle()
     val cashText by viewModel.cashText.collectAsStateWithLifecycle()
     val payState by viewModel.payState.collectAsStateWithLifecycle()
+    val handover by viewModel.handover.collectAsStateWithLifecycle()
 
     // A payment needs an open book (findings §1, the one accepted exception): without one the screen says
     // so and, for a person who may open it, the button opens the book first (the opening cash is confirmed
@@ -117,7 +119,8 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
         } else {
             val cash = viewModel.cashAmount(cashText)
             val change = cash - amounts.total
-            val canPay = draft.activeLines.isNotEmpty() && change >= 0 && payState == PayState.Editing
+            val canPay = draft.activeLines.isNotEmpty() && change >= 0 && payState == PayState.Editing &&
+                handover is HandoverNeed.None
 
             Column(
                 modifier = Modifier
@@ -203,6 +206,11 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
                 }
             }
         }
+    }
+
+    // A different cashier first accepts or disputes the drawer count (or counts alone): findings N5, H1.
+    if (paid == null && handover !is HandoverNeed.None) {
+        IncomingHandoverDialog(viewModel = viewModel, need = handover, onLeave = onBack)
     }
 
     if (showOpenBook) OpenBookDialog(viewModel = bookViewModel, onDismiss = { showOpenBook = false })

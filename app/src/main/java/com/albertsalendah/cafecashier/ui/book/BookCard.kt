@@ -8,6 +8,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,14 +27,16 @@ import com.albertsalendah.cafecashier.ui.formatRupiah
 
 // "Today's book" (findings §4): at the top of the Sales tab for everyone. It shows the open book, its sales
 // so far and who opened it, or says no book is open and, for people who may open one, offers to open it.
-// Closing comes with Phase 4a-2.
+// "Close for today" is for people who may close.
 @Composable
 fun BookCard(onClose: () -> Unit, modifier: Modifier = Modifier) {
     val viewModel = viewModel<BookViewModel>(factory = appViewModelFactory())
     val state by viewModel.state.collectAsStateWithLifecycle()
     val canOpen by viewModel.canOpen.collectAsStateWithLifecycle()
     val canClose by viewModel.canClose.collectAsStateWithLifecycle()
+    val canEditOpening by viewModel.canEditOpening.collectAsStateWithLifecycle()
     var showOpen by rememberSaveable { mutableStateOf(false) }
+    var showChange by rememberSaveable { mutableStateOf(false) }
 
     when (val current = state) {
         BookState.Loading -> Unit
@@ -81,6 +84,12 @@ fun BookCard(onClose: () -> Unit, modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                // The opener (or an Admin) can fix a mistyped opening cash until the first sale.
+                if (canEditOpening) {
+                    TextButton(onClick = { showChange = true }) {
+                        Text(stringResource(R.string.opening_change_title))
+                    }
+                }
                 // Only for people who may close (hidden, not greyed, for the others). It starts the closing
                 // flow; nothing is closed until the PIN is accepted there.
                 if (canClose) {
@@ -98,4 +107,5 @@ fun BookCard(onClose: () -> Unit, modifier: Modifier = Modifier) {
     }
 
     if (showOpen) OpenBookDialog(viewModel = viewModel, onDismiss = { showOpen = false })
+    if (showChange) ChangeOpeningDialog(viewModel = viewModel, onDismiss = { showChange = false })
 }

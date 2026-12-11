@@ -133,7 +133,7 @@ fun expensesCsv(
         append(
             csvRow(
                 CSV_DATE.format(LocalDate.ofEpochDay(e.day)),
-                csvText(categoryNames[e.categoryId].orEmpty()),
+                csvText(e.categoryName.ifEmpty { categoryNames[e.categoryId].orEmpty() }),
                 csvText(e.name),
                 e.unitAmount.toString(),
                 e.quantity.toString(),

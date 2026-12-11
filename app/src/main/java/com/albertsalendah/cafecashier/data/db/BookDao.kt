@@ -8,21 +8,43 @@ import androidx.room.Update
 import com.albertsalendah.cafecashier.domain.AuditWho
 import com.albertsalendah.cafecashier.domain.BillDecision
 import com.albertsalendah.cafecashier.domain.ClosingReport
+import com.albertsalendah.cafecashier.domain.CloseCountError
+import com.albertsalendah.cafecashier.domain.HandoverNeed
+import com.albertsalendah.cafecashier.domain.LastPayment
 import com.albertsalendah.cafecashier.domain.ReportAggregates
 import com.albertsalendah.cafecashier.domain.ReportCashierLine
 import com.albertsalendah.cafecashier.domain.ReportDateLine
 import com.albertsalendah.cafecashier.domain.ReportDiscountLine
+import com.albertsalendah.cafecashier.domain.ReportRejected
+import com.albertsalendah.cafecashier.domain.ReportCorrection
+import com.albertsalendah.cafecashier.domain.ReportCount
 import com.albertsalendah.cafecashier.domain.ReportSales
 import com.albertsalendah.cafecashier.domain.ReportVoided
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.billCancelledEntry
 import com.albertsalendah.cafecashier.domain.bookClosedEntry
+import com.albertsalendah.cafecashier.domain.bookLabel
 import com.albertsalendah.cafecashier.domain.bookLabelYear
 import com.albertsalendah.cafecashier.domain.bookOpenedEntry
 import com.albertsalendah.cafecashier.domain.buildClosingReport
+import com.albertsalendah.cafecashier.domain.buildReportCash
+import com.albertsalendah.cafecashier.domain.buildReportHandover
+import com.albertsalendah.cafecashier.domain.calculateClosing
+import com.albertsalendah.cafecashier.domain.canChangeOpeningCash
+import com.albertsalendah.cafecashier.domain.checkCloseCount
+import com.albertsalendah.cafecashier.domain.cleanAuditNote
+import com.albertsalendah.cafecashier.domain.cleanOpeningNote
 import com.albertsalendah.cafecashier.domain.decisionsComplete
+import com.albertsalendah.cafecashier.domain.handoverDisputedEntry
+import com.albertsalendah.cafecashier.domain.handoverNeed
+import com.albertsalendah.cafecashier.domain.handoverNoOutgoingEntry
+import com.albertsalendah.cafecashier.domain.leftInDrawer
 import com.albertsalendah.cafecashier.domain.nextBookNumber
+import com.albertsalendah.cafecashier.domain.openingCashChangedEntry
+import com.albertsalendah.cafecashier.domain.reportCorrection
+import com.albertsalendah.cafecashier.domain.outgoingOffered
 import com.albertsalendah.cafecashier.domain.splitBills
+import com.albertsalendah.cafecashier.domain.toAuditWho
 import com.albertsalendah.cafecashier.domain.toJson
 import kotlinx.coroutines.flow.Flow
 
@@ -38,8 +60,16 @@ data class ClosePlan(
     val closedAt: Long,
     val closedBusinessDate: Long,
     val who: AuditWho?,
-    val decisions: List<BillDecision>
+    val decisions: List<BillDecision>,
+    // The blind count (Phase 4c-1). [takenOut] is ignored for a staff close (no cash-out step: leftover = counted).
+    val counted: Long,
+    val countNote: String? = null,
+    val takenOut: Long = 0
 )
+
+enum class HandoverSaveResult { SAVED, NO_OPEN_BOOK, NOT_ALLOWED, NOT_NEEDED, BAD_COUNT, NOTE_REQUIRED }
+
+enum class IncomingChoice { ACCEPT, DISPUTE, COUNT_ALONE }
 
 sealed interface CloseResult {
     data class Closed(val report: ClosingReport) : CloseResult
@@ -48,7 +78,11 @@ sealed interface CloseResult {
     data class ReviewPending(val count: Int) : CloseResult
     /** A bill was saved or paid while the person was deciding: look at the list again. */
     data object BillsChanged : CloseResult
+    /** The count, the note or the cash taken out is not acceptable (checked again inside the transaction). */
+    data class CountInvalid(val error: CloseCountError) : CloseResult
 }
+
+enum class OpeningChangeResult { CHANGED, UNCHANGED, NOT_OPEN, HAS_SALES, NOT_ALLOWED, NEGATIVE, NOTE_REQUIRED }
 
 // The aggregate queries use the same WHERE: PAID sales of one book (a voided sale is CANCELLED).
 private const val PAID_IN_BOOK = "FROM sale WHERE bookId = :bookId AND status = 'PAID'"
@@ -88,6 +122,16 @@ abstract class BookDao {
     )
     abstract suspend fun staffDiscountUsed(bookId: Long, userId: Long): Long
 
+    // Every sale ever paid in the book, voided ones included: after the first, opening cash is fixed.
+    @Query("SELECT COUNT(*) FROM sale WHERE bookId = :bookId AND paidAt IS NOT NULL")
+    abstract suspend fun salesEver(bookId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM sale WHERE bookId = :bookId AND paidAt IS NOT NULL")
+    abstract fun observeSalesEver(bookId: Long): Flow<Int>
+
+    @Query("SELECT * FROM app_user WHERE id = :id")
+    abstract suspend fun getUser(id: Long): AppUser?
+
     @Insert
     abstract suspend fun insertBook(book: Book): Long
 
@@ -121,6 +165,31 @@ abstract class BookDao {
         val id = insertBook(book)
         insertAudit(bookOpenedEntry(openedAt, who, book.copy(id = id)))
         return id
+    }
+
+    // Changes the opening cash of the open book before its first sale (findings §4), with a note, and logs
+    // it. Everything is checked here, inside the transaction, against the database as it is now.
+    @Transaction
+    open suspend fun changeOpeningCash(
+        bookId: Long,
+        userId: Long,
+        amount: Long,
+        note: String,
+        now: Long
+    ): OpeningChangeResult {
+        val user = getUser(userId)?.takeIf { it.active } ?: return OpeningChangeResult.NOT_ALLOWED
+        val book = getOpenBook()
+        if (book == null || book.id != bookId) return OpeningChangeResult.NOT_OPEN
+        if (salesEver(book.id) > 0) return OpeningChangeResult.HAS_SALES
+        if (!canChangeOpeningCash(book, user.id, user.role == UserRole.ADMIN, 0)) {
+            return OpeningChangeResult.NOT_ALLOWED
+        }
+        if (amount < 0) return OpeningChangeResult.NEGATIVE
+        if (amount == book.openingCash) return OpeningChangeResult.UNCHANGED
+        val cleaned = cleanOpeningNote(note) ?: return OpeningChangeResult.NOTE_REQUIRED
+        updateBook(book.copy(openingCash = amount, openingCashNote = cleaned))
+        insertAudit(openingCashChangedEntry(now, user.toAuditWho(), book, amount, cleaned))
+        return OpeningChangeResult.CHANGED
     }
 
     // ---- closing (Phase 4a-2) ----
@@ -179,18 +248,182 @@ abstract class BookDao {
     )
     abstract suspend fun dateLines(bookId: Long): List<ReportDateLine>
 
-    open suspend fun aggregates(bookId: Long) = ReportAggregates(
-        sales = salesTotals(bookId),
-        voided = voidedTotals(bookId),
-        discounts = discountLines(bookId),
-        cashiers = cashierLines(bookId),
-        dates = dateLines(bookId)
+    @Query("SELECT * FROM expense WHERE bookId = :bookId ORDER BY id")
+    abstract suspend fun bookExpenses(bookId: Long): List<Expense>
+
+    @Query("SELECT * FROM cash_movement WHERE bookId = :bookId ORDER BY id")
+    abstract suspend fun bookMovements(bookId: Long): List<CashMovement>
+
+    @Query("SELECT * FROM correction_entry WHERE bookId = :bookId ORDER BY id")
+    abstract suspend fun bookCorrections(bookId: Long): List<CorrectionEntry>
+
+    @Query("SELECT * FROM book WHERE id = :id")
+    abstract suspend fun bookById(id: Long): Book?
+
+    // Same time basis as pendingSince: the changes made since the book was opened.
+    @Query(
+        "SELECT action, amount, reviewNote AS note FROM audit_entry " +
+            "WHERE status = 'REJECTED' AND at >= :since ORDER BY at"
+    )
+    abstract suspend fun rejectedSince(since: Long): List<ReportRejected>
+
+    @Insert
+    abstract suspend fun insertCount(record: CountRecord): Long
+
+    // Cash is the only payment method (same query as CashDao.cashSales).
+    @Query("SELECT COALESCE(SUM(total), 0) FROM sale WHERE bookId = :bookId AND status = 'PAID'")
+    abstract suspend fun paidTotal(bookId: Long): Long
+
+    @Query("SELECT countTolerance FROM settings WHERE id = 1")
+    abstract suspend fun countTolerance(): Long?
+
+    /** What should be in the drawer of this book right now (same sum as the Cash tab). */
+    open suspend fun expectedCash(book: Book): Long =
+        calculateClosing(
+            book.openingCash, paidTotal(book.id), bookExpenses(book.id), bookMovements(book.id),
+            bookCorrections(book.id)
+        ).expectedCash
+
+    // ---- handover of the drawer (Phase 4c-2; findings N5, H1) ----
+
+    // Whoever took the latest payment of the book is its current cashier. Voided sales do not count.
+    @Query(
+        "SELECT paidById AS userId, paidByName AS name, paidAt AS at FROM sale " +
+            "WHERE bookId = :bookId AND status = 'PAID' AND paidById IS NOT NULL AND paidAt IS NOT NULL " +
+            "ORDER BY paidAt DESC, id DESC LIMIT 1"
+    )
+    abstract suspend fun lastPayment(bookId: Long): LastPayment?
+
+    @Query("SELECT * FROM count_record WHERE bookId = :bookId ORDER BY id")
+    abstract suspend fun bookCounts(bookId: Long): List<CountRecord>
+
+    @Query("SELECT handoverEnabled FROM settings WHERE id = 1")
+    abstract suspend fun handoverEnabled(): Boolean?
+
+    @Query("SELECT COUNT(*) FROM app_user WHERE active = 1")
+    abstract suspend fun activeUserCount(): Int
+
+    /** What [userId] must do before taking a payment in the open book (nothing when no book is open). */
+    open suspend fun handoverNeedFor(userId: Long): HandoverNeed {
+        val book = getOpenBook() ?: return HandoverNeed.None
+        return handoverNeed(handoverEnabled() ?: true, userId, lastPayment(book.id), bookCounts(book.id))
+    }
+
+    /** Whether [userId], locking now, is offered the outgoing count. */
+    open suspend fun outgoingOfferedTo(userId: Long): Boolean {
+        val book = getOpenBook() ?: return false
+        return outgoingOffered(
+            handoverEnabled() ?: true, userId, lastPayment(book.id), bookCounts(book.id), activeUserCount()
+        )
+    }
+
+    // The outgoing cashier's blind count when locking. Checked again here with the expected cash of this
+    // moment: a difference above the tolerance needs a note.
+    @Transaction
+    open suspend fun recordOutgoing(counted: Long, note: String?, who: AuditWho?, now: Long): HandoverSaveResult {
+        val book = getOpenBook() ?: return HandoverSaveResult.NO_OPEN_BOOK
+        val userId = who?.id ?: return HandoverSaveResult.NOT_ALLOWED
+        if (!outgoingOfferedTo(userId)) return HandoverSaveResult.NOT_NEEDED
+        val expected = expectedCash(book)
+        val cleaned = note?.let(::cleanAuditNote)
+        when (checkCloseCount(counted, expected, countTolerance() ?: 0L, cleaned, 0L)) {
+            CloseCountError.BAD_COUNT, CloseCountError.BAD_TAKEN_OUT -> return HandoverSaveResult.BAD_COUNT
+            CloseCountError.NOTE_REQUIRED -> return HandoverSaveResult.NOTE_REQUIRED
+            null -> Unit
+        }
+        insertCount(
+            CountRecord(
+                bookId = book.id, kind = CountKind.HANDOVER_OUT, at = now, byId = userId, byName = who.name,
+                expected = expected, counted = counted, note = cleaned
+            )
+        )
+        return HandoverSaveResult.SAVED
+    }
+
+    // The incoming cashier's answer. ACCEPT takes the outgoing figure as the starting figure; DISPUTE records
+    // their own count next to it (a note is required) and tells the Admin; COUNT_ALONE is the blind count when
+    // nobody counted (H1) and tells the Admin. The choice must match what is needed right now.
+    @Transaction
+    open suspend fun recordIncoming(
+        choice: IncomingChoice,
+        counted: Long?,
+        note: String?,
+        who: AuditWho?,
+        now: Long
+    ): HandoverSaveResult {
+        val book = getOpenBook() ?: return HandoverSaveResult.NO_OPEN_BOOK
+        val userId = who?.id ?: return HandoverSaveResult.NOT_ALLOWED
+        val need = handoverNeedFor(userId)
+        val cleaned = note?.let(::cleanAuditNote)
+        when (choice) {
+            IncomingChoice.ACCEPT -> {
+                if (need !is HandoverNeed.Accept) return HandoverSaveResult.NOT_NEEDED
+                insertCount(
+                    CountRecord(
+                        bookId = book.id, kind = CountKind.HANDOVER_IN, at = now, byId = userId, byName = who.name,
+                        expected = need.outgoingCounted, counted = need.outgoingCounted,
+                        handoverResult = HandoverResult.ACCEPTED
+                    )
+                )
+            }
+
+            IncomingChoice.DISPUTE -> {
+                if (need !is HandoverNeed.Accept) return HandoverSaveResult.NOT_NEEDED
+                if (counted == null || counted < 0) return HandoverSaveResult.BAD_COUNT
+                if (cleaned == null) return HandoverSaveResult.NOTE_REQUIRED
+                insertCount(
+                    CountRecord(
+                        bookId = book.id, kind = CountKind.HANDOVER_IN, at = now, byId = userId, byName = who.name,
+                        expected = need.outgoingCounted, counted = counted, note = cleaned,
+                        handoverResult = HandoverResult.DISPUTED
+                    )
+                )
+                insertAudit(handoverDisputedEntry(now, who, book.id, need.outgoingCounted, counted, cleaned))
+            }
+
+            IncomingChoice.COUNT_ALONE -> {
+                if (need !is HandoverNeed.CountAlone) return HandoverSaveResult.NOT_NEEDED
+                if (counted == null) return HandoverSaveResult.BAD_COUNT
+                val expected = expectedCash(book)
+                when (checkCloseCount(counted, expected, countTolerance() ?: 0L, cleaned, 0L)) {
+                    CloseCountError.BAD_COUNT, CloseCountError.BAD_TAKEN_OUT -> return HandoverSaveResult.BAD_COUNT
+                    CloseCountError.NOTE_REQUIRED -> return HandoverSaveResult.NOTE_REQUIRED
+                    null -> Unit
+                }
+                insertCount(
+                    CountRecord(
+                        bookId = book.id, kind = CountKind.HANDOVER_IN, at = now, byId = userId, byName = who.name,
+                        expected = expected, counted = counted, note = cleaned, noOutgoingCount = true
+                    )
+                )
+                insertAudit(handoverNoOutgoingEntry(now, who, book.id, counted, cleaned))
+            }
+        }
+        return HandoverSaveResult.SAVED
+    }
+
+    // The corrections entered in this book, each with the label of the earlier book it points at.
+    open suspend fun reportCorrections(bookId: Long): List<ReportCorrection> =
+        bookCorrections(bookId).map { entry ->
+            reportCorrection(entry, entry.forBookId?.let { bookById(it) }?.let(::bookLabel))
+        }
+
+    open suspend fun aggregates(book: Book) = ReportAggregates(
+        sales = salesTotals(book.id),
+        voided = voidedTotals(book.id),
+        discounts = discountLines(book.id),
+        cashiers = cashierLines(book.id),
+        dates = dateLines(book.id),
+        cash = buildReportCash(bookExpenses(book.id), bookMovements(book.id), reportCorrections(book.id)),
+        rejected = rejectedSince(book.openedAt),
+        handover = buildReportHandover(handoverEnabled() ?: true, bookCounts(book.id))
     )
 
     // Closes the open book (findings §4): carries over or cancels every open bill, freezes the closing report
     // on the book, and logs the close, all in one transaction. A cancel is logged like any bill cancel.
-    // Nothing changes when it returns anything but Closed. leftInDrawer stays empty until the count step
-    // (Phase 4c).
+    // Nothing changes when it returns anything but Closed. The blind count is checked here with the expected
+    // cash of this moment, saved as a CLOSE count record, and leaves leftInDrawer (counted - taken out) on
+    // the book for the next opening (Phase 4c-1).
     @Transaction
     open suspend fun closeBook(plan: ClosePlan): CloseResult {
         val book = getOpenBook()
@@ -198,6 +431,13 @@ abstract class BookDao {
         val byStaff = plan.who?.role == UserRole.STAFF
         val unreviewed = pendingSince(book.openedAt)
         if (!byStaff && unreviewed > 0) return CloseResult.ReviewPending(unreviewed)
+
+        val expected = expectedCash(book)
+        val tolerance = countTolerance() ?: 0L
+        val countNote = plan.countNote?.let(::cleanAuditNote)
+        val takenOut = if (byStaff) 0L else plan.takenOut
+        val countError = checkCloseCount(plan.counted, expected, tolerance, countNote, takenOut)
+        if (countError != null) return CloseResult.CountInvalid(countError)
 
         val open = getOpenSales()
         if (!decisionsComplete(open.map { it.id }, plan.decisions)) return CloseResult.BillsChanged
@@ -222,7 +462,7 @@ abstract class BookDao {
         }
 
         val (carried, cancelled) = splitBills(open, plan.decisions)
-        val aggregates = aggregates(book.id)
+        val aggregates = aggregates(book)
         val report = buildClosingReport(
             book = book,
             aggregates = aggregates,
@@ -232,7 +472,27 @@ abstract class BookDao {
             closedByStaff = byStaff,
             unreviewed = unreviewed,
             carried = carried,
-            cancelled = cancelled
+            cancelled = cancelled,
+            count = ReportCount(
+                expected = expected,
+                counted = plan.counted,
+                note = countNote,
+                tolerance = tolerance,
+                takenOut = takenOut,
+                leftInDrawer = leftInDrawer(plan.counted, takenOut)
+            )
+        )
+        insertCount(
+            CountRecord(
+                bookId = book.id,
+                kind = CountKind.CLOSE,
+                at = plan.closedAt,
+                byId = plan.who?.id,
+                byName = plan.who?.name,
+                expected = expected,
+                counted = plan.counted,
+                note = countNote
+            )
         )
         updateBook(
             book.copy(
@@ -242,6 +502,7 @@ abstract class BookDao {
                 closedByName = plan.who?.name,
                 closedByStaff = byStaff,
                 unreviewedAtClose = unreviewed,
+                leftInDrawer = leftInDrawer(plan.counted, takenOut),
                 salesTotal = aggregates.sales.netSales,
                 closingReport = report.toJson()
             )

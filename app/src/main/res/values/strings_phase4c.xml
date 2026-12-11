@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 4c-1: the blind count and the cash taken out when closing the book. -->
+    <string name="close_count_title">Count the drawer</string>
+    <string name="close_count_hint">Count all the cash in the drawer and type the total. The expected amount is shown after you check the count, and the count can\'t be changed after that.</string>
+    <string name="close_expected_hidden">Expected cash: Rp ••••••</string>
+    <string name="close_count_label">Counted cash</string>
+    <string name="close_count_by_notes">Count by notes</string>
+    <string name="close_count_check">Check count</string>
+    <string name="close_counted">Counted cash</string>
+    <string name="close_difference">Difference</string>
+    <string name="close_count_locked">The count is final. Only the note can still be changed.</string>
+    <string name="close_count_note_label">Why is there a difference?</string>
+    <string name="close_count_note_needed">The difference is more than the allowed %1$s. Write why before you continue.</string>
+    <string name="close_count_invalid">The expected cash changed while you were counting. Check the figures again.</string>
+    <string name="close_count_note_shown">Note: %1$s</string>
+    <string name="close_step_next">Next</string>
+    <string name="close_notes_title">Count by notes</string>
+    <string name="close_notes_hint">Type how many of each note or coin you have.</string>
+    <string name="close_notes_total">Total</string>
+    <string name="close_notes_use">Use this total</string>
+    <string name="close_out_title">Cash taken out</string>
+    <string name="close_out_hint">Cash you take out of the drawer now, for the owner or the bank. What stays in the drawer becomes the next opening cash. Leave it empty if you take nothing.</string>
+    <string name="close_out_label">Cash taken out</string>
+    <string name="close_out_too_high">More than the counted cash.</string>
+    <string name="close_left_in_drawer">Left in the drawer</string>
+    <string name="close_count_summary_title">Cash count</string>
+    <string name="count_tolerance">Count tolerance</string>
+    <string name="count_tolerance_hint">A closing count that differs from the expected cash by more than this needs a note. 0 means every difference needs a note.</string>
+    <string name="count_tolerance_invalid">Use a whole number from 0 to Rp 1.000.000.</string>
+
+    <!-- Phase 4c-2: handover of the drawer between cashiers. -->
+    <string name="handover_switch">Handover counts</string>
+    <string name="handover_switch_hint">When a different cashier takes payments, the previous cashier\'s drawer count is accepted or disputed first. Applies from the next sale.</string>
+    <string name="handover_lock_title">Count the drawer before you leave?</string>
+    <string name="handover_lock_hint">The next cashier will accept or dispute your count. If you skip it, they count the drawer themselves.</string>
+    <string name="handover_lock_save">Save count and lock</string>
+    <string name="handover_lock_skip">Lock without counting</string>
+    <string name="handover_previous_cashier">The previous cashier</string>
+    <string name="handover_unknown">Unknown</string>
+    <string name="handover_in_title">Taking over the drawer</string>
+    <string name="handover_in_text">%1$s counted %2$s in the drawer when leaving. Do you accept this amount?</string>
+    <string name="handover_accept">Accept</string>
+    <string name="handover_dispute">Dispute</string>
+    <string name="handover_dispute_title">Dispute the count</string>
+    <string name="handover_dispute_hint">Count the drawer yourself and write why you disagree. You can keep selling; the Admin is told.</string>
+    <string name="handover_dispute_count">Your count</string>
+    <string name="handover_dispute_note">Why do you disagree?</string>
+    <string name="handover_dispute_send">Send dispute</string>
+    <string name="handover_alone_title">Count the drawer</string>
+    <string name="handover_alone_text">%1$s did not count the drawer when leaving. Count it now before you take payments.</string>
+    <string name="handover_alone_save">Save count</string>
+    <string name="handover_save_failed">Couldn\'t save the count. Try again.</string>
+    <string name="audit_action_handover_disputed">Handover disputed</string>
+    <string name="audit_action_handover_no_outgoing">No outgoing count</string>
+    <string name="handover_title">Handovers</string>
+    <string name="handover_off_note">Handover counts were off for this book.</string>
+    <string name="handover_line_out">%1$s counted when leaving</string>
+    <string name="handover_line_accepted">%1$s accepted the drawer</string>
+    <string name="handover_line_disputed">%1$s disputed the drawer</string>
+    <string name="handover_line_alone">%1$s counted alone (nobody counted when leaving)</string>
+    <string name="handover_small_expected">Expected %1$s · difference %2$s</string>
+    <string name="handover_small_disputed">Previous count %1$s · difference %2$s</string>
+</resources>

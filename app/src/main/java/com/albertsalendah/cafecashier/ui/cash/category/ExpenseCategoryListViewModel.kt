@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.db.ExpenseCategory
 import com.albertsalendah.cafecashier.data.db.ExpenseCategoryDao
+import com.albertsalendah.cafecashier.data.db.ExpensePool
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,16 +33,17 @@ class ExpenseCategoryListViewModel(
         _showHidden.value = show
     }
 
-    fun add(name: String) {
+    // [defaultPool] is the kind pre-selected in the expense form for this category (Q29).
+    fun add(name: String, defaultPool: ExpensePool) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
-        viewModelScope.launch { dao.insert(ExpenseCategory(name = trimmed)) }
+        viewModelScope.launch { dao.insert(ExpenseCategory(name = trimmed, defaultPool = defaultPool)) }
     }
 
-    fun rename(category: ExpenseCategory, name: String) {
+    fun save(category: ExpenseCategory, name: String, defaultPool: ExpensePool) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
-        viewModelScope.launch { dao.update(category.copy(name = trimmed)) }
+        viewModelScope.launch { dao.update(category.copy(name = trimmed, defaultPool = defaultPool)) }
     }
 
     fun archive(category: ExpenseCategory) {

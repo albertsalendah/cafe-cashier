@@ -113,4 +113,54 @@ class ClosingReportTest {
         assertEquals(0, openBookAgeDays(100, 99))
         assertTrue(openBookAgeDays(100, 103) >= BOOK_BANNER_RED_DAYS)
     }
+
+    @Test
+    fun theCountTravelsWithTheFrozenReport() {
+        val count = ReportCount(
+            expected = 105_000, counted = 100_000, note = "Gave change", tolerance = 1_000,
+            takenOut = 60_000, leftInDrawer = 40_000
+        )
+        val withCount = report().copy(count = count)
+        val back = closingReportFromJson(withCount.toJson())
+        assertEquals(count, back?.count)
+        assertEquals(-5_000L, back?.count?.difference)
+    }
+
+    @Test
+    fun aReportFrozenBeforeTheCountStillReads() {
+        val json = report().toJson().replace(Regex(",\"count\":null"), "")
+        val old = closingReportFromJson(json)
+        assertNull(old?.count)
+        assertEquals("2027-003", old?.bookLabel)
+    }
+
+    @Test
+    fun buildClosingReportKeepsTheCountItIsGiven() {
+        val count = ReportCount(expected = 10, counted = 10, leftInDrawer = 10)
+        val built = buildClosingReport(
+            book = book, aggregates = aggregates, closedAt = 5_000, closedBusinessDate = 100, closedBy = "Richard",
+            closedByStaff = false, unreviewed = 0, carried = ReportBills(0, 0), cancelled = ReportBills(0, 0),
+            count = count
+        )
+        assertEquals(count, built.count)
+        assertNull(report().count)
+    }
+
+    @Test
+    fun theHandoverTravelsWithTheFrozenReportAndOlderReportsHaveNone() {
+        val handover = ReportHandover(
+            enabled = false,
+            checkpoints = listOf(
+                ReportCheckpoint(
+                    kind = com.albertsalendah.cafecashier.data.db.CountKind.HANDOVER_IN, by = "Budi", at = 3_000,
+                    expected = 150_000, counted = 140_000, note = "Short", noOutgoing = true
+                )
+            )
+        )
+        val back = closingReportFromJson(report().copy(handover = handover).toJson())
+        assertEquals(handover, back?.handover)
+        assertNull(report().handover)
+        val old = closingReportFromJson(report().toJson().replace(Regex(",\"handover\":null"), ""))
+        assertNull(old?.handover)
+    }
 }
