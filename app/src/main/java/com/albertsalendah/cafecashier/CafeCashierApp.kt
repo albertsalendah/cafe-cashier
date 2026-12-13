@@ -20,7 +20,10 @@ import com.albertsalendah.cafecashier.data.withLanguage
 import com.albertsalendah.cafecashier.domain.PinAttempts
 import com.albertsalendah.cafecashier.domain.RestoreOutcome
 import com.albertsalendah.cafecashier.domain.applyStagedRestore
+import com.albertsalendah.cafecashier.ui.order.BillSaver
 import com.albertsalendah.cafecashier.ui.order.OrderDraftHolder
+import com.albertsalendah.cafecashier.ui.order.SavedCartKeeper
+import com.albertsalendah.cafecashier.ui.order.WaitingCartService
 import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import com.jakewharton.processphoenix.ProcessPhoenix
 import kotlinx.coroutines.CoroutineScope
@@ -55,10 +58,25 @@ class CafeCashierApp : Application() {
     // The order being taken (in memory only), shared by the Order screen, the cart and the checkout.
     val orderDraftHolder: OrderDraftHolder = OrderDraftHolder()
 
-    // Who is signed in (in memory only; accounts are always on). When another person signs in, the
-    // order in progress is thrown away.
+    // Keeps each person's cart in the database (H5): their cart comes back when they sign in again, and
+    // another person starts with their own.
+    val savedCartKeeper: SavedCartKeeper by lazy {
+        SavedCartKeeper(database.savedCartDao(), orderDraftHolder, { System.currentTimeMillis() }, appScope)
+    }
+
+    // Saving an order as a bill, and acting on waiting carts (save as bill, discard), for the Bills tab,
+    // the closing flow and the Lock prompt (H5, Phase 4d).
+    val billSaver: BillSaver by lazy { BillSaver(database.settingsDao(), database.saleWriteDao(), businessClock) }
+    val waitingCartService: WaitingCartService by lazy {
+        WaitingCartService(
+            database.savedCartDao(), database.appUserDao(), database.settingsDao(),
+            billSaver, orderDraftHolder, session, businessClock
+        )
+    }
+
+    // Who is signed in (in memory only; accounts are always on).
     val session: SessionHolder by lazy {
-        SessionHolder(database.appUserDao()) { orderDraftHolder.clear() }
+        SessionHolder(database.appUserDao(), savedCartKeeper::signedIn, savedCartKeeper::signedOut)
     }
 
     // Who signed in last (the lock screen preselects them).

@@ -45,11 +45,20 @@ abstract class SaleWriteDao {
     @Query("SELECT * FROM book WHERE status = 'OPEN' LIMIT 1")
     abstract suspend fun getOpenBook(): Book?
 
+    // A sale with a refund is never voided: the same money would be undone twice (Phase 4c-3b).
+    @Query("SELECT COUNT(*) FROM refund WHERE saleId = :saleId")
+    abstract suspend fun refundCount(saleId: Long): Int
+
     @Query("SELECT lastNumber FROM bill_counter WHERE businessDate = :businessDate")
     abstract suspend fun lastBillNumber(businessDate: Long): Int?
 
     @Upsert
     abstract suspend fun upsertBillCounter(counter: BillCounter)
+
+    // The person's waiting cart goes away in the same transaction that saves it as a bill or a payment
+    // (H5, Phase 4d). Its lines go with it (foreign key cascade).
+    @Query("DELETE FROM saved_cart WHERE userId = :userId")
+    abstract suspend fun deleteSavedCart(userId: Long)
 
     // Saves a bill or a payment. [sale].id == 0 inserts a new sale with its lines; otherwise the
     // existing sale and its lines are updated (lines with id 0 are new ones), but only while that
@@ -66,10 +75,19 @@ abstract class SaleWriteDao {
     // and NoOpenBookException is thrown (the transaction rolls back). A bill saved unpaid needs no book and
     // stays out of every book until it is paid.
     //
+    // Saved cart (H5): [cartOwnerId] is the person whose cart this order came from. Their saved cart is
+    // deleted in this same transaction, so a bill or payment and its waiting cart can never both exist.
+    // Nothing is deleted when the save returns null.
+    //
     // Day it counts on: when [sale] is PAID (a direct payment or paying a saved bill), [businessDate] is
     // also stamped as its paidBusinessDate, so Sales, Cash and Reports count it on that day for good.
     @Transaction
-    open suspend fun saveSale(sale: Sale, items: List<SaleItem>, businessDate: Long): Long? {
+    open suspend fun saveSale(
+        sale: Sale,
+        items: List<SaleItem>,
+        businessDate: Long,
+        cartOwnerId: Long? = null
+    ): Long? {
         val paying = sale.status == SaleStatus.PAID
         val bookId = if (paying) (getOpenBook() ?: throw NoOpenBookException()).id else null
         if (sale.id == 0L) {
@@ -86,6 +104,7 @@ abstract class SaleWriteDao {
             )
             insertItems(items.map { it.copy(id = 0L, saleId = id) })
             if (sale.status == SaleStatus.PAID) staffDiscountEntry(sale.copy(id = id))?.let { insertAudit(it) }
+            cartOwnerId?.let { deleteSavedCart(it) }
             return id
         }
         val existing = getSale(sale.id) ?: return null
@@ -107,6 +126,7 @@ abstract class SaleWriteDao {
         updateItems(saved.map { it.copy(saleId = sale.id) })
         insertItems(added.map { it.copy(saleId = sale.id) })
         if (sale.status == SaleStatus.PAID) staffDiscountEntry(sale)?.let { insertAudit(it) }
+        cartOwnerId?.let { deleteSavedCart(it) }
         return sale.id
     }
 
@@ -158,6 +178,7 @@ abstract class SaleWriteDao {
         if (existing.status != SaleStatus.PAID) return false
         val openBook = getOpenBook()
         if (existing.bookId == null || existing.bookId != openBook?.id) return false
+        if (refundCount(saleId) > 0) return false
         updateSale(
             existing.copy(
                 status = SaleStatus.CANCELLED,

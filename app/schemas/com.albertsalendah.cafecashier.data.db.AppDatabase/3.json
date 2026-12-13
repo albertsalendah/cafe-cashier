@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "2fa008cce6a2a2ff5ca973324473f561",
+    "identityHash": "34575dacc4ee68c27c68ac9b81ed864a",
     "entities": [
       {
         "tableName": "category",
@@ -1611,7 +1611,7 @@
       },
       {
         "tableName": "refund",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `saleId` INTEGER NOT NULL, `bookId` INTEGER NOT NULL, `amount` INTEGER NOT NULL, `netAmount` INTEGER NOT NULL, `taxAmount` INTEGER NOT NULL, `serviceAmount` INTEGER NOT NULL, `rounding` INTEGER NOT NULL, `reason` TEXT NOT NULL, `at` INTEGER NOT NULL, `businessDate` INTEGER NOT NULL, `byId` INTEGER, `byName` TEXT, FOREIGN KEY(`saleId`) REFERENCES `sale`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`bookId`) REFERENCES `book`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `saleId` INTEGER NOT NULL, `bookId` INTEGER NOT NULL, `amount` INTEGER NOT NULL, `netAmount` INTEGER NOT NULL, `taxAmount` INTEGER NOT NULL, `serviceAmount` INTEGER NOT NULL, `rounding` INTEGER NOT NULL, `reason` TEXT NOT NULL, `at` INTEGER NOT NULL, `businessDate` INTEGER NOT NULL, `byId` INTEGER, `byName` TEXT, `expectedCashAfter` INTEGER, FOREIGN KEY(`saleId`) REFERENCES `sale`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT , FOREIGN KEY(`bookId`) REFERENCES `book`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1688,6 +1688,11 @@
             "fieldPath": "byName",
             "columnName": "byName",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "expectedCashAfter",
+            "columnName": "expectedCashAfter",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -2092,7 +2097,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2fa008cce6a2a2ff5ca973324473f561')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '34575dacc4ee68c27c68ac9b81ed864a')"
     ]
   }
 }

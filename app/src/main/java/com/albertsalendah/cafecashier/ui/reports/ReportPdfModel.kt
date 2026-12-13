@@ -41,6 +41,15 @@ fun buildReportPdfDoc(context: Context, ui: ReportUiState): PdfDoc {
     }
     sales += PdfRow(context.getString(R.string.report_total), formatRupiah(s.total), bold = true)
     sales += PdfRow(context.getString(R.string.report_average), formatRupiah(s.averageSale))
+    if (report.refunds.count > 0) {
+        sales += PdfRow(
+            context.getString(R.string.report_refunds_line, context.resources.getQuantityString(
+                R.plurals.sales_count, report.refunds.count, report.refunds.count
+            )),
+            "-" + formatRupiah(report.refunds.total)
+        )
+        sales += PdfRow(context.getString(R.string.report_after_refunds), formatRupiah(report.totalAfterRefunds), bold = true)
+    }
     sections += PdfSection(context.getString(R.string.report_sales_section), sales)
 
     val expenses = mutableListOf<PdfRow>()

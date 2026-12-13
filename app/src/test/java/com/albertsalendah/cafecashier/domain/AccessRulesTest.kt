@@ -103,11 +103,4 @@ class AccessRulesTest {
         assertEquals(100, maxDiscountPercent(noLimit))
         assertNull(maxDiscountPercent(capped.copy(active = false)))
     }
-
-    @Test
-    fun theSameCartIsKeptOnlyForThePersonWhoLocked() {
-        assertFalse(shouldClearDraft(lastUserId = null, newUserId = 2))   // first sign-in
-        assertFalse(shouldClearDraft(lastUserId = 2, newUserId = 2))      // same person back
-        assertTrue(shouldClearDraft(lastUserId = 2, newUserId = 1))       // someone else
-    }
 }

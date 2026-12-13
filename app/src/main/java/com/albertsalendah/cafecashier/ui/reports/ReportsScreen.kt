@@ -164,6 +164,22 @@ fun ReportsScreen(onBack: () -> Unit) {
                                     Line(stringResource(R.string.rounding), sign + formatRupiah(kotlin.math.abs(s.rounding)))
                                 }
                             }
+                            if (report.refunds.count > 0) {
+                                Line(
+                                    stringResource(
+                                        R.string.report_refunds_line,
+                                        pluralStringResource(
+                                            R.plurals.sales_count, report.refunds.count, report.refunds.count
+                                        )
+                                    ),
+                                    "-" + formatRupiah(report.refunds.total)
+                                )
+                                Line(
+                                    stringResource(R.string.report_after_refunds),
+                                    formatRupiah(report.totalAfterRefunds),
+                                    bold = true
+                                )
+                            }
                             if (report.voided.count > 0) {
                                 Text(
                                     text = stringResource(

@@ -6,6 +6,7 @@ import com.albertsalendah.cafecashier.data.db.CashDirection
 import com.albertsalendah.cafecashier.data.db.CashMovement
 import com.albertsalendah.cafecashier.data.db.CorrectionEntry
 import com.albertsalendah.cafecashier.data.db.Expense
+import com.albertsalendah.cafecashier.data.db.Refund
 import com.albertsalendah.cafecashier.data.db.ReviewStatus
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.Settings
@@ -46,6 +47,8 @@ object AuditAction {
     const val HANDOVER_DISPUTED = "HANDOVER_DISPUTED"
     const val HANDOVER_NO_OUTGOING = "HANDOVER_NO_OUTGOING"
     const val CORRECTION_ADDED = "CORRECTION_ADDED"
+    const val REFUND_ISSUED = "REFUND_ISSUED"
+    const val CART_DISCARDED = "CART_DISCARDED"
 }
 
 /** What an entry is about (with [AuditEntry.targetId]). */
@@ -98,10 +101,16 @@ object AuditField {
 
     // A correction entry (Phase 4c-3a): its kind is the value
     const val CORRECTION_KIND = "correctionKind"
+
+    // A discarded cart (Phase 4d): the number of items in it is the value
+    const val CART_ITEMS = "cartItems"
 }
 
 /** A cap that was set to "No limit" on purpose. */
 const val AUDIT_NO_LIMIT = "NO_LIMIT"
+
+/** Stored as the new value of a refund that took the drawer below zero (Q19); the screen shows the flag. */
+const val AUDIT_NEGATIVE_CASH = "NEGATIVE_CASH"
 
 /** A cap that does not apply (its switch is off). */
 const val AUDIT_NOT_SET = "NOT_SET"
@@ -380,6 +389,32 @@ fun correctionEntryAudit(who: AuditWho?, entry: CorrectionEntry) =
         field = AuditField.CORRECTION_KIND, newValue = entry.kind.name,
         note = entry.note, amount = entry.amount, bookId = entry.bookId
     )
+
+/**
+ * A refund (Phase 4c-3b): about the refunded sale, so the audit screen names the bill and opens it. The amount
+ * is the cash handed back, the note the Admin's reason. Admin only, so it is "Logged".
+ */
+fun refundIssuedEntry(who: AuditWho?, refund: Refund) =
+    auditEntry(
+        refund.at, who, AuditAction.REFUND_ISSUED, AuditTarget.SALE, refund.saleId,
+        newValue = if (refund.expectedCashAfter != null) AUDIT_NEGATIVE_CASH else null,
+        note = refund.reason, amount = refund.amount, bookId = refund.bookId
+    )
+
+/**
+ * A waiting cart was thrown away (H5, no reason asked). The entry is about the cart's owner ([ownerId]); the
+ * value is how many items it held and the amount is what it would have cost. It only needs a review when a
+ * staff member discards the cart of someone else; throwing away your own cart, or an Admin discarding any
+ * cart, is just logged.
+ */
+fun cartDiscardedEntry(at: Long, who: AuditWho?, ownerId: Long, itemCount: Int, total: Long, bookId: Long? = null): AuditEntry {
+    val entry = auditEntry(
+        at, who, AuditAction.CART_DISCARDED, AuditTarget.USER, ownerId,
+        field = AuditField.CART_ITEMS, newValue = itemCount.toString(), amount = total, bookId = bookId
+    )
+    val othersCart = who?.id != null && who.id != ownerId
+    return if (who?.role == UserRole.STAFF && othersCart) entry else entry.copy(status = ReviewStatus.NONE)
+}
 
 // ---- review ----
 

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="refund_button">Refund</string>
+    <string name="refunds_title">Refund</string>
+    <string name="refund_title">Refund penjualan ini</string>
+    <string name="refund_intro">Penjualan tetap seperti semula. Refund dicatat di buku yang sedang buka, hari ini, dan uangnya diambil dari laci.</string>
+    <string name="refund_left">Masih bisa di-refund: %1$s</string>
+    <string name="refund_amount">Jumlah refund</string>
+    <string name="refund_all">Refund semua sisanya</string>
+    <string name="refund_reason">Alasan (wajib)</string>
+    <string name="refund_permanent_hint">Refund tidak bisa diubah atau dibatalkan.</string>
+    <string name="refund_pin_label">PIN Anda</string>
+    <string name="refund_saved">Refund tersimpan</string>
+    <string name="refund_needs_book">Buka buku dulu. Refund dicatat di buku yang sedang buka.</string>
+    <string name="refund_no_void">Penjualan ini punya refund, jadi tidak bisa di-void.</string>
+    <string name="refund_summary">Di-refund %1$s dari %2$s</string>
+    <string name="refund_of_bill">Refund untuk %1$s</string>
+    <string name="refund_sold_in_book">dijual di buku %1$s</string>
+    <string name="refund_total_line">Refund (%1$d)</string>
+    <string name="refund_negative_message">Refund ini mengeluarkan uang lebih banyak daripada yang seharusnya ada di laci.</string>
+    <string name="refund_error_not_allowed">Hanya Admin yang bisa refund.</string>
+    <string name="refund_error_not_paid">Penjualan ini belum dibayar, atau sudah di-void.</string>
+    <string name="refund_error_nothing_left">Penjualan ini sudah di-refund penuh.</string>
+    <string name="refund_error_amount">Masukkan jumlah di atas nol.</string>
+    <string name="refund_error_over">Itu melebihi sisa yang bisa di-refund.</string>
+    <string name="refund_error_reason">Tulis alasannya.</string>
+    <string name="close_net_after_refunds">Penjualan bersih setelah refund</string>
+    <string name="report_refunds_line">Refund (%1$s)</string>
+    <string name="report_after_refunds">Total setelah refund</string>
+    <string name="audit_action_refund_issued">Refund</string>
+</resources>

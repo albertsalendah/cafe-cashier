@@ -5,8 +5,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-// The money records around a book (findings §4, Phase 4). Entities only for now; their DAOs come with
-// Phase 4. Every record keeps who made it (id + name as it was) and when. None is ever edited or deleted.
+// The money records around a book (findings §4, Phase 4). Every record keeps who made it (id + name as it was) and when. None is ever edited or deleted.
 
 enum class CountKind {
     HANDOVER_OUT,   // the outgoing cashier counts and locks
@@ -114,5 +113,6 @@ data class Refund(
     val at: Long,
     val businessDate: Long,                 // epoch day
     val byId: Long? = null,
-    val byName: String? = null
+    val byName: String? = null,
+    val expectedCashAfter: Long? = null     // set only when this refund took the drawer below zero (Q19, 4c-3b)
 )

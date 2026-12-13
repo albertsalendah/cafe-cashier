@@ -4,10 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.Expense
+import com.albertsalendah.cafecashier.data.db.ExpenseCategory
 import com.albertsalendah.cafecashier.data.db.ExpenseCategoryDao
 import com.albertsalendah.cafecashier.data.db.ExpenseDao
+import com.albertsalendah.cafecashier.data.db.Refund
+import com.albertsalendah.cafecashier.data.db.RefundDao
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.SaleDao
+import com.albertsalendah.cafecashier.data.db.SaleItem
 import com.albertsalendah.cafecashier.data.db.SaleItemDao
 import com.albertsalendah.cafecashier.data.db.SettingsDao
 import com.albertsalendah.cafecashier.domain.EpochDayRange
@@ -33,10 +37,19 @@ data class ReportUiState(
     val report: SalesReport,
     val paidSales: List<Sale>,
     val voidedSales: List<Sale>,
+    val refunds: List<Refund>,           // refunds issued in the range
     val expenses: List<Expense>,         // every expense of the range, cancelled ones included
     val categoryNames: Map<Long, String>,
     val storeName: String,
     val zone: ZoneId
+)
+
+private data class SalesInputs(
+    val paid: List<Sale>,
+    val voided: List<Sale>,
+    val items: List<SaleItem>,
+    val expenses: List<Expense>,
+    val categories: List<ExpenseCategory>
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -46,6 +59,7 @@ class ReportsViewModel(
     expenseDao: ExpenseDao,
     categoryDao: ExpenseCategoryDao,
     settingsDao: SettingsDao,
+    refundDao: RefundDao,
     private val businessClock: BusinessClock
 ) : ViewModel() {
 
@@ -61,20 +75,23 @@ class ReportsViewModel(
     // paid, so changing the new-day hour never moves old sales.
     val state: StateFlow<ReportUiState?> = _range.flatMapLatest { range ->
         val zone = businessClock.zone
-        val data = combine(
+        // combine takes at most five flows with their own types, so the refunds join in a second step.
+        val sales = combine(
             saleDao.observePaidOnDays(range.fromDay, range.toDay),
             saleDao.observeVoidedOnDays(range.fromDay, range.toDay),
             saleItemDao.observePaidItemsOnDays(range.fromDay, range.toDay),
             expenseDao.observeBetween(range.fromDay, range.toDay),
             categoryDao.observeAll()
-        ) { paid, voided, items, expenses, categories ->
-            val names = categories.associate { it.id to it.name }
+        ) { paid, voided, items, expenses, categories -> SalesInputs(paid, voided, items, expenses, categories) }
+        val data = combine(sales, refundDao.observeBetween(range.fromDay, range.toDay)) { input, refunds ->
+            val names = input.categories.associate { it.id to it.name }
             ReportUiState(
                 range = range,
-                report = buildReport(range, paid, voided, items, expenses, names),
-                paidSales = paid,
-                voidedSales = voided,
-                expenses = expenses,
+                report = buildReport(range, input.paid, input.voided, input.items, input.expenses, names, refunds),
+                paidSales = input.paid,
+                voidedSales = input.voided,
+                refunds = refunds,
+                expenses = input.expenses,
                 categoryNames = names,
                 storeName = "",
                 zone = zone

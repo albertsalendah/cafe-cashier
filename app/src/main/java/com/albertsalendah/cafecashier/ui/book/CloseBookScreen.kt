@@ -52,9 +52,13 @@ import com.albertsalendah.cafecashier.domain.ReportCount
 import com.albertsalendah.cafecashier.domain.ReportHandover
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.audit.auditActionTitle
+import com.albertsalendah.cafecashier.ui.bills.DiscardCartDialog
+import com.albertsalendah.cafecashier.ui.bills.WaitingCartRow
 import com.albertsalendah.cafecashier.ui.cash.cashReasonRes
 import com.albertsalendah.cafecashier.ui.cash.correctionKindRes
 import com.albertsalendah.cafecashier.ui.components.ThousandsVisualTransformation
+import com.albertsalendah.cafecashier.domain.ReportRefunds
+import com.albertsalendah.cafecashier.ui.order.billNumberText
 import com.albertsalendah.cafecashier.ui.formatRupiah
 import com.albertsalendah.cafecashier.ui.order.AmountRow
 import com.albertsalendah.cafecashier.ui.order.billTitle
@@ -138,6 +142,34 @@ private fun BillsStep(viewModel: CloseBookViewModel) {
                 onReason = { viewModel.setReason(sale.id, it) }
             )
             HorizontalDivider()
+        }
+        if (viewModel.waitingCarts.isNotEmpty()) {
+            Text(stringResource(R.string.waiting_carts_title), style = MaterialTheme.typography.titleMedium)
+            SmallNote(stringResource(R.string.close_carts_hint))
+            var discardOwnerId by remember { mutableStateOf<Long?>(null) }
+            viewModel.waitingCarts.forEach { cart ->
+                WaitingCartRow(
+                    cart = cart,
+                    onSave = { viewModel.saveCart(cart.userId) },
+                    onDiscard = { discardOwnerId = cart.userId }
+                )
+                HorizontalDivider()
+            }
+            discardOwnerId?.let { ownerId ->
+                val cart = viewModel.waitingCarts.firstOrNull { it.userId == ownerId }
+                if (cart == null) {
+                    discardOwnerId = null
+                } else {
+                    DiscardCartDialog(
+                        cart = cart,
+                        onConfirm = {
+                            discardOwnerId = null
+                            viewModel.discardCart(ownerId)
+                        },
+                        onDismiss = { discardOwnerId = null }
+                    )
+                }
+            }
         }
         NextBackButtons(viewModel)
     }
@@ -351,6 +383,11 @@ private fun ReviewStep(viewModel: CloseBookViewModel, onOpenAuditLog: () -> Unit
             ReportSummary(preview)
         }
 
+        val waiting = viewModel.waitingCarts.size
+        if (waiting > 0) {
+            SmallNote(pluralStringResource(R.plurals.close_review_carts, waiting, waiting))
+        }
+
         val pending = viewModel.pendingReview
         if (pending > 0) {
             Text(
@@ -440,6 +477,7 @@ private fun ReportSummary(report: ClosingReport) {
         AmountRow(stringResource(R.string.close_total), formatRupiah(report.sales.total))
         val discounts = report.sales.productDiscounts + report.sales.orderDiscounts
         if (discounts > 0) AmountRow(stringResource(R.string.close_discounts), formatRupiah(discounts))
+        if (report.refunds.count > 0) RefundsBlock(report.refunds, report.netAfterRefunds)
         if (report.voided.count > 0) {
             AmountRow(
                 stringResource(R.string.close_voided, report.voided.count),
@@ -489,6 +527,27 @@ private fun ReportSummary(report: ClosingReport) {
             )
         }
     }
+}
+
+// Refunds issued in this book (Q43): they come off net sales and the total; each line names the bill, the book
+// it was sold in and the reason.
+@Composable
+private fun RefundsBlock(refunds: ReportRefunds, netAfterRefunds: Long) {
+    HorizontalDivider()
+    Text(stringResource(R.string.refunds_title), style = MaterialTheme.typography.titleSmall)
+    refunds.lines.forEach { line ->
+        val bill = stringResource(R.string.refund_of_bill, billNumberText(line.billNumber, line.billDate))
+        WrapRow(bill, "− " + formatRupiah(line.amount))
+        SmallNote(
+            listOfNotNull(
+                line.fromBook?.let { stringResource(R.string.refund_sold_in_book, it) },
+                line.reason
+            ).joinToString(" · ")
+        )
+    }
+    WrapRow(stringResource(R.string.refund_total_line, refunds.count), "− " + formatRupiah(refunds.amount))
+    WrapRow(stringResource(R.string.close_net_after_refunds), formatRupiah(netAfterRefunds))
+    HorizontalDivider()
 }
 
 // The blind count of the close: expected, counted, the difference with its note, cash taken out and what stays.
@@ -544,6 +603,9 @@ private fun CashSummary(report: ClosingReport) {
     Text(stringResource(R.string.close_cash_title), style = MaterialTheme.typography.titleSmall)
     WrapRow(stringResource(R.string.opening_cash), formatRupiah(report.openingCash))
     WrapRow(stringResource(R.string.closing_cash_sales), "+ " + formatRupiah(report.sales.total))
+    if (report.refunds.count > 0) {
+        WrapRow(stringResource(R.string.refunds_title), "− " + formatRupiah(report.refunds.amount))
+    }
     cash.movements.forEach { line ->
         val goingOut = line.direction == CashDirection.OUT
         val kind = stringResource(if (goingOut) R.string.cash_out_title else R.string.cash_in_title)

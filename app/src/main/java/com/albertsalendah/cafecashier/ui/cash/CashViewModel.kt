@@ -25,6 +25,8 @@ import com.albertsalendah.cafecashier.data.db.Expense
 import com.albertsalendah.cafecashier.data.db.ExpenseCategory
 import com.albertsalendah.cafecashier.data.db.ExpenseCategoryDao
 import com.albertsalendah.cafecashier.data.db.ExpensePool
+import com.albertsalendah.cafecashier.data.db.RefundDao
+import com.albertsalendah.cafecashier.data.db.RefundLine
 import com.albertsalendah.cafecashier.domain.AppArea
 import com.albertsalendah.cafecashier.domain.DayClosing
 import com.albertsalendah.cafecashier.domain.CorrectionInput
@@ -66,7 +68,8 @@ sealed interface CashUiState {
         val expenses: List<Expense>,
         val drawer: DayClosing?,
         val movements: List<CashMovement>,
-        val corrections: List<CorrectionRow> = emptyList()
+        val corrections: List<CorrectionRow> = emptyList(),
+        val refunds: List<RefundLine> = emptyList()
     ) : CashUiState
 }
 
@@ -177,6 +180,7 @@ class CashViewModel(
     private val cashDao: CashDao,
     private val expenseCategoryDao: ExpenseCategoryDao,
     private val bookDao: BookDao,
+    refundDao: RefundDao,
     private val imageStore: ProductImageStore,
     private val businessClock: BusinessClock,
     private val session: SessionHolder
@@ -196,19 +200,24 @@ class CashViewModel(
                         cashDao.observeBookExpenses(book.id),
                         cashDao.observeCashSales(book.id),
                         cashDao.observeBookMovements(book.id),
-                        cashDao.observeBookCorrections(book.id)
-                    ) { expenses, cashSales, movements, corrections ->
+                        cashDao.observeBookCorrections(book.id),
+                        refundDao.observeBookLines(book.id)
+                    ) { expenses, cashSales, movements, corrections, refunds ->
                         val admin = canAccess(user, AppArea.CASH)
                         CashUiState.Open(
                             book = book,
                             expenses = if (admin) expenses else expenses.filter { it.createdById == user.id },
                             drawer = if (admin) {
-                                calculateClosing(book.openingCash, cashSales, expenses, movements, corrections)
+                                calculateClosing(
+                                    book.openingCash, cashSales, expenses, movements, corrections,
+                                    refunds.sumOf { it.amount }
+                                )
                             } else null,
                             movements = if (admin) movements else emptyList(),
                             corrections = if (admin) {
                                 corrections.map { CorrectionRow(it, it.forBookId?.let { id -> cashDao.getBook(id) }?.let(::bookLabel)) }
-                            } else emptyList()
+                            } else emptyList(),
+                            refunds = if (admin) refunds else emptyList()
                         )
                     }
                 }

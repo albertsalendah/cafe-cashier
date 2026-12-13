@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Waiting carts (H5): Bills tab, closing flow, Lock prompt -->
+    <string name="waiting_carts_title">Waiting carts</string>
+    <string name="waiting_carts_hint">Orders that were started but not saved. Save as bill puts one on the Bills list under the cashier\'s name.</string>
+    <plurals name="waiting_cart_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="waiting_cart_detail">%1$s · %2$s</string>
+    <string name="waiting_cart_edits_bill">Changes to a saved bill</string>
+    <string name="waiting_cart_unknown_owner">Unknown person</string>
+    <string name="waiting_cart_save">Save as bill</string>
+    <string name="waiting_cart_discard_title">Discard this cart?</string>
+    <string name="waiting_cart_discard_message">The cart of %1$s (%2$s) will be thrown away. This is logged.</string>
+    <string name="waiting_cart_saved">Saved as a bill.</string>
+    <string name="waiting_cart_discarded">Cart discarded.</string>
+    <string name="waiting_cart_gone">That cart is already gone.</string>
+    <string name="waiting_cart_stale">That bill is no longer open, so its cart was removed.</string>
+    <string name="waiting_cart_empty">Nothing in this cart can be saved. Discard it instead.</string>
+    <string name="waiting_cart_failed">That did not work. Try again.</string>
+
+    <string name="lock_cart_title">You have items in your cart</string>
+    <string name="lock_cart_message">Save them as a bill, keep the cart for when you sign in again, or discard it.</string>
+    <string name="lock_cart_save">Save as bill and lock</string>
+    <string name="lock_cart_keep">Keep my cart and lock</string>
+    <string name="lock_cart_discard">Discard and lock</string>
+
+    <string name="close_carts_hint">Carts that were not saved. Save one as a bill (it then appears in the list above) or discard it. Carts you leave stay waiting for the next book.</string>
+    <plurals name="close_review_carts">
+        <item quantity="one">%d waiting cart stays for the next book.</item>
+        <item quantity="other">%d waiting carts stay for the next book.</item>
+    </plurals>
+
+    <string name="audit_action_cart_discarded">Cart discarded</string>
+    <string name="audit_field_cart_items">Items in the cart</string>
+</resources>

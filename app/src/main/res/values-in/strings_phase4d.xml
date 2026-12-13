@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keranjang menunggu (H5): tab Tagihan, alur tutup buku, konfirmasi Kunci -->
+    <string name="waiting_carts_title">Keranjang menunggu</string>
+    <string name="waiting_carts_hint">Pesanan yang sudah dimulai tapi belum disimpan. Simpan sebagai tagihan memasukkannya ke daftar tagihan atas nama kasir tersebut.</string>
+    <plurals name="waiting_cart_items">
+        <item quantity="other">%d item</item>
+    </plurals>
+    <string name="waiting_cart_detail">%1$s · %2$s</string>
+    <string name="waiting_cart_edits_bill">Perubahan pada tagihan tersimpan</string>
+    <string name="waiting_cart_unknown_owner">Orang tidak dikenal</string>
+    <string name="waiting_cart_save">Simpan sebagai tagihan</string>
+    <string name="waiting_cart_discard_title">Buang keranjang ini?</string>
+    <string name="waiting_cart_discard_message">Keranjang %1$s (%2$s) akan dibuang. Tindakan ini dicatat.</string>
+    <string name="waiting_cart_saved">Disimpan sebagai tagihan.</string>
+    <string name="waiting_cart_discarded">Keranjang dibuang.</string>
+    <string name="waiting_cart_gone">Keranjang itu sudah tidak ada.</string>
+    <string name="waiting_cart_stale">Tagihan itu sudah tidak terbuka, jadi keranjangnya dihapus.</string>
+    <string name="waiting_cart_empty">Tidak ada yang bisa disimpan di keranjang ini. Buang saja.</string>
+    <string name="waiting_cart_failed">Tidak berhasil. Coba lagi.</string>
+
+    <string name="lock_cart_title">Ada item di keranjang Anda</string>
+    <string name="lock_cart_message">Simpan sebagai tagihan, simpan keranjang sampai Anda masuk lagi, atau buang.</string>
+    <string name="lock_cart_save">Simpan sebagai tagihan dan kunci</string>
+    <string name="lock_cart_keep">Simpan keranjang dan kunci</string>
+    <string name="lock_cart_discard">Buang dan kunci</string>
+
+    <string name="close_carts_hint">Keranjang yang belum disimpan. Simpan sebagai tagihan (lalu muncul di daftar di atas) atau buang. Keranjang yang dibiarkan tetap menunggu sampai buku berikutnya.</string>
+    <plurals name="close_review_carts">
+        <item quantity="other">%d keranjang menunggu tetap ada untuk buku berikutnya.</item>
+    </plurals>
+
+    <string name="audit_action_cart_discarded">Keranjang dibuang</string>
+    <string name="audit_field_cart_items">Item di keranjang</string>
+</resources>

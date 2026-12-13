@@ -313,7 +313,7 @@ class CheckoutViewModel(
                     by = user?.toActor(),
                     discountByStaff = user?.role == UserRole.STAFF
                 )
-                val id = saleWriteDao.saveSale(built.sale, built.items, businessClock.today())
+                val id = saleWriteDao.saveSale(built.sale, built.items, businessClock.today(), user?.id)
                 if (id == null) {
                     _messages.tryEmit(R.string.bill_not_open)
                     _payState.value = PayState.Editing

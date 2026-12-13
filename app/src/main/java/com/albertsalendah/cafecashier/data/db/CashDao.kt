@@ -104,6 +104,10 @@ abstract class CashDao {
     @Insert
     abstract suspend fun insertCorrection(entry: CorrectionEntry): Long
 
+    // Cash handed back for the refunds of the book (Phase 4c-3b): part of the expected cash.
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM refund WHERE bookId = :bookId")
+    abstract suspend fun refundTotal(bookId: Long): Long
+
     // The expenses an earlier correction already reversed (an expense is reversed once).
     @Query("SELECT expenseId FROM correction_entry WHERE kind = 'EXPENSE_CANCELLED' AND expenseId IS NOT NULL")
     abstract suspend fun reversedExpenseIds(): List<Long>
@@ -158,7 +162,8 @@ abstract class CashDao {
         }
 
         val expected = calculateClosing(
-            book.openingCash, cashSales(book.id), expenses, getBookMovements(book.id), getBookCorrections(book.id)
+            book.openingCash, cashSales(book.id), expenses, getBookMovements(book.id), getBookCorrections(book.id),
+            refundTotal(book.id)
         ).expectedCash
         val negative = takesDrawerBelowZero(expected, draft.pool, draft.total)
         val reason = negativeReason?.let(::cleanAuditNote)
@@ -201,7 +206,7 @@ abstract class CashDao {
 
         val expected = calculateClosing(
             book.openingCash, cashSales(book.id), getBookExpenses(book.id), getBookMovements(book.id),
-            getBookCorrections(book.id)
+            getBookCorrections(book.id), refundTotal(book.id)
         ).expectedCash
         val negative = movementGoesBelowZero(expected, direction, amount)
         if (negative && !acceptNegative) return AddMovementResult.NEGATIVE_CASH

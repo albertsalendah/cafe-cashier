@@ -24,6 +24,7 @@ enum class AppArea {
     SALES_HISTORY,      // other days in the Sales tab
     CASH,
     VOID_SALE,
+    REFUND,             // refund a paid sale (Phase 4c-3b)
     REPORTS,
     MENU,
     SETTINGS,

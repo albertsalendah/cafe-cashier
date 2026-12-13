@@ -16,6 +16,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -42,6 +43,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.albertsalendah.cafecashier.CafeCashierApp
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.db.Refund
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.SaleItem
 import com.albertsalendah.cafecashier.data.db.SaleItemStatus
@@ -49,6 +51,7 @@ import com.albertsalendah.cafecashier.domain.HistoryStatus
 import com.albertsalendah.cafecashier.domain.cleanVoidReason
 import com.albertsalendah.cafecashier.domain.historyStatus
 import com.albertsalendah.cafecashier.domain.lineNetAmount
+import com.albertsalendah.cafecashier.domain.refundableLeft
 import com.albertsalendah.cafecashier.ui.formatBillTime
 import com.albertsalendah.cafecashier.ui.formatRupiah
 import com.albertsalendah.cafecashier.ui.order.amountTexts
@@ -58,10 +61,11 @@ import java.time.LocalDate
 
 // One sale in full: its lines, every amount that makes up the total, the cash received and change,
 // who created, paid and cancelled it, and (for a paid sale, Admin only: [canVoid]) a Void button.
-// A voided sale shows when and why it was voided.
+// A voided sale shows when and why it was voided. Its refunds are listed below; an Admin ([canRefund])
+// may refund what is left while a book is open (Phase 4c-3b).
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SaleDetailScreen(saleId: Long, canVoid: Boolean, onBack: () -> Unit) {
+fun SaleDetailScreen(saleId: Long, canVoid: Boolean, canRefund: Boolean, onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext as CafeCashierApp
     val viewModel = viewModel<SaleDetailViewModel>(
         factory = viewModelFactory {
@@ -72,6 +76,8 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, onBack: () -> Unit) {
                     saleItemDao = app.database.saleItemDao(),
                     saleWriteDao = app.database.saleWriteDao(),
                     bookDao = app.database.bookDao(),
+                    refundDao = app.database.refundDao(),
+                    businessClock = app.businessClock,
                     session = app.session
                 )
             }
@@ -81,6 +87,9 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, onBack: () -> Unit) {
     val voiding by viewModel.voiding.collectAsStateWithLifecycle()
     val failed by viewModel.failed.collectAsStateWithLifecycle()
     val voidable by viewModel.voidable.collectAsStateWithLifecycle()
+    val refunds by viewModel.refunds.collectAsStateWithLifecycle()
+    val bookOpen by viewModel.bookOpen.collectAsStateWithLifecycle()
+    val refundSaved by viewModel.refundSaved.collectAsStateWithLifecycle()
     var showVoid by rememberSaveable { mutableStateOf(false) }
     var reason by rememberSaveable { mutableStateOf("") }
 
@@ -90,6 +99,13 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, onBack: () -> Unit) {
         if (failed) {
             snackbarHostState.showSnackbar(failedText)
             viewModel.failureShown()
+        }
+    }
+    val savedText = stringResource(R.string.refund_saved)
+    LaunchedEffect(refundSaved) {
+        if (refundSaved) {
+            snackbarHostState.showSnackbar(savedText)
+            viewModel.refundSavedShown()
         }
     }
 
@@ -134,9 +150,30 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, onBack: () -> Unit) {
                     VoidInfo(sale, status)
                 }
                 People(sale, status)
+                val left = refundableLeft(sale.total, refunds.sumOf { it.amount })
+                if (refunds.isNotEmpty()) {
+                    HorizontalDivider()
+                    RefundsInfo(sale, refunds)
+                }
+                if (status == HistoryStatus.PAID && canRefund && left > 0) {
+                    if (bookOpen) {
+                        OutlinedButton(
+                            onClick = viewModel::openRefundForm,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(stringResource(R.string.refund_button)) }
+                    } else {
+                        Text(
+                            text = stringResource(R.string.refund_needs_book),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 if (status == HistoryStatus.PAID && canVoid && !voidable) {
                     Text(
-                        text = stringResource(R.string.void_book_closed),
+                        text = stringResource(
+                            if (refunds.isNotEmpty()) R.string.refund_no_void else R.string.void_book_closed
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -154,6 +191,17 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    val refundForm = viewModel.refundForm
+    val detailForRefund = state
+    if (refundForm != null && detailForRefund != null) {
+        RefundDialog(
+            form = refundForm,
+            sale = detailForRefund.sale,
+            left = refundableLeft(detailForRefund.sale.total, refunds.sumOf { it.amount }),
+            viewModel = viewModel
+        )
     }
 
     if (showVoid) {
@@ -339,6 +387,38 @@ private fun VoidInfo(sale: Sale, status: HistoryStatus) {
         if (status == HistoryStatus.VOIDED) {
             Text(
                 text = stringResource(R.string.voided_not_counted),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+// The refunds of the sale (any book): "Refunded Rp 20.000 of Rp 50.000", then each refund with its amount,
+// when, who and why.
+@Composable
+private fun RefundsInfo(sale: Sale, refunds: List<Refund>) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(R.string.refunds_title),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.error
+        )
+        Text(
+            text = stringResource(
+                R.string.refund_summary,
+                formatRupiah(refunds.sumOf { it.amount }),
+                formatRupiah(sale.total)
+            ),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        refunds.forEach { refund ->
+            AmountLine(
+                label = listOfNotNull(formatBillTime(refund.at), refund.byName).joinToString(" · "),
+                value = "− " + formatRupiah(refund.amount)
+            )
+            Text(
+                text = stringResource(R.string.void_reason_line, refund.reason),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

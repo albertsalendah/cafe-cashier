@@ -10,6 +10,7 @@ import com.albertsalendah.cafecashier.ui.backup.BackupViewModel
 import com.albertsalendah.cafecashier.ui.bills.BillsViewModel
 import com.albertsalendah.cafecashier.ui.book.BookViewModel
 import com.albertsalendah.cafecashier.ui.book.CloseBookViewModel
+import com.albertsalendah.cafecashier.ui.book.LockCartViewModel
 import com.albertsalendah.cafecashier.ui.book.LockHandoverViewModel
 import com.albertsalendah.cafecashier.ui.cash.CashViewModel
 import com.albertsalendah.cafecashier.ui.cash.category.ExpenseCategoryListViewModel
@@ -89,7 +90,12 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.saleWriteDao(),
                 app.database.productDao(),
                 app.database.bookDao(),
-                app.orderDraftHolder
+                app.orderDraftHolder,
+                app.database.savedCartDao(),
+                app.database.appUserDao(),
+                app.database.settingsDao(),
+                app.session,
+                app.waitingCartService
             ) as T
 
         modelClass.isAssignableFrom(CashViewModel::class.java) ->
@@ -97,13 +103,14 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.cashDao(),
                 app.database.expenseCategoryDao(),
                 app.database.bookDao(),
+                app.database.refundDao(),
                 app.imageStore,
                 app.businessClock,
                 app.session
             ) as T
 
         modelClass.isAssignableFrom(CloseBookViewModel::class.java) ->
-            CloseBookViewModel(app.database.bookDao(), app.session, app.businessClock) as T
+            CloseBookViewModel(app.database.bookDao(), app.session, app.businessClock, app.waitingCartService) as T
 
         modelClass.isAssignableFrom(BookViewModel::class.java) ->
             BookViewModel(app.database.bookDao(), app.session, app.businessClock) as T
@@ -121,6 +128,7 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.expenseDao(),
                 app.database.expenseCategoryDao(),
                 app.database.settingsDao(),
+                app.database.refundDao(),
                 app.businessClock
             ) as T
 
@@ -145,6 +153,9 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
 
         modelClass.isAssignableFrom(FirstRunViewModel::class.java) ->
             FirstRunViewModel(app.database.accountsDao(), app.session, app.lastUserStore) as T
+
+        modelClass.isAssignableFrom(LockCartViewModel::class.java) ->
+            LockCartViewModel(app.orderDraftHolder, app.session, app.billSaver, app.waitingCartService) as T
 
         modelClass.isAssignableFrom(LockHandoverViewModel::class.java) ->
             LockHandoverViewModel(app.database.bookDao(), app.session, app.businessClock) as T

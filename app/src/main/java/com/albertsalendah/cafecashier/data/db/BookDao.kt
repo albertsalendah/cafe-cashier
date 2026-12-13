@@ -15,6 +15,7 @@ import com.albertsalendah.cafecashier.domain.ReportAggregates
 import com.albertsalendah.cafecashier.domain.ReportCashierLine
 import com.albertsalendah.cafecashier.domain.ReportDateLine
 import com.albertsalendah.cafecashier.domain.ReportDiscountLine
+import com.albertsalendah.cafecashier.domain.ReportRefunds
 import com.albertsalendah.cafecashier.domain.ReportRejected
 import com.albertsalendah.cafecashier.domain.ReportCorrection
 import com.albertsalendah.cafecashier.domain.ReportCount
@@ -29,6 +30,7 @@ import com.albertsalendah.cafecashier.domain.bookOpenedEntry
 import com.albertsalendah.cafecashier.domain.buildClosingReport
 import com.albertsalendah.cafecashier.domain.buildReportCash
 import com.albertsalendah.cafecashier.domain.buildReportHandover
+import com.albertsalendah.cafecashier.domain.buildReportRefunds
 import com.albertsalendah.cafecashier.domain.calculateClosing
 import com.albertsalendah.cafecashier.domain.canChangeOpeningCash
 import com.albertsalendah.cafecashier.domain.checkCloseCount
@@ -115,7 +117,7 @@ abstract class BookDao {
     abstract suspend fun maxLabelNumber(year: Int): Int?
 
     // H3: the order discount this person has given in [bookId]: their PAID sales with a staff discount.
-    // A voided sale is CANCELLED so it drops out; a refund (Phase 4c) never gives room back.
+    // A voided sale is CANCELLED so it drops out; a refund never gives room back (it is not counted here).
     @Query(
         "SELECT COALESCE(SUM(orderDiscountAmount), 0) FROM sale " +
             "WHERE bookId = :bookId AND status = 'PAID' AND orderDiscountByStaff = 1 AND paidById = :userId"
@@ -260,6 +262,13 @@ abstract class BookDao {
     @Query("SELECT * FROM book WHERE id = :id")
     abstract suspend fun bookById(id: Long): Book?
 
+    // Refunds issued in this book (Phase 4c-3b), and the sales they refund (from any book).
+    @Query("SELECT * FROM refund WHERE bookId = :bookId ORDER BY id")
+    abstract suspend fun bookRefunds(bookId: Long): List<Refund>
+
+    @Query("SELECT * FROM sale WHERE id IN (:ids)")
+    abstract suspend fun salesByIds(ids: List<Long>): List<Sale>
+
     // Same time basis as pendingSince: the changes made since the book was opened.
     @Query(
         "SELECT action, amount, reviewNote AS note FROM audit_entry " +
@@ -281,7 +290,7 @@ abstract class BookDao {
     open suspend fun expectedCash(book: Book): Long =
         calculateClosing(
             book.openingCash, paidTotal(book.id), bookExpenses(book.id), bookMovements(book.id),
-            bookCorrections(book.id)
+            bookCorrections(book.id), bookRefunds(book.id).sumOf { it.amount }
         ).expectedCash
 
     // ---- handover of the drawer (Phase 4c-2; findings N5, H1) ----
@@ -408,16 +417,28 @@ abstract class BookDao {
             reportCorrection(entry, entry.forBookId?.let { bookById(it) }?.let(::bookLabel))
         }
 
-    open suspend fun aggregates(book: Book) = ReportAggregates(
-        sales = salesTotals(book.id),
-        voided = voidedTotals(book.id),
-        discounts = discountLines(book.id),
-        cashiers = cashierLines(book.id),
-        dates = dateLines(book.id),
-        cash = buildReportCash(bookExpenses(book.id), bookMovements(book.id), reportCorrections(book.id)),
-        rejected = rejectedSince(book.openedAt),
-        handover = buildReportHandover(handoverEnabled() ?: true, bookCounts(book.id))
-    )
+    // The refunds of this book with the bill each refunds and that sale's book label.
+    open suspend fun reportRefunds(refunds: List<Refund>): ReportRefunds {
+        val sales = if (refunds.isEmpty()) emptyList() else salesByIds(refunds.map { it.saleId }.distinct())
+        val labels = sales.mapNotNull { it.bookId }.distinct()
+            .mapNotNull { id -> bookById(id)?.let { id to bookLabel(it) } }.toMap()
+        return buildReportRefunds(refunds, sales.associateBy { it.id }, labels)
+    }
+
+    open suspend fun aggregates(book: Book): ReportAggregates {
+        val refunds = bookRefunds(book.id)
+        return ReportAggregates(
+            sales = salesTotals(book.id),
+            voided = voidedTotals(book.id),
+            discounts = discountLines(book.id),
+            cashiers = cashierLines(book.id),
+            dates = dateLines(book.id),
+            cash = buildReportCash(bookExpenses(book.id), bookMovements(book.id), reportCorrections(book.id), refunds),
+            rejected = rejectedSince(book.openedAt),
+            handover = buildReportHandover(handoverEnabled() ?: true, bookCounts(book.id)),
+            refunds = reportRefunds(refunds)
+        )
+    }
 
     // Closes the open book (findings §4): carries over or cancels every open bill, freezes the closing report
     // on the book, and logs the close, all in one transaction. A cancel is logged like any bill cancel.
@@ -503,7 +524,8 @@ abstract class BookDao {
                 closedByStaff = byStaff,
                 unreviewedAtClose = unreviewed,
                 leftInDrawer = leftInDrawer(plan.counted, takenOut),
-                salesTotal = aggregates.sales.netSales,
+                // The headline of the frozen report: net sales minus the refunds issued in this book (Q43, D7).
+                salesTotal = aggregates.sales.netSales - aggregates.refunds.net,
                 closingReport = report.toJson()
             )
         )

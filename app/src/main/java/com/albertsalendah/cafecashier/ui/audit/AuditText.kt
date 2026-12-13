@@ -7,6 +7,7 @@ import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.db.CorrectionKind
 import com.albertsalendah.cafecashier.data.db.CorrectionRef
 import com.albertsalendah.cafecashier.data.db.ReviewStatus
+import com.albertsalendah.cafecashier.domain.AUDIT_NEGATIVE_CASH
 import com.albertsalendah.cafecashier.domain.AUDIT_NOT_SET
 import com.albertsalendah.cafecashier.domain.AUDIT_NO_LIMIT
 import com.albertsalendah.cafecashier.domain.AUDIT_VIA_RECOVERY_CODE
@@ -54,6 +55,8 @@ fun auditActionRes(action: String): Int? = when (action) {
     AuditAction.HANDOVER_DISPUTED -> R.string.audit_action_handover_disputed
     AuditAction.HANDOVER_NO_OUTGOING -> R.string.audit_action_handover_no_outgoing
     AuditAction.CORRECTION_ADDED -> R.string.audit_action_correction_added
+    AuditAction.REFUND_ISSUED -> R.string.audit_action_refund_issued
+    AuditAction.CART_DISCARDED -> R.string.audit_action_cart_discarded
     else -> null
 }
 
@@ -84,6 +87,7 @@ fun auditFieldRes(field: String): Int? = when (field) {
     AuditField.DISCOUNT_PERCENT -> R.string.audit_field_discount_preset_percent
     AuditField.OPENING_CASH -> R.string.opening_cash
     AuditField.CORRECTION_KIND -> R.string.audit_field_correction_kind
+    AuditField.CART_ITEMS -> R.string.audit_field_cart_items
     else -> null
 }
 
@@ -110,6 +114,7 @@ fun auditValueText(field: String?, value: String?): String {
     if (value == null || value == AUDIT_NOT_SET) return none
     return when {
         value == AUDIT_NO_LIMIT -> stringResource(R.string.audit_no_limit)
+        value == AUDIT_NEGATIVE_CASH -> stringResource(R.string.expense_flag_negative)
         value == "true" -> stringResource(R.string.audit_on)
         value == "false" -> stringResource(R.string.audit_off)
         value == AUDIT_VIA_RECOVERY_CODE -> stringResource(R.string.audit_via_recovery_code)
@@ -169,6 +174,8 @@ fun auditTargetText(row: AuditRow): String? = when {
 fun auditDetailLine(row: AuditRow): String? {
     val e = row.entry
     val field = e.field
+    val refundFlag = stringResource(R.string.expense_flag_negative)
+        .takeIf { e.action == AuditAction.REFUND_ISSUED && e.newValue == AUDIT_NEGATIVE_CASH }
     val changed = if (field != null && (e.oldValue != null || e.newValue != null)) {
         if (e.oldValue == null) {
             stringResource(R.string.audit_value_set, auditFieldLabel(field), auditValueText(field, e.newValue))
@@ -178,7 +185,7 @@ fun auditDetailLine(row: AuditRow): String? {
                 auditFieldLabel(field), auditValueText(field, e.oldValue), auditValueText(field, e.newValue)
             )
         }
-    } else if (field == null && e.newValue != null) {
+    } else if (field == null && e.newValue != null && e.action != AuditAction.REFUND_ISSUED) {
         auditValueText(null, e.newValue)    // e.g. a PIN changed with the recovery code
     } else {
         null
@@ -192,5 +199,5 @@ fun auditDetailLine(row: AuditRow): String? {
         added != null && added.photoPath == null && e.status != ReviewStatus.NONE
     }
     val recordOnly = stringResource(R.string.correction_record_only).takeIf { row.correction?.moneyMovedToday == false }
-    return listOfNotNull(changed, amount, recordOnly, negative, noPhoto).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+    return listOfNotNull(changed, amount, recordOnly, negative, refundFlag, noPhoto).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }

@@ -2,6 +2,7 @@ package com.albertsalendah.cafecashier.ui.bills
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,6 +12,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -51,6 +53,10 @@ fun BillsScreen(onOpenCart: () -> Unit) {
     val bills by viewModel.bills.collectAsStateWithLifecycle()
     val billList = bills
     val bookLabels by viewModel.bookLabels.collectAsStateWithLifecycle()
+    val carts by viewModel.waitingCarts.collectAsStateWithLifecycle()
+
+    // The waiting cart whose "Discard?" question is open (its owner's id, so it survives rotation).
+    var discardCartOwnerId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     // The bill waiting for the "replace the current order?" answer (its id, so it survives rotation).
     var pendingBillId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -74,7 +80,7 @@ fun BillsScreen(onOpenCart: () -> Unit) {
                 contentAlignment = Alignment.Center
             ) { CircularProgressIndicator() }
 
-            billList.isEmpty() -> Box(
+            billList.isEmpty() && carts.isEmpty() -> Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
@@ -83,6 +89,26 @@ fun BillsScreen(onOpenCart: () -> Unit) {
             ) { Text(stringResource(R.string.bills_empty)) }
 
             else -> LazyColumn(modifier = Modifier.padding(innerPadding)) {
+                if (carts.isNotEmpty()) {
+                    item(key = "carts_header") {
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Text(stringResource(R.string.waiting_carts_title), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                stringResource(R.string.waiting_carts_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    items(carts, key = { "cart_${it.userId}" }) { cart ->
+                        WaitingCartRow(
+                            cart = cart,
+                            onSave = { viewModel.saveCart(cart.userId) },
+                            onDiscard = { discardCartOwnerId = cart.userId }
+                        )
+                        HorizontalDivider()
+                    }
+                }
                 items(billList, key = { it.id }) { sale ->
                     BillRow(
                         sale = sale,
@@ -98,6 +124,22 @@ fun BillsScreen(onOpenCart: () -> Unit) {
                     HorizontalDivider()
                 }
             }
+        }
+    }
+
+    discardCartOwnerId?.let { ownerId ->
+        val cart = carts.firstOrNull { it.userId == ownerId }
+        if (cart == null) {
+            discardCartOwnerId = null
+        } else {
+            DiscardCartDialog(
+                cart = cart,
+                onConfirm = {
+                    discardCartOwnerId = null
+                    viewModel.discardCart(ownerId)
+                },
+                onDismiss = { discardCartOwnerId = null }
+            )
         }
     }
 

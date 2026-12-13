@@ -2,6 +2,7 @@ package com.albertsalendah.cafecashier.domain
 
 import com.albertsalendah.cafecashier.data.db.Expense
 import com.albertsalendah.cafecashier.data.db.ExpensePool
+import com.albertsalendah.cafecashier.data.db.Refund
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.SaleItem
 import com.albertsalendah.cafecashier.data.db.SaleItemStatus
@@ -46,16 +47,27 @@ fun sharePercent(part: Long, whole: Long): Int =
 // Sales that were paid in the range and voided afterwards. They are not part of the sales totals.
 data class VoidedSummary(val count: Int, val total: Long)
 
+// Refunds issued in the range (Phase 4c-3b, Q43): counted on the business date they were issued, whatever
+// the date of the sale they refund. [total] is the cash handed back.
+data class RefundSummary(val count: Int, val total: Long)
+
+fun refundSummary(refunds: List<Refund>): RefundSummary = RefundSummary(refunds.size, refunds.sumOf { it.amount })
+
 data class SalesReport(
     val range: EpochDayRange,
     val summary: SalesSummary,
     val perDay: List<DaySales>,         // days that had at least one sale, oldest first
     val products: List<ProductSales>,   // every product sold, best first (the screen shows the top 10)
     val expenses: ExpenseSummary,
-    val voided: VoidedSummary
+    val voided: VoidedSummary,
+    val refunds: RefundSummary = RefundSummary(0, 0)
 ) {
-    // Sales minus expenses of the range. Not a profit figure: it knows nothing about stock bought earlier.
-    val balance: Long get() = summary.total - expenses.total
+    /** What the sales took in, minus the cash handed back for refunds of the range. */
+    val totalAfterRefunds: Long get() = summary.total - refunds.total
+
+    // Sales minus refunds and expenses of the range. Not a profit figure: it knows nothing about stock bought
+    // earlier.
+    val balance: Long get() = totalAfterRefunds - expenses.total
 }
 
 // One line's revenue: price x quantity minus the product discount, rounded half up once per line,
@@ -75,7 +87,8 @@ fun buildReport(
     voidedSales: List<Sale>,
     paidItems: List<SaleItem>,
     expenses: List<Expense>,
-    categoryNames: Map<Long, String>
+    categoryNames: Map<Long, String>,
+    refunds: List<Refund> = emptyList()
 ): SalesReport {
     val summary = SalesSummary(
         saleCount = paidSales.size,
@@ -134,6 +147,7 @@ fun buildReport(
         perDay = perDay,
         products = products,
         expenses = expenseSummary,
-        voided = VoidedSummary(voidedSales.size, voidedSales.sumOf { it.total })
+        voided = VoidedSummary(voidedSales.size, voidedSales.sumOf { it.total }),
+        refunds = refundSummary(refunds)
     )
 }

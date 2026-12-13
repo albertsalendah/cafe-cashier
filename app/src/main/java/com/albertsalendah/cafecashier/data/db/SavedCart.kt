@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 
 // The cart a person is building, saved as it changes so it survives an app kill (H5, Phase 4d). One per
 // person. Removed in the same transaction that saves it as a bill or pays it, or when it is discarded.
-// A cart is not a sale: it has no bill number. Entities only for now; the DAO comes with Phase 4d.
+// A cart is not a sale: it has no bill number. Read and written through SavedCartDao (Phase 4d).
 @Entity(
     tableName = "saved_cart",
     foreignKeys = [ForeignKey(entity = AppUser::class, parentColumns = ["id"], childColumns = ["userId"], onDelete = ForeignKey.RESTRICT)]
@@ -40,7 +40,7 @@ data class SavedCartLine(
     val unitPrice: Long,
     val discountPercent: Int,
     val quantity: Int,
-    val addOns: String = "",                // chosen add-ons as JSON (name + price), see the cart code
+    val addOns: String = "",                // chosen add-on names as one text, joined like a sale line
     val note: String? = null,
     val itemId: Long? = null,               // the SaleItem id when the line came from a saved bill
     val cancelled: Boolean = false

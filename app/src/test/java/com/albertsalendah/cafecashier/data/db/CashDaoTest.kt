@@ -54,6 +54,8 @@ class CashDaoTest {
             movements += movement.copy(id = id)
             return id
         }
+        var refunded = 0L
+        override suspend fun refundTotal(bookId: Long) = refunded
         override fun observeCashSales(bookId: Long): Flow<Long> = emptyFlow()
         override suspend fun cashSales(bookId: Long) = sales
         override suspend fun getOpenBook() = book

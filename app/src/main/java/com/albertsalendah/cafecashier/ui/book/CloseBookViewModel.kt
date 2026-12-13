@@ -20,6 +20,7 @@ import com.albertsalendah.cafecashier.domain.ClosingReport
 import com.albertsalendah.cafecashier.domain.MAX_AUDIT_NOTE_LENGTH
 import com.albertsalendah.cafecashier.domain.ReportCount
 import com.albertsalendah.cafecashier.domain.UserRole
+import com.albertsalendah.cafecashier.domain.WaitingCart
 import com.albertsalendah.cafecashier.domain.buildClosingReport
 import com.albertsalendah.cafecashier.domain.canAccess
 import com.albertsalendah.cafecashier.domain.countDifference
@@ -33,6 +34,9 @@ import com.albertsalendah.cafecashier.domain.splitBills
 import com.albertsalendah.cafecashier.domain.toAuditWho
 import com.albertsalendah.cafecashier.domain.verifySecret
 import com.albertsalendah.cafecashier.ui.cleanAmountDigits
+import com.albertsalendah.cafecashier.ui.order.CartActionResult
+import com.albertsalendah.cafecashier.ui.order.WaitingCartService
+import com.albertsalendah.cafecashier.ui.order.messageRes
 import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -50,7 +54,8 @@ enum class CloseStep { LOADING, COUNT, BILLS, CASH_OUT, REVIEW, DONE, NOTHING_OP
 class CloseBookViewModel(
     private val dao: BookDao,
     private val session: SessionHolder,
-    private val clock: BusinessClock
+    private val clock: BusinessClock,
+    private val carts: WaitingCartService
 ) : ViewModel() {
 
     var step by mutableStateOf(CloseStep.LOADING)
@@ -58,6 +63,10 @@ class CloseBookViewModel(
     var book by mutableStateOf<Book?>(null)
         private set
     var bills by mutableStateOf<List<Sale>>(emptyList())
+        private set
+
+    // Carts people left waiting (H5): listed with Save as bill / Discard, they never block the close.
+    var waitingCarts by mutableStateOf<List<WaitingCart>>(emptyList())
         private set
 
     // A bill is carried over unless it has an entry here: the entry is its cancel reason (maybe still empty).
@@ -123,6 +132,7 @@ class CloseBookViewModel(
             }
             book = open
             bills = dao.getOpenSales()
+            waitingCarts = carts.listAll()
             // Bills that are gone (paid or cancelled elsewhere) lose their choice.
             cancelReasons.keys.retainAll(bills.map { it.id }.toSet())
             tolerance = dao.countTolerance() ?: 0L
@@ -135,7 +145,7 @@ class CloseBookViewModel(
     // The steps of this person's close, in order.
     private fun flow(): List<CloseStep> = buildList {
         add(CloseStep.COUNT)
-        if (bills.isNotEmpty()) add(CloseStep.BILLS)
+        if (bills.isNotEmpty() || waitingCarts.isNotEmpty() || step == CloseStep.BILLS) add(CloseStep.BILLS)
         if (!closedByStaff) add(CloseStep.CASH_OUT)
         add(CloseStep.REVIEW)
     }
@@ -220,6 +230,34 @@ class CloseBookViewModel(
 
     fun setReason(saleId: Long, text: String) {
         if (saleId in cancelReasons) cancelReasons[saleId] = text.take(200)
+    }
+
+    private var cartBusy = false
+
+    /** Save a waiting cart as a bill under its owner's name; the new bill then needs a carry / cancel choice. */
+    fun saveCart(userId: Long) = actOnCart { carts.saveAsBill(userId, canActForOthers = true) }
+
+    /** Throw a waiting cart away (logged, no reason asked). */
+    fun discardCart(userId: Long) = actOnCart { carts.discard(userId, canActForOthers = true) }
+
+    private fun actOnCart(action: suspend () -> CartActionResult) {
+        if (cartBusy || step != CloseStep.BILLS) return
+        cartBusy = true
+        viewModelScope.launch {
+            try {
+                message = action().messageRes()
+                // Show the new situation without leaving the step or losing the choices made so far.
+                bills = dao.getOpenSales()
+                waitingCarts = carts.listAll()
+                cancelReasons.keys.retainAll(bills.map { it.id }.toSet())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = R.string.waiting_cart_failed
+            } finally {
+                cartBusy = false
+            }
+        }
     }
 
     private fun decisions(): List<BillDecision> = bills.map { sale ->

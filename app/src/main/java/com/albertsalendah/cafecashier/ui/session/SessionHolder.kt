@@ -9,7 +9,6 @@ import com.albertsalendah.cafecashier.domain.Access
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.UserSummary
 import com.albertsalendah.cafecashier.domain.resolveAccess
-import com.albertsalendah.cafecashier.domain.shouldClearDraft
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -24,17 +23,15 @@ import kotlinx.coroutines.flow.map
 // View models never keep the person they were created with: they ask [currentActor] / [currentUser]
 // at the moment of the action, because someone else may have signed in since.
 //
-// [onUserChanged] throws away the order in progress (the app passes orderDraftHolder::clear).
+// [onSignedIn] and [onSignedOut] tell the saved cart keeper to show that person's cart or to keep it and
+// empty the screen's order (the app passes SavedCartKeeper::signedIn and ::signedOut).
 class SessionHolder(
     private val appUserDao: AppUserDao,
-    private val onUserChanged: () -> Unit
+    private val onSignedIn: (Long) -> Unit,
+    private val onSignedOut: () -> Unit
 ) {
     private val signedInId = MutableStateFlow<Long?>(null)
     private val setupHold = MutableStateFlow(false)
-
-    // Who locked the app last. The same person signing back in keeps their cart; anyone else starts
-    // with an empty one (see shouldClearDraft).
-    private var lastUserId: Long? = null
 
     val access: Flow<Access> = combine(
         appUserDao.observeAll(),
@@ -62,21 +59,21 @@ class SessionHolder(
 
     /** Call only after the PIN was checked (or the recovery code and a new PIN were accepted). */
     fun signIn(userId: Long) {
-        if (shouldClearDraft(lastUserId, userId)) onUserChanged()
-        lastUserId = null
         signedInId.value = userId
+        onSignedIn(userId)
     }
 
     /** The Lock button. Also called by the lock screen itself, so a stale id can never sign anyone in again. */
     fun signOut() {
-        signedInId.value?.let { lastUserId = it }
+        if (signedInId.value == null) return
         signedInId.value = null
+        onSignedOut()
     }
 
-    /** After a restore or at first run: forget who was signed in and who locked last. */
+    /** After a restore or at first run: forget who was signed in. */
     fun reset() {
-        lastUserId = null
         signedInId.value = null
+        onSignedOut()
     }
 
     /**

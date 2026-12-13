@@ -50,6 +50,8 @@ import com.albertsalendah.cafecashier.ui.bills.BillsScreen
 import com.albertsalendah.cafecashier.ui.book.BookBanner
 import com.albertsalendah.cafecashier.ui.book.BookState
 import com.albertsalendah.cafecashier.ui.book.BookViewModel
+import com.albertsalendah.cafecashier.ui.book.LockCartDialog
+import com.albertsalendah.cafecashier.ui.book.LockCartViewModel
 import com.albertsalendah.cafecashier.ui.book.LockHandoverDialog
 import com.albertsalendah.cafecashier.ui.book.LockHandoverViewModel
 import com.albertsalendah.cafecashier.ui.cash.CashScreen
@@ -115,10 +117,14 @@ fun HomeScreen(
     val lockHandover = viewModel<LockHandoverViewModel>(factory = appViewModelFactory())
     if (lockHandover.offering) LockHandoverDialog(lockHandover)
 
+    // Before that, a cart with unsaved items asks what to do with it (H5).
+    val lockCart = viewModel<LockCartViewModel>(factory = appViewModelFactory())
+    if (lockCart.offering) LockCartDialog(lockCart)
+
     Scaffold(
         bottomBar = {
             Column {
-                SessionStrip(currentUser) { lockHandover.requestLock(onLock) }
+                SessionStrip(currentUser) { lockCart.request { lockHandover.requestLock(onLock) } }
                 NavigationBar {
                     tabs.forEach { entry ->
                         NavigationBarItem(

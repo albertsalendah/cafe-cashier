@@ -15,13 +15,18 @@ import kotlinx.coroutines.flow.update
 
 // The order being taken. One instance for the whole app (CafeCashierApp.orderDraftHolder), so the
 // Order screen, the cart and the checkout all see the same draft and it survives tab switches.
-// It lives in memory only: it is gone if Android kills the app, which is why a bill can be saved.
+// It lives in memory, but SavedCartKeeper copies it into the database for the signed-in person (H5), so
+// it is not lost when the app is locked, another person signs in, or Android kills the app.
 class OrderDraftHolder {
     private val _draft = MutableStateFlow(OrderDraft())
     val draft: StateFlow<OrderDraft> = _draft.asStateFlow()
 
     // The draft as it was when it was opened from a saved bill (null for a brand new order).
+    @Volatile
     private var baseline: OrderDraft? = null
+
+    // The saved bill the draft was opened from (null for a new order); used by the saved cart keeper.
+    fun baseline(): OrderDraft? = baseline
 
     fun update(transform: (OrderDraft) -> OrderDraft) {
         _draft.update(transform)
@@ -37,6 +42,13 @@ class OrderDraftHolder {
     fun load(opened: OrderDraft) {
         baseline = opened
         _draft.value = opened
+    }
+
+    // Put back a cart that was kept in the database: [baseline] is the saved bill it was opened from, or
+    // null for a new order.
+    fun restore(restored: OrderDraft, baseline: OrderDraft?) {
+        this.baseline = baseline
+        _draft.value = restored
     }
 
     // True if there is something that would be lost by clearing: a new order that has lines, or a

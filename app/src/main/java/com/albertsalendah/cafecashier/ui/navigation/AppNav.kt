@@ -88,6 +88,7 @@ fun AppNav(currentUser: UserSummary, onLock: () -> Unit) {
                 SaleDetailScreen(
                     saleId = key.saleId,
                     canVoid = canAccess(currentUser, AppArea.VOID_SALE),
+                    canRefund = canAccess(currentUser, AppArea.REFUND),
                     onBack = { backStack.removeLastOrNull() }
                 )
             }

@@ -8,6 +8,7 @@ import com.albertsalendah.cafecashier.data.db.CorrectionEntry
 import com.albertsalendah.cafecashier.data.db.CorrectionKind
 import com.albertsalendah.cafecashier.data.db.Expense
 import com.albertsalendah.cafecashier.data.db.ExpensePool
+import com.albertsalendah.cafecashier.data.db.Refund
 import com.albertsalendah.cafecashier.data.db.Sale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -17,8 +18,7 @@ import kotlinx.serialization.json.Json
 // line classes double as the results of the aggregate queries in BookDao (the property names are the
 // column names there), so none of them has default values (Room picks the one constructor).
 //
-// Not in the report yet (later phases): expected/counted cash and the difference, corrections, refunds,
-// handover checkpoints, pricing-change notes.
+// Not in the report yet (later phases): pricing-change notes.
 
 @Serializable
 data class ReportSales(
@@ -85,7 +85,7 @@ data class ReportCashLine(
 /**
  * The drawer side of the report (Phase 4b-2). Cancelled expenses are not counted. Operational expenses are
  * one information line: they don't touch the drawer. [lowestExpected] is the lowest expected cash that an
- * expense or a cash out left behind, null when it never went below zero (Q19).
+ * expense, a cash out or a refund left behind, null when it never went below zero (Q19).
  */
 @Serializable
 data class ReportCash(
@@ -106,7 +106,8 @@ data class ReportRejected(val action: String, val amount: Long?, val note: Strin
 fun buildReportCash(
     expenses: List<Expense>,
     movements: List<CashMovement>,
-    corrections: List<ReportCorrection> = emptyList()
+    corrections: List<ReportCorrection> = emptyList(),
+    refunds: List<Refund> = emptyList()
 ): ReportCash {
     val live = expenses.filter { !it.cancelled }
     val drawer = live.filter { it.pool == ExpensePool.DAILY_CASH }
@@ -117,8 +118,10 @@ fun buildReportCash(
         drawerExpenses = drawer,
         operationalTotal = live.filter { it.pool == ExpensePool.OPERATIONAL }.sumOf { it.total },
         movements = movements.map { ReportCashLine(it.direction, it.reason, it.note, it.amount) },
-        lowestExpected = (live.mapNotNull { it.expectedCashAfter } + movements.mapNotNull { it.expectedCashAfter })
-            .minOrNull(),
+        lowestExpected = (
+            live.mapNotNull { it.expectedCashAfter } + movements.mapNotNull { it.expectedCashAfter } +
+                refunds.mapNotNull { it.expectedCashAfter }
+            ).minOrNull(),
         corrections = corrections
     )
 }
@@ -149,7 +152,8 @@ data class ReportAggregates(
     val dates: List<ReportDateLine>,
     val cash: ReportCash = ReportCash(),
     val rejected: List<ReportRejected> = emptyList(),
-    val handover: ReportHandover? = null
+    val handover: ReportHandover? = null,
+    val refunds: ReportRefunds = ReportRefunds()
 )
 
 @Serializable
@@ -178,8 +182,16 @@ data class ClosingReport(
     // Added in Phase 4c-1; a report frozen before it has no count.
     val count: ReportCount? = null,
     // Added in Phase 4c-2; a report frozen before it has no handover part.
-    val handover: ReportHandover? = null
-)
+    val handover: ReportHandover? = null,
+    // Added in Phase 4c-3b; a report frozen before it has no refunds.
+    val refunds: ReportRefunds = ReportRefunds()
+) {
+    /** Net sales minus the net part of the refunds issued in this book (Q43): the book's headline. */
+    val netAfterRefunds: Long get() = sales.netSales - refunds.net
+
+    /** What the sales took in, minus the cash handed back for refunds. */
+    val totalAfterRefunds: Long get() = sales.total - refunds.amount
+}
 
 /** What to do with one open bill at close: carry it over (null reason) or cancel it with a reason. */
 data class BillDecision(val saleId: Long, val cancelReason: String?)
@@ -234,7 +246,8 @@ fun buildClosingReport(
     cash = aggregates.cash,
     rejected = aggregates.rejected,
     count = count,
-    handover = aggregates.handover
+    handover = aggregates.handover,
+    refunds = aggregates.refunds
 )
 
 private val reportJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }

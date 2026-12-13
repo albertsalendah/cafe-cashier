@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="refund_button">Refund</string>
+    <string name="refunds_title">Refunds</string>
+    <string name="refund_title">Refund this sale</string>
+    <string name="refund_intro">The sale stays as it was. The refund is recorded in the open book, today, and the cash is taken from the drawer.</string>
+    <string name="refund_left">Can still be refunded: %1$s</string>
+    <string name="refund_amount">Amount to refund</string>
+    <string name="refund_all">Refund all that is left</string>
+    <string name="refund_reason">Reason (required)</string>
+    <string name="refund_permanent_hint">A refund can\'t be edited or cancelled.</string>
+    <string name="refund_pin_label">Your PIN</string>
+    <string name="refund_saved">Refund saved</string>
+    <string name="refund_needs_book">Open a book first. A refund is recorded in the open book.</string>
+    <string name="refund_no_void">This sale has a refund, so it can\'t be voided.</string>
+    <string name="refund_summary">Refunded %1$s of %2$s</string>
+    <string name="refund_of_bill">Refund of %1$s</string>
+    <string name="refund_sold_in_book">sold in book %1$s</string>
+    <string name="refund_total_line">Refunds (%1$d)</string>
+    <string name="refund_negative_message">This refund takes out more cash than the drawer should have.</string>
+    <string name="refund_error_not_allowed">Only an Admin can refund.</string>
+    <string name="refund_error_not_paid">This sale is not paid, or was voided.</string>
+    <string name="refund_error_nothing_left">This sale is already refunded in full.</string>
+    <string name="refund_error_amount">Enter an amount above zero.</string>
+    <string name="refund_error_over">That is more than what is left to refund.</string>
+    <string name="refund_error_reason">Write the reason.</string>
+    <string name="close_net_after_refunds">Net sales after refunds</string>
+    <string name="report_refunds_line">Refunds (%1$s)</string>
+    <string name="report_after_refunds">Total after refunds</string>
+    <string name="audit_action_refund_issued">Refund</string>
+</resources>

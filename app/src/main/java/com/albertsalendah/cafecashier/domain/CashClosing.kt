@@ -18,21 +18,25 @@ data class DayClosing(
     val cashIn: Long = 0,
     val cashOut: Long = 0,
     // Correction entries of this book that change expected cash (Phase 4c-3a), signed.
-    val corrections: Long = 0
+    val corrections: Long = 0,
+    // Cash handed back for refunds issued in this book (Phase 4c-3b).
+    val refunds: Long = 0
 ) {
     // What should be in the drawer now. Operational expenses are paid from elsewhere, so they don't
     // reduce it.
-    val expectedCash: Long get() = openingCash + cashSales + cashIn - cashOut - dailyCashExpenses + corrections
+    val expectedCash: Long get() =
+        openingCash + cashSales + cashIn - cashOut - dailyCashExpenses + corrections - refunds
 }
 
-// [expenses] and [movements] are the book's; cancelled expenses are skipped. Works with nothing at all
-// (everything is just 0).
+// [expenses] and [movements] are the book's; cancelled expenses are skipped. [refunds] is the cash given back
+// for the book's refunds. Works with nothing at all (everything is just 0).
 fun calculateClosing(
     openingCash: Long?,
     cashSales: Long,
     expenses: List<Expense>,
     movements: List<CashMovement> = emptyList(),
-    corrections: List<CorrectionEntry> = emptyList()
+    corrections: List<CorrectionEntry> = emptyList(),
+    refunds: Long = 0
 ): DayClosing {
     val counted = expenses.filter { !it.cancelled }
     return DayClosing(
@@ -43,6 +47,7 @@ fun calculateClosing(
         operationalExpenses = counted.filter { it.pool == ExpensePool.OPERATIONAL }.sumOf { it.total },
         cashIn = movements.filter { it.direction == CashDirection.IN }.sumOf { it.amount },
         cashOut = movements.filter { it.direction == CashDirection.OUT }.sumOf { it.amount },
-        corrections = correctionsNet(corrections)
+        corrections = correctionsNet(corrections),
+        refunds = refunds
     )
 }

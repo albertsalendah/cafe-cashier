@@ -30,11 +30,3 @@ fun resolveAccess(
     val user = users.firstOrNull { it.id == id && it.active } ?: return Access.Locked
     return Access.SignedIn(user)
 }
-
-/**
- * Whether the order in progress must be thrown away when [newUserId] signs in. The person who locked
- * the app ([lastUserId]) gets their cart back; a different person starts with an empty one, so an
- * order never leaks from one user to the next. Null [lastUserId] = nobody locked it (first sign-in).
- */
-fun shouldClearDraft(lastUserId: Long?, newUserId: Long): Boolean =
-    lastUserId != null && lastUserId != newUserId

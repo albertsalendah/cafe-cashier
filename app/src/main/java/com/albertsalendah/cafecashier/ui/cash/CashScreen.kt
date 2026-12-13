@@ -59,6 +59,8 @@ import com.albertsalendah.cafecashier.ui.book.bookLabelText
 import com.albertsalendah.cafecashier.ui.book.signedAmountText
 import com.albertsalendah.cafecashier.ui.formatBillTime
 import com.albertsalendah.cafecashier.ui.formatRupiah
+import com.albertsalendah.cafecashier.data.db.RefundLine
+import com.albertsalendah.cafecashier.ui.order.billNumberText
 
 // The Cash tab: the drawer of the open book (Phase 4b). An Admin sees opening cash + cash sales + cash in
 // - cash out - drawer expenses, every expense, and can put cash in or take it out; staff with the expense
@@ -202,6 +204,19 @@ fun CashScreen(adminView: Boolean, onOpenExpenseCategories: () -> Unit) {
                             }
                             items(current.corrections, key = { "correction-${it.entry.id}" }) { row ->
                                 CorrectionItem(row)
+                                HorizontalDivider()
+                            }
+                        }
+                        if (current.refunds.isNotEmpty()) {
+                            item(key = "refund-header") {
+                                Text(
+                                    text = stringResource(R.string.refunds_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)
+                                )
+                            }
+                            items(current.refunds, key = { "refund-${it.id}" }) { line ->
+                                RefundItem(line)
                                 HorizontalDivider()
                             }
                         }
@@ -368,6 +383,9 @@ private fun DrawerCard(drawer: DayClosing, modifier: Modifier = Modifier) {
             if (drawer.corrections != 0L) {
                 DrawerRow(stringResource(R.string.corrections_title), signedAmountText(drawer.corrections))
             }
+            if (drawer.refunds > 0) {
+                DrawerRow(stringResource(R.string.refunds_title), "− " + formatRupiah(drawer.refunds))
+            }
             HorizontalDivider()
             DrawerRow(
                 label = stringResource(R.string.closing_expected),
@@ -432,6 +450,26 @@ private fun MovementItem(movement: CashMovement) {
         headlineContent = { Text(stringResource(cashReasonRes(movement.reason))) },
         supportingContent = { Text(detail) },
         trailingContent = { Text((if (goingOut) "− " else "+ ") + formatRupiah(movement.amount)) }
+    )
+}
+
+// One refund issued in this book: "Refund of #17 · 1 Dec", "reason · time · who (· flag)" and the amount handed
+// back. The sale itself may be from an earlier book.
+@Composable
+private fun RefundItem(line: RefundLine) {
+    val detail = listOfNotNull(
+        line.reason,
+        formatBillTime(line.at),
+        line.byName,
+        stringResource(R.string.expense_flag_negative).takeIf { line.expectedCashAfter != null }
+    ).joinToString(" · ")
+    ListItem(
+        overlineContent = { Text(stringResource(R.string.refund_button)) },
+        headlineContent = {
+            Text(stringResource(R.string.refund_of_bill, billNumberText(line.billNumber, line.saleBusinessDate)))
+        },
+        supportingContent = { Text(detail) },
+        trailingContent = { Text("− " + formatRupiah(line.amount)) }
     )
 }
 
