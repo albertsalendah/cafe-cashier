@@ -11,6 +11,8 @@ import com.albertsalendah.cafecashier.data.db.AuditedWriteDao
 import com.albertsalendah.cafecashier.data.db.DEFAULT_NEW_DAY_HOUR
 import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.db.SettingsDao
+import com.albertsalendah.cafecashier.domain.DEFAULT_IDLE_LOCK_MINUTES
+import com.albertsalendah.cafecashier.domain.IDLE_LOCK_CHOICES
 import com.albertsalendah.cafecashier.domain.parseCountTolerance
 import com.albertsalendah.cafecashier.domain.parseRoundingStep
 import com.albertsalendah.cafecashier.domain.pricingChanged
@@ -59,6 +61,8 @@ class SettingsViewModel(
         private set
     var handoverEnabled by mutableStateOf(true)
         private set
+    var idleLockMinutes by mutableStateOf(DEFAULT_IDLE_LOCK_MINUTES)
+        private set
 
     var accentColor by mutableStateOf<Int?>(null)
         private set
@@ -91,6 +95,7 @@ class SettingsViewModel(
             newDayHour = s.newDayHour
             toleranceText = s.countTolerance.toString()
             handoverEnabled = s.handoverEnabled
+            idleLockMinutes = s.idleLockMinutes
             accentColor = s.accentColor
             logoName = s.logoPath
             ready = true
@@ -120,6 +125,7 @@ class SettingsViewModel(
                 newDayHour != original.newDayHour ||
                 (toleranceToSave ?: -1L) != original.countTolerance ||
                 handoverEnabled != original.handoverEnabled ||
+                idleLockMinutes != original.idleLockMinutes ||
                 accentColor != original.accentColor ||
                 logoName != original.logoPath
             )
@@ -154,6 +160,10 @@ class SettingsViewModel(
 
     fun onHandoverEnabledChange(enabled: Boolean) {
         handoverEnabled = enabled
+    }
+
+    fun onIdleLockChange(minutes: Int) {
+        if (minutes in IDLE_LOCK_CHOICES) idleLockMinutes = minutes
     }
 
     fun onNewDayHourChange(hour: Int) {
@@ -215,6 +225,7 @@ class SettingsViewModel(
                 newDayHour = newDayHour,
                 countTolerance = tolerance,
                 handoverEnabled = handoverEnabled,
+                idleLockMinutes = idleLockMinutes,
                 logoPath = logoName,
                 accentColor = accentColor
             )

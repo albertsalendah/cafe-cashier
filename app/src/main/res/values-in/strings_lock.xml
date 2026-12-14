@@ -16,6 +16,6 @@
     <string name="recovery_code_wrong">Kode itu tidak benar.</string>
     <string name="recovery_continue">Lanjut</string>
     <string name="recovery_new_pin_title">Pilih PIN baru</string>
-    <string name="recovery_new_pin_help">Pilih PIN baru untuk %1$s. Anda akan langsung masuk.</string>
+    <string name="recovery_new_pin_help">Pilih PIN baru untuk %1$s. Setelah itu kode pemulihan baru ditampilkan, lalu Anda masuk.</string>
     <string name="recovery_failed">PIN baru tidak bisa diatur. Coba lagi.</string>
 </resources>

@@ -60,6 +60,7 @@ import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.AppLanguage
 import com.albertsalendah.cafecashier.data.db.OrderType
 import com.albertsalendah.cafecashier.domain.CalcLine
+import com.albertsalendah.cafecashier.domain.IDLE_LOCK_CHOICES
 import com.albertsalendah.cafecashier.domain.NEW_DAY_HOUR_CHOICES
 import com.albertsalendah.cafecashier.domain.PricingSettings
 import com.albertsalendah.cafecashier.domain.calculateSale
@@ -284,6 +285,37 @@ fun SettingsScreen(onDone: () -> Unit) {
                         )
                     },
                     modifier = Modifier.fillMaxWidth()
+                )
+
+                // Auto-lock (Phase 5a-2, findings #8): the app signs out after this long without a touch.
+                Text(
+                    text = stringResource(R.string.idle_lock_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    for (minutes in IDLE_LOCK_CHOICES) {
+                        FilterChip(
+                            selected = viewModel.idleLockMinutes == minutes,
+                            onClick = { viewModel.onIdleLockChange(minutes) },
+                            label = {
+                                Text(
+                                    when (minutes) {
+                                        0 -> stringResource(R.string.idle_lock_off)
+                                        60 -> stringResource(R.string.idle_lock_hour)
+                                        else -> stringResource(R.string.idle_lock_minutes, minutes)
+                                    }
+                                )
+                            }
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(R.string.idle_lock_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 // Handover counts (findings N5): on by default, effective from the next sale.

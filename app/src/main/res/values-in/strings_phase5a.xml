@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 5a: lock and PIN rules -->
+    <string name="recovery_renewed_note">Kode yang baru saja Anda pakai tidak berlaku lagi. Kode baru ini menggantikannya.</string>
+    <string name="user_admin_pin_label">PIN Anda sendiri</string>
+    <string name="user_admin_pin_help">Untuk membuat PIN baru bagi orang ini, ketik lagi PIN Anda sendiri.</string>
+    <string name="idle_lock_title">Kunci otomatis</string>
+    <string name="idle_lock_off">Mati</string>
+    <string name="idle_lock_minutes">%1$d menit</string>
+    <string name="idle_lock_hour">1 jam</string>
+    <string name="idle_lock_hint">Mengunci aplikasi bila layar tidak disentuh selama waktu ini. Keranjang yang sedang berjalan tetap disimpan untuk orang tersebut. Papan ketik atau dialog yang terbuka diberi waktu minimal 5 menit.</string>
+</resources>

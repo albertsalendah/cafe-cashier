@@ -53,12 +53,17 @@ class BackupRulesTest {
 
     @Test
     fun aBackupFromTheSameSchemaIsAccepted() {
-        assertEquals(BackupCheck.OK, checkBackup(manifest, databaseVersion = 1, currentSchemaVersion = 1))
+        assertEquals(BackupCheck.OK, checkBackup(manifest, databaseVersion = 3, currentSchemaVersion = 3))
     }
 
     @Test
     fun anOlderBackupIsAccepted() {
-        assertEquals(BackupCheck.OK, checkBackup(manifest, databaseVersion = 1, currentSchemaVersion = 3))
+        assertEquals(BackupCheck.OK, checkBackup(manifest, databaseVersion = OLDEST_RESTORABLE_SCHEMA, currentSchemaVersion = OLDEST_RESTORABLE_SCHEMA + 1))
+    }
+
+    @Test
+    fun aBackupFromAnOldTestVersionIsRefused() {
+        assertEquals(BackupCheck.MADE_BY_OLD_APP, checkBackup(manifest, databaseVersion = OLDEST_RESTORABLE_SCHEMA - 1, currentSchemaVersion = 3))
     }
 
     @Test

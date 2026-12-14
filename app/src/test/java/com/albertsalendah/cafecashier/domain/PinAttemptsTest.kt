@@ -15,8 +15,15 @@ class PinAttemptsTest {
     }
 
     private var now = 1_000_000L
+    private var elapsed = 500_000L
     private val store = MapStore()
-    private val attempts = PinAttempts(store) { now }
+    private val attempts = PinAttempts(store, { now }, { elapsed })
+
+    // Time passes on both clocks, like it does on a phone.
+    private fun pass(millis: Long) {
+        now += millis
+        elapsed += millis
+    }
 
     private fun fail(key: String, times: Int): Long {
         var wait = 0L
@@ -33,22 +40,22 @@ class PinAttemptsTest {
     @Test
     fun theFifthWrongTryWaitsThirtySecondsAndItCountsDown() {
         assertEquals(30_000L, fail("a", 5))
-        now += 10_000
+        pass(10_000)
         assertEquals(20_000L, attempts.remainingMillis("a"))
-        now += 20_000
+        pass(20_000)
         assertEquals(0L, attempts.remainingMillis("a"))
     }
 
     @Test
     fun theWaitsGrowWithEveryWrongTry() {
         assertEquals(30_000L, fail("a", 5))
-        now += 30_000
+        pass(30_000)
         assertEquals(60_000L, attempts.recordFailure("a"))
-        now += 60_000
+        pass(60_000)
         assertEquals(300_000L, attempts.recordFailure("a"))
-        now += 300_000
+        pass(300_000)
         assertEquals(900_000L, attempts.recordFailure("a"))
-        now += 900_000
+        pass(900_000)
         assertEquals(900_000L, attempts.recordFailure("a"))      // stays at fifteen minutes
     }
 
@@ -72,7 +79,7 @@ class PinAttemptsTest {
     fun theCountSurvivesANewInstanceOnTheSameStore() {
         // What killing the app does: a new PinAttempts, the same saved state.
         fail("a", 6)
-        val afterRestart = PinAttempts(store) { now }
+        val afterRestart = PinAttempts(store, { now }, { elapsed })
         assertEquals(60_000L, afterRestart.remainingMillis("a"))
     }
 
@@ -81,6 +88,55 @@ class PinAttemptsTest {
         fail("a", 5)
         now -= 10_000_000
         assertEquals(30_000L, attempts.remainingMillis("a"))
+    }
+
+    @Test
+    fun changingThePhoneTimeDoesNotShortenTheWait() {
+        fail("a", 5)
+        now += 10_000_000          // the date set forward; no real time passed
+        assertEquals(30_000L, attempts.remainingMillis("a"))
+        elapsed += 12_000          // 12 real seconds
+        now += 12_000
+        assertEquals(18_000L, attempts.remainingMillis("a"))
+    }
+
+    @Test
+    fun aClockSetBackDoesNotStretchTheWait() {
+        fail("a", 5)
+        elapsed += 20_000
+        now -= 10_000_000
+        assertEquals(10_000L, attempts.remainingMillis("a"))
+    }
+
+    @Test
+    fun afterARestartOfThePhoneTheWallClockIsTheFallback() {
+        fail("a", 5)
+        elapsed = 5_000            // the phone started again: time since boot is small
+        now += 10_000
+        assertEquals(20_000L, attempts.remainingMillis("a"))
+        now += 20_000
+        assertEquals(0L, attempts.remainingMillis("a"))
+    }
+
+    @Test
+    fun afterARestartAWallClockSetBackStillWaitsTheFullTime() {
+        fail("a", 5)
+        elapsed = 5_000
+        now -= 10_000_000
+        assertEquals(30_000L, attempts.remainingMillis("a"))
+    }
+
+    @Test
+    fun savedStateWithoutAnElapsedTimeUsesTheWallClock() {
+        store.write("a", AttemptState(failed = 5, lastFailureAt = now))
+        pass(10_000)
+        assertEquals(20_000L, attempts.remainingMillis("a"))
+    }
+
+    @Test
+    fun theWaitFunctionIsZeroWhileTheCountIsFree() {
+        assertEquals(0L, remainingWaitMillis(4, 1_000, 500, 1_000, 500))
+        assertEquals(30_000L, remainingWaitMillis(5, 1_000, 500, 1_000, 500))
     }
 
     @Test

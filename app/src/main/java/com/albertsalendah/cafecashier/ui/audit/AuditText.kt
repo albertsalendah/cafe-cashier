@@ -15,6 +15,7 @@ import com.albertsalendah.cafecashier.domain.AuditAction
 import com.albertsalendah.cafecashier.domain.AuditField
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.bookLabel
+import com.albertsalendah.cafecashier.ui.backup.formatBackupTime
 import com.albertsalendah.cafecashier.ui.book.signedAmountText
 import com.albertsalendah.cafecashier.ui.cash.cashReasonRes
 import com.albertsalendah.cafecashier.ui.cash.correctionKindRes
@@ -36,6 +37,7 @@ fun auditActionRes(action: String): Int? = when (action) {
     AuditAction.ACCESS_CHANGED -> R.string.audit_action_access_changed
     AuditAction.PIN_CHANGED -> R.string.audit_action_pin_changed
     AuditAction.RECOVERY_CODE_RENEWED -> R.string.audit_action_recovery_renewed
+    AuditAction.BACKUP_RESTORED -> R.string.audit_action_backup_restored
     AuditAction.SETTING_CHANGED -> R.string.audit_action_setting_changed
     AuditAction.SALE_VOIDED -> R.string.audit_action_sale_voided
     AuditAction.BILL_CANCELLED -> R.string.audit_action_bill_cancelled
@@ -83,6 +85,7 @@ fun auditFieldRes(field: String): Int? = when (field) {
     AuditField.HANDOVER_ENABLED -> R.string.audit_field_handover
     AuditField.COUNT_TOLERANCE -> R.string.audit_field_tolerance
     AuditField.IDLE_LOCK_MINUTES -> R.string.audit_field_idle_lock
+    AuditField.BACKUP_MADE_AT -> R.string.audit_field_backup_made_at
     AuditField.ORDER_DISCOUNT -> R.string.audit_field_order_discount
     AuditField.DISCOUNT_PERCENT -> R.string.audit_field_discount_preset_percent
     AuditField.OPENING_CASH -> R.string.opening_cash
@@ -120,6 +123,7 @@ fun auditValueText(field: String?, value: String?): String {
         value == AUDIT_VIA_RECOVERY_CODE -> stringResource(R.string.audit_via_recovery_code)
         field in RUPIAH_FIELDS -> value.toLongOrNull()?.let(::formatRupiah) ?: value
         field in PERCENT_FIELDS -> "$value%"
+        field == AuditField.BACKUP_MADE_AT -> value.toLongOrNull()?.let(::formatBackupTime) ?: value
         field == AuditField.NEW_DAY_HOUR -> value.toIntOrNull()?.let { "%02d:00".format(it) } ?: value
         field == AuditField.IDLE_LOCK_MINUTES -> when (val minutes = value.toIntOrNull()) {
             null -> value

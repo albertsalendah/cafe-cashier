@@ -16,6 +16,6 @@
     <string name="recovery_code_wrong">That code is not right.</string>
     <string name="recovery_continue">Continue</string>
     <string name="recovery_new_pin_title">Choose a new PIN</string>
-    <string name="recovery_new_pin_help">Choose a new PIN for %1$s. You will be signed in right away.</string>
+    <string name="recovery_new_pin_help">Choose a new PIN for %1$s. Then a new recovery code is shown, and you are signed in.</string>
     <string name="recovery_failed">Couldn\'t set the new PIN. Try again.</string>
 </resources>

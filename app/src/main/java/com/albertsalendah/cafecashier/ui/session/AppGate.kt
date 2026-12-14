@@ -13,7 +13,7 @@ import com.albertsalendah.cafecashier.ui.lock.LockScreen
 import com.albertsalendah.cafecashier.ui.navigation.AppNav
 
 // The door of the app: the first-run screen while no user exists, the lock screen while nobody is
-// signed in, the app otherwise. The app (with its back stack and screen state) is rebuilt whenever the
+// signed in, the app otherwise (which locks itself again after the idle time). The app (with its back stack and screen state) is rebuilt whenever the
 // person, their role or their switches change, and is left completely while locked, so the next user
 // never inherits an open screen or a tab.
 @Composable
@@ -33,8 +33,12 @@ fun AppGate() {
             LockScreen()
         }
 
-        is Access.SignedIn -> key(current.user.id, current.user.role, current.user.permissions) {
-            AppNav(currentUser = current.user, onLock = session::signOut)
+        is Access.SignedIn -> {
+            // Signs the person out after the idle time chosen in Settings (Phase 5a-2).
+            IdleLockWatcher(onIdle = session::signOut)
+            key(current.user.id, current.user.role, current.user.permissions) {
+                AppNav(currentUser = current.user, onLock = session::signOut)
+            }
         }
     }
 }

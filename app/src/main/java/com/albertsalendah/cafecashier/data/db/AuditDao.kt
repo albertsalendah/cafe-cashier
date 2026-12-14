@@ -128,6 +128,14 @@ abstract class AuditedWriteDao {
         entries.forEach { insertAudit(it) }
     }
 
+    // A person and the Settings in one go: a new PIN together with a new recovery code (Phase 5a).
+    @Transaction
+    open suspend fun changeUserAndSettings(user: AppUser, settings: Settings, entries: List<AuditEntry>) {
+        updateUser(user)
+        upsertSettings(settings)
+        entries.forEach { insertAudit(it) }
+    }
+
     @Transaction
     open suspend fun changeSettings(settings: Settings, entries: List<AuditEntry>) {
         upsertSettings(settings)

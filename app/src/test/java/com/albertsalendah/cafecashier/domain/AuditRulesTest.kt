@@ -239,4 +239,22 @@ class AuditRulesTest {
         assertEquals(3L, waitingDays(1_000, 1_000 + 3 * day + 5))
         assertEquals(0L, waitingDays(10_000, 5_000))
     }
+
+    // ---- restored backup (Phase 5b) ----
+
+    @Test
+    fun aRestoreIsLoggedWithTheAdminNameAsTextAndNoActorId() {
+        val entry = restoredBackupEntry(5_000, "Richard", 4_000)
+        assertEquals(AuditAction.BACKUP_RESTORED, entry.action)
+        assertEquals(AuditField.BACKUP_MADE_AT, entry.field)
+        assertEquals("4000", entry.newValue)
+        assertNull(entry.actorId)
+        assertEquals("Richard", entry.actorName)
+        assertEquals(ReviewStatus.NONE, entry.status)
+    }
+
+    @Test
+    fun aFirstRunRestoreIsLoggedWithoutAName() {
+        assertNull(restoredBackupEntry(5_000, null, 4_000).actorName)
+    }
 }

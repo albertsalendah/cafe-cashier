@@ -18,8 +18,6 @@
     <string name="backup_section_restore">Pulihkan</string>
     <string name="backup_restore_explain">Mengganti semua data di ponsel ini dengan data dari file cadangan. Gunakan setelah berganti ponsel atau jika terjadi masalah.</string>
     <string name="backup_restore_pick">Pulihkan dari file cadangan</string>
-    <string name="backup_confirm_title">Pulihkan cadangan ini?</string>
-    <string name="backup_confirm_message">Cadangan dibuat pada %1$s.\n\nSemua data di ponsel ini (penjualan, menu, pengaturan, dan foto) akan diganti dengan isi cadangan ini. Tindakan ini tidak dapat diurungkan, jadi buat cadangan data saat ini terlebih dahulu jika mungkin masih dibutuhkan.\n\nAplikasi akan dimulai ulang saat pemulihan siap.</string>
     <string name="backup_confirm_action">Pulihkan dan mulai ulang</string>
     <string name="backup_not_a_backup">File itu bukan cadangan dari aplikasi ini.</string>
     <string name="backup_newer_app">Cadangan itu dibuat oleh versi aplikasi yang lebih baru. Perbarui aplikasi dulu.</string>

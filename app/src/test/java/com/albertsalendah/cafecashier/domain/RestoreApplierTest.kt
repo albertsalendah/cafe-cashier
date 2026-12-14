@@ -18,6 +18,8 @@ class RestoreApplierTest {
     private lateinit var db: File
     private lateinit var images: File
     private lateinit var staging: File
+    private lateinit var previous: File
+    private val now = 1_800_000_000_000L
 
     @Before
     fun setUp() {
@@ -25,6 +27,7 @@ class RestoreApplierTest {
         db = File(databases, "cafe_cashier.db")
         images = File(tmp.root, "product_images")
         staging = File(tmp.root, "restore_staging")
+        previous = File(tmp.root, "previous_data")
     }
 
     private fun liveData() {
@@ -45,7 +48,7 @@ class RestoreApplierTest {
         if (confirmed) File(staging, STAGING_READY_MARKER).writeText("1")
     }
 
-    private fun run() = applyStagedRestore(staging, db, images)
+    private fun run() = applyStagedRestore(staging, db, images, previous, now)
 
     private fun assertNothingLeftOver() {
         assertEquals(setOf("cafe_cashier.db"), databases.list()!!.toSet().filter { !it.endsWith("-wal") && !it.endsWith("-shm") }.toSet())
@@ -92,6 +95,56 @@ class RestoreApplierTest {
     }
 
     @Test
+    fun theReplacedDataIsKeptNotDeleted() {
+        liveData()
+        stagedBackup()
+        assertEquals(RestoreOutcome.RESTORED, run())
+
+        val kept = File(previous, now.toString())
+        assertEquals("OLD-DB", File(kept, "cafe_cashier.db").readText())
+        assertEquals("OLD-WAL", File(kept, "cafe_cashier.db-wal").readText())
+        assertEquals("OLD-SHM", File(kept, "cafe_cashier.db-shm").readText())
+        assertEquals("OLD-PHOTO", File(kept, "product_images/old.jpg").readText())
+        val copy = latestPreviousCopy(previous, "cafe_cashier.db")!!
+        assertEquals(now, copy.madeAt)
+        assertEquals(kept, copy.folder)
+    }
+
+    @Test
+    fun aFirstEverRestoreKeepsNothingAndLeavesNoEmptyFolder() {
+        stagedBackup()
+        assertEquals(RestoreOutcome.RESTORED, run())
+        assertFalse(previous.exists() && previous.list()!!.isNotEmpty())
+        assertEquals(null, latestPreviousCopy(previous, "cafe_cashier.db"))
+    }
+
+    @Test
+    fun theNewestKeptCopyIsTheOneOffered() {
+        for (at in listOf(1000L, 3000L, 2000L)) {
+            File(previous, at.toString()).mkdirs()
+            File(previous, "$at/cafe_cashier.db").writeText("DB$at")
+        }
+        File(previous, "9999").mkdirs() // no database inside: not a usable copy
+        File(previous, "notes").mkdirs()
+        assertEquals(3000L, latestPreviousCopy(previous, "cafe_cashier.db")!!.madeAt)
+    }
+
+    @Test
+    fun keptCopiesOlderThanThirtyDaysAreDeletedAndTheRestStays() {
+        val day = 24L * 60 * 60 * 1000
+        File(previous, (now - 31 * day).toString()).mkdirs()
+        File(previous, (now - 29 * day).toString()).mkdirs()
+        File(previous, "somebody-elses-folder").mkdirs()
+        File(previous, "${now - 31 * day}/cafe_cashier.db").writeText("x")
+
+        deleteOldPreviousCopies(previous, now)
+
+        assertFalse(File(previous, (now - 31 * day).toString()).exists())
+        assertTrue(File(previous, (now - 29 * day).toString()).exists())
+        assertTrue(File(previous, "somebody-elses-folder").exists())
+    }
+
+    @Test
     fun aBackupWithoutPhotosLeavesAnEmptyPhotoFolder() {
         liveData()
         stagedBackup(withPhotos = false)
@@ -129,6 +182,8 @@ class RestoreApplierTest {
         assertFalse(File(images, "old.jpg").exists())
         assertFalse(File(databases, "cafe_cashier.db-wal").exists())
         assertNothingLeftOver()
+        // the old data was put back first, so it is what gets kept
+        assertEquals("OLD-DB", File(previous, "$now/cafe_cashier.db").readText())
     }
 
     @Test
@@ -159,11 +214,14 @@ class RestoreApplierTest {
         staging.mkdirs()
         File(staging, "cafe_cashier.db").writeText("NEW-DB") // no marker
 
-        assertEquals(RestoreOutcome.NOTHING_PENDING, run())
+        // It still counts as a restore, so the audit entry and the notice are not lost.
+        assertEquals(RestoreOutcome.RESTORED, run())
 
         assertEquals("NEW-DB", db.readText())
         assertEquals("NEW-PHOTO", File(images, "new.jpg").readText())
         assertNothingLeftOver()
+        assertEquals("OLD-DB", File(previous, "$now/cafe_cashier.db").readText())
+        assertEquals("OLD-PHOTO", File(previous, "$now/product_images/old.jpg").readText())
     }
 
     @Test

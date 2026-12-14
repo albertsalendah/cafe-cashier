@@ -34,6 +34,14 @@ import kotlin.coroutines.cancellation.CancellationException
 
 data class SaleDetailState(val sale: Sale, val items: List<SaleItem>)
 
+/** What the void dialog shows about the PIN check (see SaleDetailViewModel.void). */
+data class VoidPinState(
+    val busy: Boolean = false,
+    val pinWrong: Boolean = false,
+    val lockedSeconds: Long = 0,
+    val finished: Boolean = false
+)
+
 enum class RefundFormError { NOT_ALLOWED, NO_OPEN_BOOK, NOT_PAID, NOTHING_LEFT, BAD_AMOUNT, OVER_MAX, REASON_REQUIRED, FAILED }
 
 /**
@@ -113,18 +121,39 @@ class SaleDetailViewModel(
         _failed.value = false
     }
 
-    // Voids the paid sale. Needs a reason (blank is refused). The sale stays in the history, marked as
-    // voided, and no longer counts in the closing cash or the reports. Does nothing twice.
-    fun void(reason: String) {
+    // The "type your PIN again" part of the void dialog (Phase 5a, H2): [finished] tells the screen to close it.
+    var voidPinState by mutableStateOf(VoidPinState())
+        private set
+
+    /** The void dialog was closed (cancelled, or it finished). */
+    fun voidDialogClosed() {
+        if (!_voiding.value) voidPinState = VoidPinState()
+    }
+
+    // Voids the paid sale. Needs a reason (blank is refused) and the Admin's own PIN typed again. The sale
+    // stays in the history, marked as voided, and no longer counts in the closing cash or the reports.
+    // Does nothing twice.
+    fun void(reason: String, pin: String) {
         val clean = cleanVoidReason(reason) ?: return
-        if (_voiding.value) return
+        if (pin.isEmpty() || _voiding.value) return
         _voiding.value = true
+        voidPinState = VoidPinState(busy = true)
         viewModelScope.launch {
+            var next = VoidPinState(finished = true)
             try {
                 val user = session.currentAppUser()
-                val ok = user != null && user.role == UserRole.ADMIN &&
-                    saleWriteDao.voidPaidSale(saleId, clean, now(), by = user.toActor(), byRole = user.role)
-                if (!ok) _failed.value = true
+                if (user == null || user.role != UserRole.ADMIN) {
+                    _failed.value = true
+                } else {
+                    when (val gate = pinGate.check(user, pin)) {
+                        PinResult.Ok -> {
+                            val ok = saleWriteDao.voidPaidSale(saleId, clean, now(), by = user.toActor(), byRole = user.role)
+                            if (!ok) _failed.value = true
+                        }
+                        PinResult.Wrong -> next = VoidPinState(pinWrong = true)
+                        is PinResult.Locked -> next = VoidPinState(lockedSeconds = gate.seconds)
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -132,6 +161,7 @@ class SaleDetailViewModel(
             } finally {
                 _voiding.value = false
             }
+            voidPinState = next
         }
     }
 

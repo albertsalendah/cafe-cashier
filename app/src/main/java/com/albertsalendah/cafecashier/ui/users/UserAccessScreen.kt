@@ -72,6 +72,7 @@ fun UserAccessScreen(userId: Long?, onDone: () -> Unit) {
     var changePin by remember { mutableStateOf(!editing) }
     var pin by remember { mutableStateOf("") }
     var pinAgain by remember { mutableStateOf("") }
+    var adminPin by remember { mutableStateOf("") }
     val error = viewModel.formError
 
     Scaffold(
@@ -125,6 +126,15 @@ fun UserAccessScreen(userId: Long?, onDone: () -> Unit) {
             if (changePin) {
                 PinField(stringResource(R.string.user_pin), pin, { pin = it }, error == UserFormError.PIN_INVALID)
                 PinField(stringResource(R.string.user_pin_again), pinAgain, { pinAgain = it }, error == UserFormError.PIN_MISMATCH)
+                if (editing) {
+                    // Changing someone's PIN needs the Admin's own PIN again (Phase 5a).
+                    Text(stringResource(R.string.user_admin_pin_help), style = MaterialTheme.typography.bodySmall)
+                    PinField(stringResource(R.string.user_admin_pin_label), adminPin, { adminPin = it }, viewModel.adminPinWrong)
+                    if (viewModel.adminPinWrong) ErrorLine(stringResource(R.string.pin_wrong))
+                    if (viewModel.adminPinLockedSeconds > 0) {
+                        ErrorLine(stringResource(R.string.pin_locked, viewModel.adminPinLockedSeconds))
+                    }
+                }
             }
             if (error != null) ErrorLine(userFormErrorText(error))
 
@@ -154,8 +164,10 @@ fun UserAccessScreen(userId: Long?, onDone: () -> Unit) {
                 onClick = {
                     viewModel.onSave(
                         pin = if (changePin) pin else null,
-                        pinAgain = if (changePin) pinAgain else null
+                        pinAgain = if (changePin) pinAgain else null,
+                        adminPin = if (changePin && editing) adminPin else null
                     )
+                    adminPin = ""
                 },
                 enabled = !viewModel.busy,
                 modifier = Modifier.fillMaxWidth()

@@ -98,6 +98,13 @@ class UserAccessViewModel(
     var reasonMissing by mutableStateOf(false)
         private set
 
+    // "Type your own PIN again" before setting a new PIN for someone who exists already (Phase 5a, H2).
+    var adminPinWrong by mutableStateOf(false)
+        private set
+    var adminPinLockedSeconds by mutableStateOf(0L)
+        private set
+    private val pinGate = PinGate()
+
     /** Set once the page should close (saved, or the person was not found). */
     var finished by mutableStateOf(false)
         private set
@@ -172,9 +179,14 @@ class UserAccessViewModel(
 
     // ---- saving ----
 
-    /** [pin] is null when an existing person's PIN is left as it is. A new person always needs one. */
-    fun onSave(pin: String?, pinAgain: String?) {
+    /**
+     * [pin] is null when an existing person's PIN is left as it is. A new person always needs one.
+     * [adminPin] is the signed-in Admin's own PIN, needed only to set a new PIN for an existing person.
+     */
+    fun onSave(pin: String?, pinAgain: String?, adminPin: String? = null) {
         if (busy || !loaded) return
+        adminPinWrong = false
+        adminPinLockedSeconds = 0
         viewModelScope.launch {
             val users = summaries()
             val error = checkUserForm(
@@ -229,6 +241,20 @@ class UserAccessViewModel(
                 if (change.needsNote && reasonText == null) {
                     reasonMissing = true
                     return@launch
+                }
+                // Setting a new PIN for someone is as risky as the PIN itself: the Admin types their own again.
+                if (pin != null) {
+                    when (val gate = pinGate.check(actor, adminPin.orEmpty())) {
+                        PinResult.Ok -> Unit
+                        PinResult.Wrong -> {
+                            adminPinWrong = true
+                            return@launch
+                        }
+                        is PinResult.Locked -> {
+                            adminPinLockedSeconds = gate.seconds
+                            return@launch
+                        }
+                    }
                 }
                 busy = true
                 var updated = fresh.copy(name = cleanName, role = role).withPermissions(permissions)

@@ -73,6 +73,7 @@ import com.albertsalendah.cafecashier.domain.PIN_LENGTH
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.components.ProductImage
+import com.albertsalendah.cafecashier.ui.users.RecoveryCodeDialog as ShownRecoveryCodeDialog
 import kotlinx.coroutines.delay
 
 // Shown instead of the app while staff accounts are on and nobody is signed in: the café's name (and
@@ -138,6 +139,15 @@ fun LockScreen() {
             null -> Unit
             RecoveryStep.CODE -> RecoveryCodeDialog(viewModel)
             RecoveryStep.NEW_PIN -> NewPinDialog(selected, viewModel)
+            RecoveryStep.NEW_CODE -> viewModel.newRecoveryCode?.let { code ->
+                // The code that was just used is replaced by this one; saving signs the Admin in.
+                ShownRecoveryCodeDialog(
+                    code = code,
+                    suggestSecondAdmin = false,
+                    note = stringResource(R.string.recovery_renewed_note),
+                    onSaved = viewModel::onRecoveryCodeSaved
+                )
+            }
         }
     }
 }

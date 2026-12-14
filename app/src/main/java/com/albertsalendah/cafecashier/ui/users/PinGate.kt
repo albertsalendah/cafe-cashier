@@ -1,5 +1,6 @@
 package com.albertsalendah.cafecashier.ui.users
 
+import android.os.SystemClock
 import com.albertsalendah.cafecashier.data.db.AppUser
 import com.albertsalendah.cafecashier.domain.remainingLockoutMillis
 import com.albertsalendah.cafecashier.domain.verifySecret
@@ -16,9 +17,10 @@ sealed interface PinResult {
 /**
  * "Type your PIN again" for a risky action (findings §2, H2): checks the signed-in person's own PIN. After a
  * few wrong tries the same waiting times as the lock screen apply (the count lives in this object, so one
- * per screen / view model). The PIN is never kept.
+ * per screen / view model). The PIN is never kept. The waiting time counts on the time-since-boot clock, so
+ * changing the phone's time does not shorten it.
  */
-class PinGate(private val now: () -> Long = System::currentTimeMillis) {
+class PinGate(private val now: () -> Long = SystemClock::elapsedRealtime) {
     private var failed = 0
     private var lastFailureAt = 0L
 

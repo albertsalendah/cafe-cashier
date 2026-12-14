@@ -1,5 +1,7 @@
 package com.albertsalendah.cafecashier.ui.book
 
+import android.net.Uri
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -7,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.BackupManager
 import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.Book
 import com.albertsalendah.cafecashier.data.db.BookDao
@@ -55,7 +58,8 @@ class CloseBookViewModel(
     private val dao: BookDao,
     private val session: SessionHolder,
     private val clock: BusinessClock,
-    private val carts: WaitingCartService
+    private val carts: WaitingCartService,
+    private val backupManager: BackupManager
 ) : ViewModel() {
 
     var step by mutableStateOf(CloseStep.LOADING)
@@ -99,6 +103,11 @@ class CloseBookViewModel(
     var notesOpen by mutableStateOf(false)
         private set
     val noteQuantities = mutableStateMapOf<Long, String>()
+
+    // The automatic backup that starts when the book is closed (Phase 5c), and the Admin's "save to phone".
+    val autoRun = backupManager.autoRun
+    var phoneBackupBusy by mutableStateOf(false)
+        private set
 
     var busy by mutableStateOf(false)
         private set
@@ -339,12 +348,27 @@ class CloseBookViewModel(
         )
     }
 
+    /** "Save a copy to phone" on the closing screen: Admin only, like the Backup screen. */
+    fun onPhoneBackupPicked(uri: Uri) {
+        if (phoneBackupBusy) return
+        phoneBackupBusy = true
+        viewModelScope.launch {
+            try {
+                val user = session.currentAppUser()
+                val ok = user != null && user.role == UserRole.ADMIN && backupManager.createBackup(uri)
+                message = if (ok) R.string.backup_saved else R.string.backup_failed
+            } finally {
+                phoneBackupBusy = false
+            }
+        }
+    }
+
     /** The closing step: needs the signed-in person's own PIN. */
     fun close(pin: String) {
         val current = book ?: return
         val countedNow = counted ?: return
         if (step != CloseStep.REVIEW || busy) return
-        val wait = remainingLockoutMillis(failedPins, lastPinFailureAt, System.currentTimeMillis())
+        val wait = remainingLockoutMillis(failedPins, lastPinFailureAt, SystemClock.elapsedRealtime())
         if (wait > 0) {
             pinLockedSeconds = (wait + 999) / 1000
             pinWrong = false
@@ -362,7 +386,7 @@ class CloseBookViewModel(
                 val ok = withContext(Dispatchers.Default) { verifySecret(pin, user.pinSalt, user.pinHash) }
                 if (!ok) {
                     failedPins++
-                    lastPinFailureAt = System.currentTimeMillis()
+                    lastPinFailureAt = SystemClock.elapsedRealtime()
                     pinWrong = true
                     return@launch
                 }
@@ -383,6 +407,8 @@ class CloseBookViewModel(
                 when (result) {
                     is CloseResult.Closed -> {
                         report = result.report
+                        // The book is closed: back it up now (into the Admin's folder, if there is one).
+                        backupManager.startAutoBackup()
                         step = CloseStep.DONE
                     }
                     CloseResult.NotOpen -> step = CloseStep.NOTHING_OPEN

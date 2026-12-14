@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 5c: backups -->
+    <string name="backup_unencrypted_warning">Backup files are not protected by a password. Anyone who gets a file can read your sales, so keep them somewhere private.</string>
+    <string name="backup_keep_elsewhere">Also keep a copy somewhere else, such as another phone, a computer or a cloud drive.</string>
+    <string name="backup_folder_failed">The app could not keep that folder. Pick another one.</string>
+    <string name="backup_auto_title">Automatic backup</string>
+    <string name="backup_auto_explain">After each book is closed, the app saves a backup into a folder you choose. The newest 14 stay; older backups the app made are removed from that folder. Other files in the folder are never touched. Pick a folder that is copied to a cloud drive or sits on a memory card if you can.</string>
+    <string name="backup_auto_folder">Folder: %1$s</string>
+    <string name="backup_auto_no_folder">No folder chosen yet. Backups happen only when you make them by hand.</string>
+    <string name="backup_auto_running">Saving a backup to “%1$s”…</string>
+    <string name="backup_auto_saved">Backup saved to “%1$s”.</string>
+    <string name="backup_auto_failed">The automatic backup failed on %1$s. Check that the folder still exists, then choose it again or tap “Back up to the folder now”.</string>
+    <string name="backup_auto_choose">Choose folder</string>
+    <string name="backup_auto_change">Change folder</string>
+    <string name="backup_auto_now">Back up to the folder now</string>
+    <string name="backup_auto_stop">Stop automatic backups</string>
+    <string name="backup_banner_failed">The automatic backup failed on %1$s. Your sales are not being backed up.</string>
+    <string name="backup_banner_never">No backup has been made yet. Also keep a copy somewhere else.</string>
+    <plurals name="backup_banner_old">
+        <item quantity="one">The last backup was %1$d day ago. Also keep a copy somewhere else.</item>
+        <item quantity="other">The last backup was %1$d days ago. Also keep a copy somewhere else.</item>
+    </plurals>
+    <string name="backup_banner_now">Back up now</string>
+    <string name="backup_banner_open">Open Backup &amp; restore</string>
+    <string name="backup_close_title">Backup</string>
+    <string name="backup_close_failed_admin">The automatic backup did not work. Save a copy to the phone now, then check the backup folder in Backup &amp; restore.</string>
+    <string name="backup_close_failed_staff">The automatic backup did not work. Tell the Admin.</string>
+    <string name="backup_close_no_folder">No backup folder is set, so nothing was saved automatically. Back up now?</string>
+    <string name="backup_close_save_phone">Save a copy to phone</string>
+</resources>

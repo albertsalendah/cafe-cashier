@@ -28,6 +28,7 @@ object AuditAction {
     const val ACCESS_CHANGED = "ACCESS_CHANGED"
     const val PIN_CHANGED = "PIN_CHANGED"
     const val RECOVERY_CODE_RENEWED = "RECOVERY_CODE_RENEWED"
+    const val BACKUP_RESTORED = "BACKUP_RESTORED"
     const val SETTING_CHANGED = "SETTING_CHANGED"
     const val SALE_VOIDED = "SALE_VOIDED"
     const val BILL_CANCELLED = "BILL_CANCELLED"
@@ -89,6 +90,7 @@ object AuditField {
     const val HANDOVER_ENABLED = "handoverEnabled"
     const val COUNT_TOLERANCE = "countTolerance"
     const val IDLE_LOCK_MINUTES = "idleLockMinutes"
+    const val BACKUP_MADE_AT = "backupMadeAt"       // the time a restored backup was made (epoch millis)
 
     // A discount preset (Phase 3)
     const val DISCOUNT_PERCENT = "discountPercent"
@@ -275,6 +277,20 @@ fun pinChangedEntry(at: Long, who: AuditWho?, userId: Long, viaRecoveryCode: Boo
 
 fun recoveryCodeRenewedEntry(at: Long, who: AuditWho?) =
     auditEntry(at, who, AuditAction.RECOVERY_CODE_RENEWED, AuditTarget.SETTINGS)
+
+/**
+ * "Restored backup made at [backupAt], by Admin [adminName]" (Phase 5b, Q50). The Admin is kept as text and
+ * the actor id is null, because ids in the restored database may differ. [adminName] is null at first run.
+ * An Admin's own action, so it is only logged.
+ */
+fun restoredBackupEntry(at: Long, adminName: String?, backupAt: Long) = AuditEntry(
+    at = at,
+    actorId = null,
+    actorName = adminName,
+    action = AuditAction.BACKUP_RESTORED,
+    field = AuditField.BACKUP_MADE_AT,
+    newValue = backupAt.toString()
+)
 
 fun firstAdminEntry(at: Long, adminId: Long, adminName: String) =
     auditEntry(at, AuditWho(adminId, adminName, UserRole.ADMIN), AuditAction.FIRST_ADMIN_CREATED, AuditTarget.USER, adminId)

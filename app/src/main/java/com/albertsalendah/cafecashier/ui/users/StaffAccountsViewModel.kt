@@ -1,5 +1,6 @@
 package com.albertsalendah.cafecashier.ui.users
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -71,7 +72,7 @@ class StaffAccountsViewModel(
 
     fun onAdminPinSubmit(pin: String) {
         if (dialog != AccountsDialog.AdminPin || busy) return
-        val wait = remainingLockoutMillis(failedPins, lastPinFailureAt, System.currentTimeMillis())
+        val wait = remainingLockoutMillis(failedPins, lastPinFailureAt, SystemClock.elapsedRealtime())
         if (wait > 0) {
             pinLockedSeconds = (wait + 999) / 1000
             pinWrong = false
@@ -86,7 +87,7 @@ class StaffAccountsViewModel(
             }
             if (!ok) {
                 failedPins++
-                lastPinFailureAt = System.currentTimeMillis()
+                lastPinFailureAt = SystemClock.elapsedRealtime()
                 pinWrong = true
                 busy = false
                 return@launch

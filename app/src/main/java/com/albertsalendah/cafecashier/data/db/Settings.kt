@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import com.albertsalendah.cafecashier.domain.DEFAULT_IDLE_LOCK_MINUTES
 import kotlinx.coroutines.flow.Flow
 
 // Rounding of the final total to Settings.roundingStep: up to the next step, to the nearest (half up),
@@ -43,8 +44,9 @@ data class Settings(
     val handoverEnabled: Boolean = true,   // count and accept the drawer when a different cashier starts
     val countTolerance: Long = 0,          // rupiah; a count difference above this needs a note
 
-    // Idle lock (Phase 5, #8/Q54): minutes without use before the app locks; 0 = off.
-    val idleLockMinutes: Int = 0,
+    // Idle lock (Phase 5a-2, #8/Q54): minutes without use before the app locks; 0 = off. A new install
+    // starts at DEFAULT_IDLE_LOCK_MINUTES; a row that already exists keeps its value (0 before this phase).
+    val idleLockMinutes: Int = DEFAULT_IDLE_LOCK_MINUTES,
 
     // Accounts are always on (Phase 1, N1). The Admin's recovery code, as a salted hash (the code itself is shown once and never stored).
     val recoveryHash: String? = null,

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 5a: lock and PIN rules -->
+    <string name="recovery_renewed_note">The code you just used no longer works. This new code replaces it.</string>
+    <string name="user_admin_pin_label">Your own PIN</string>
+    <string name="user_admin_pin_help">To set a new PIN for this person, type your own PIN again.</string>
+    <string name="idle_lock_title">Auto-lock</string>
+    <string name="idle_lock_off">Off</string>
+    <string name="idle_lock_minutes">%1$d min</string>
+    <string name="idle_lock_hour">1 hour</string>
+    <string name="idle_lock_hint">Locks the app when the screen has not been touched for this long. A cart in progress is kept for that person. An open keyboard or dialog allows at least 5 minutes.</string>
+</resources>

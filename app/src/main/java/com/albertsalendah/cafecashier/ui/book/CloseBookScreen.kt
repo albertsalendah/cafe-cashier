@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +18,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -40,14 +44,17 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.AutoRun
 import com.albertsalendah.cafecashier.data.db.CashDirection
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.CountKind
 import com.albertsalendah.cafecashier.data.db.HandoverResult
 import com.albertsalendah.cafecashier.domain.COUNT_DENOMINATIONS
 import com.albertsalendah.cafecashier.domain.ClosingReport
+import com.albertsalendah.cafecashier.domain.backupFileName
 import com.albertsalendah.cafecashier.domain.ReportCount
 import com.albertsalendah.cafecashier.domain.ReportHandover
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
@@ -63,6 +70,7 @@ import com.albertsalendah.cafecashier.ui.formatRupiah
 import com.albertsalendah.cafecashier.ui.order.AmountRow
 import com.albertsalendah.cafecashier.ui.order.billTitle
 import com.albertsalendah.cafecashier.ui.users.PinField
+import java.time.ZoneId
 
 // Closing the book (findings §4): 1) every open bill is carried over or cancelled, 2) the figures, the
 // person's own PIN, and the red Close button. Everything is frozen only when the PIN is accepted.
@@ -102,7 +110,7 @@ fun CloseBookScreen(onBack: () -> Unit, onOpenAuditLog: () -> Unit) {
                 CloseStep.BILLS -> BillsStep(viewModel)
                 CloseStep.CASH_OUT -> CashOutStep(viewModel)
                 CloseStep.REVIEW -> ReviewStep(viewModel, onOpenAuditLog)
-                CloseStep.DONE -> DoneStep(viewModel.report, onBack)
+                CloseStep.DONE -> DoneStep(viewModel, onBack)
             }
         }
     }
@@ -444,7 +452,8 @@ private fun ReviewStep(viewModel: CloseBookViewModel, onOpenAuditLog: () -> Unit
 }
 
 @Composable
-private fun DoneStep(report: ClosingReport?, onOk: () -> Unit) {
+private fun DoneStep(viewModel: CloseBookViewModel, onOk: () -> Unit) {
+    val report = viewModel.report
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -455,8 +464,62 @@ private fun DoneStep(report: ClosingReport?, onOk: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        BackupAfterClose(viewModel)
         if (report != null) ReportSummary(report)
         Button(onClick = onOk, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ok)) }
+    }
+}
+
+// The backup that follows the close (Phase 5c, #16a): how the automatic one went, a red warning if it failed,
+// and for an Admin "Back up now?" with Save to phone. Staff only hear that it failed (they cannot export data).
+@Composable
+private fun BackupAfterClose(viewModel: CloseBookViewModel) {
+    val run by viewModel.autoRun.collectAsStateWithLifecycle()
+    val admin = !viewModel.closedByStaff
+    val saveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri -> if (uri != null) viewModel.onPhoneBackupPicked(uri) }
+
+    val showsSomething = admin || run is AutoRun.Running || run is AutoRun.Saved || run is AutoRun.Failed
+    if (!showsSomething) return
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.backup_close_title), style = MaterialTheme.typography.titleSmall)
+            when (val state = run) {
+                is AutoRun.Running -> Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.backup_auto_running, state.folderName), style = MaterialTheme.typography.bodyMedium)
+                }
+
+                is AutoRun.Saved -> Text(
+                    stringResource(R.string.backup_auto_saved, state.folderName),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+
+                AutoRun.Failed -> Text(
+                    stringResource(if (admin) R.string.backup_close_failed_admin else R.string.backup_close_failed_staff),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error
+                )
+
+                else -> if (admin) Text(stringResource(R.string.backup_close_no_folder), style = MaterialTheme.typography.bodyMedium)
+            }
+            if (admin) {
+                OutlinedButton(
+                    onClick = { saveLauncher.launch(backupFileName(System.currentTimeMillis(), ZoneId.systemDefault())) },
+                    enabled = !viewModel.phoneBackupBusy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(stringResource(R.string.backup_close_save_phone)) }
+                Text(
+                    stringResource(R.string.backup_keep_elsewhere),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 

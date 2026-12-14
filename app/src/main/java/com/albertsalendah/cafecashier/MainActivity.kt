@@ -1,7 +1,10 @@
 package com.albertsalendah.cafecashier
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,6 +26,34 @@ class MainActivity : ComponentActivity() {
     // (Settings > Language) applies everywhere. Changing it recreates the activity.
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(newBase.withLanguage(LanguageStore(newBase).get()))
+    }
+
+    private val idleTracker get() = (application as CafeCashierApp).idleTracker
+
+    // Idle lock (Phase 5a-2): every touch and key press in the app's own window counts as use. The event
+    // is only noted, never consumed.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        idleTracker.touch()
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        idleTracker.touch()
+        return super.dispatchKeyEvent(event)
+    }
+
+    // The camera, photo picker and file pickers are opened through the Activity Result API, which ends here.
+    // While one of them is in front the app is not used but must not lock (a typed form would be lost).
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        super.startActivityForResult(intent, requestCode, options)
+        idleTracker.externalOpened()
+    }
+
+    @Deprecated("Called by the framework when a screen opened for a result returns")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        idleTracker.externalClosed()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

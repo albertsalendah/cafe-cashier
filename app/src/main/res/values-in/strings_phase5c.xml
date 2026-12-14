@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 5c: cadangan -->
+    <string name="backup_unencrypted_warning">File cadangan tidak dilindungi kata sandi. Siapa pun yang memegang file ini bisa membaca data penjualan Anda, jadi simpan di tempat yang privat.</string>
+    <string name="backup_keep_elsewhere">Simpan juga salinannya di tempat lain, misalnya ponsel lain, komputer, atau penyimpanan cloud.</string>
+    <string name="backup_folder_failed">Aplikasi tidak bisa menyimpan folder itu. Pilih folder lain.</string>
+    <string name="backup_auto_title">Cadangan otomatis</string>
+    <string name="backup_auto_explain">Setiap kali buku ditutup, aplikasi menyimpan cadangan ke folder yang Anda pilih. 14 cadangan terbaru disimpan; cadangan lama buatan aplikasi dihapus dari folder itu. File lain di folder tidak pernah disentuh. Pilih folder yang disalin ke cloud atau berada di kartu memori jika bisa.</string>
+    <string name="backup_auto_folder">Folder: %1$s</string>
+    <string name="backup_auto_no_folder">Belum ada folder. Cadangan hanya dibuat jika Anda membuatnya sendiri.</string>
+    <string name="backup_auto_running">Menyimpan cadangan ke “%1$s”…</string>
+    <string name="backup_auto_saved">Cadangan disimpan ke “%1$s”.</string>
+    <string name="backup_auto_failed">Cadangan otomatis gagal pada %1$s. Pastikan folder masih ada, lalu pilih lagi atau ketuk “Cadangkan ke folder sekarang”.</string>
+    <string name="backup_auto_choose">Pilih folder</string>
+    <string name="backup_auto_change">Ganti folder</string>
+    <string name="backup_auto_now">Cadangkan ke folder sekarang</string>
+    <string name="backup_auto_stop">Hentikan cadangan otomatis</string>
+    <string name="backup_banner_failed">Cadangan otomatis gagal pada %1$s. Data penjualan Anda tidak sedang dicadangkan.</string>
+    <string name="backup_banner_never">Belum ada cadangan. Simpan juga salinannya di tempat lain.</string>
+    <plurals name="backup_banner_old">
+        <item quantity="other">Cadangan terakhir %1$d hari lalu. Simpan juga salinannya di tempat lain.</item>
+    </plurals>
+    <string name="backup_banner_now">Cadangkan sekarang</string>
+    <string name="backup_banner_open">Buka Cadangkan &amp; pulihkan</string>
+    <string name="backup_close_title">Cadangan</string>
+    <string name="backup_close_failed_admin">Cadangan otomatis tidak berhasil. Simpan salinan ke ponsel sekarang, lalu periksa folder cadangan di Cadangkan &amp; pulihkan.</string>
+    <string name="backup_close_failed_staff">Cadangan otomatis tidak berhasil. Beri tahu Admin.</string>
+    <string name="backup_close_no_folder">Belum ada folder cadangan, jadi tidak ada yang disimpan otomatis. Cadangkan sekarang?</string>
+    <string name="backup_close_save_phone">Simpan salinan ke ponsel</string>
+</resources>

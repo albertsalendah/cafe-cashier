@@ -110,7 +110,9 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
             ) as T
 
         modelClass.isAssignableFrom(CloseBookViewModel::class.java) ->
-            CloseBookViewModel(app.database.bookDao(), app.session, app.businessClock, app.waitingCartService) as T
+            CloseBookViewModel(
+                app.database.bookDao(), app.session, app.businessClock, app.waitingCartService, app.backupManager
+            ) as T
 
         modelClass.isAssignableFrom(BookViewModel::class.java) ->
             BookViewModel(app.database.bookDao(), app.session, app.businessClock) as T
@@ -141,7 +143,7 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
             ) as T
 
         modelClass.isAssignableFrom(BackupViewModel::class.java) ->
-            BackupViewModel(app.backupManager) as T
+            BackupViewModel(app.backupManager, app.session) as T
 
         modelClass.isAssignableFrom(StaffAccountsViewModel::class.java) ->
             StaffAccountsViewModel(

@@ -49,6 +49,7 @@ import com.albertsalendah.cafecashier.data.db.SaleItem
 import com.albertsalendah.cafecashier.data.db.SaleItemStatus
 import com.albertsalendah.cafecashier.domain.HistoryStatus
 import com.albertsalendah.cafecashier.domain.cleanVoidReason
+import com.albertsalendah.cafecashier.ui.users.PinField
 import com.albertsalendah.cafecashier.domain.historyStatus
 import com.albertsalendah.cafecashier.domain.lineNetAmount
 import com.albertsalendah.cafecashier.domain.refundableLeft
@@ -92,6 +93,17 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, canRefund: Boolean, onBack:
     val refundSaved by viewModel.refundSaved.collectAsStateWithLifecycle()
     var showVoid by rememberSaveable { mutableStateOf(false) }
     var reason by rememberSaveable { mutableStateOf("") }
+    // The PIN is never saved with the screen state.
+    var voidPin by remember { mutableStateOf("") }
+    val voidState = viewModel.voidPinState
+    LaunchedEffect(voidState.finished) {
+        if (voidState.finished) {
+            showVoid = false
+            reason = ""
+            voidPin = ""
+            viewModel.voidDialogClosed()
+        }
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val failedText = stringResource(R.string.void_failed)
@@ -206,7 +218,13 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, canRefund: Boolean, onBack:
 
     if (showVoid) {
         AlertDialog(
-            onDismissRequest = { showVoid = false },
+            onDismissRequest = {
+                if (!voidState.busy) {
+                    showVoid = false
+                    voidPin = ""
+                    viewModel.voidDialogClosed()
+                }
+            },
             title = { Text(stringResource(R.string.void_sale_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -218,20 +236,41 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, canRefund: Boolean, onBack:
                         minLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    PinField(
+                        label = stringResource(R.string.refund_pin_label),
+                        value = voidPin,
+                        onChange = { voidPin = it },
+                        isError = voidState.pinWrong
+                    )
+                    if (voidState.pinWrong) {
+                        Text(stringResource(R.string.pin_wrong), color = MaterialTheme.colorScheme.error)
+                    }
+                    if (voidState.lockedSeconds > 0) {
+                        Text(
+                            stringResource(R.string.pin_locked, voidState.lockedSeconds),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.void(reason)
-                        showVoid = false
-                        reason = ""
+                        viewModel.void(reason, voidPin)
+                        voidPin = ""
                     },
-                    enabled = cleanVoidReason(reason) != null
+                    enabled = cleanVoidReason(reason) != null && voidPin.isNotEmpty() && !voidState.busy
                 ) { Text(stringResource(R.string.void_sale)) }
             },
             dismissButton = {
-                TextButton(onClick = { showVoid = false }) { Text(stringResource(R.string.cancel)) }
+                TextButton(
+                    onClick = {
+                        showVoid = false
+                        voidPin = ""
+                        viewModel.voidDialogClosed()
+                    },
+                    enabled = !voidState.busy
+                ) { Text(stringResource(R.string.cancel)) }
             }
         )
     }

@@ -15,11 +15,13 @@ import com.albertsalendah.cafecashier.domain.RECOVERY_ATTEMPT_KEY
 import com.albertsalendah.cafecashier.domain.RECOVERY_CODE_LENGTH
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.attemptKeyForUser
+import com.albertsalendah.cafecashier.domain.generateRecoveryCode
 import com.albertsalendah.cafecashier.domain.generateSalt
 import com.albertsalendah.cafecashier.domain.hashSecret
 import com.albertsalendah.cafecashier.domain.isValidPin
 import com.albertsalendah.cafecashier.domain.normalizeRecoveryCode
 import com.albertsalendah.cafecashier.domain.pinChangedEntry
+import com.albertsalendah.cafecashier.domain.recoveryCodeRenewedEntry
 import com.albertsalendah.cafecashier.domain.toAuditWho
 import com.albertsalendah.cafecashier.domain.verifySecret
 import com.albertsalendah.cafecashier.domain.waitSeconds
@@ -32,13 +34,25 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The two steps of "Forgot PIN?" (Admin only). */
-enum class RecoveryStep { CODE, NEW_PIN }
+/**
+ * The steps of "Forgot PIN?" (Admin only): the old code, a new PIN, and the new recovery code that
+ * replaces the one just used (shown once; nothing is saved until the person confirms they saved it).
+ */
+enum class RecoveryStep { CODE, NEW_PIN, NEW_CODE }
 
 enum class RecoveryError { WRONG_CODE, PIN_INVALID, PIN_MISMATCH, FAILED }
 
 /** The café's name and logo file name (as saved in Settings), shown above the sign-in. */
 data class LockBranding(val name: String, val logoName: String?)
+
+// What the new PIN step prepared. Only hashes, never the PIN itself; saved when the new code is confirmed.
+private class PendingRecovery(
+    val userId: Long,
+    val pinHash: String,
+    val pinSalt: String,
+    val codeHash: String,
+    val codeSalt: String
+)
 
 private sealed interface TryResult {
     data object Ok : TryResult
@@ -50,7 +64,8 @@ private sealed interface TryResult {
 // then type the 6-digit PIN; it signs in on the sixth digit. Wrong tries are counted per user and survive the app
 // being killed (PinAttempts), with the waiting times of lockoutSeconds(). "Forgot PIN?" is for an
 // Admin with the recovery code, then a new PIN; a staff PIN is reset by an Admin on the Staff accounts
-// screen. PINs and codes are only passed in as arguments, never kept here. Hashing and the attempt
+// screen. PINs and codes are only passed in as arguments, never kept here (the new recovery code is
+// the one exception: it is held until the person has seen it and confirmed, since it is shown once). Hashing and the attempt
 // bookkeeping run off the main thread. This ViewModel belongs to the activity, so it outlives one
 // lock screen: onShown() clears whatever the previous visit left behind.
 class LockViewModel(
@@ -87,8 +102,13 @@ class LockViewModel(
     var recoveryError by mutableStateOf<RecoveryError?>(null)
         private set
 
+    // The new recovery code while it is on screen (step NEW_CODE); null otherwise.
+    var newRecoveryCode by mutableStateOf<String?>(null)
+        private set
+
     // True once the right recovery code was entered, until the new PIN is saved or the dialog closed.
     private var recoveryVerified = false
+    private var pending: PendingRecovery? = null
 
     /** Every time the lock screen appears. */
     fun onShown() {
@@ -97,7 +117,7 @@ class LockViewModel(
         lockedSeconds = 0
         recovery = null
         recoveryError = null
-        recoveryVerified = false
+        resetRecovery()
     }
 
     // ---- sign in ----
@@ -114,7 +134,7 @@ class LockViewModel(
         // A recovery in progress belonged to the user who is gone.
         recovery = null
         recoveryError = null
-        recoveryVerified = false
+        resetRecovery()
         if (pick != null) refreshLock(attemptKeyForUser(pick.id)) else lockedSeconds = 0
     }
 
@@ -187,15 +207,16 @@ class LockViewModel(
         if (busy || user.role != UserRole.ADMIN) return
         recovery = RecoveryStep.CODE
         recoveryError = null
-        recoveryVerified = false
+        resetRecovery()
         refreshLock(RECOVERY_ATTEMPT_KEY)
     }
 
     fun onRecoveryDismiss() {
-        if (busy) return
+        // The new-code step has no way out but "I have saved it".
+        if (busy || recovery == RecoveryStep.NEW_CODE) return
         recovery = null
         recoveryError = null
-        recoveryVerified = false
+        resetRecovery()
         pinWrong = false
         selectedId?.let { refreshLock(attemptKeyForUser(it)) } ?: run { lockedSeconds = 0 }
     }
@@ -245,7 +266,10 @@ class LockViewModel(
         }
     }
 
-    /** The new PIN for [user] after the recovery code was accepted; signs the Admin in. */
+    /**
+     * The new PIN for [user] after the recovery code was accepted. Nothing is saved yet: the code that was
+     * just used is replaced by a new one (so a code used once is never good again), which is shown next.
+     */
     fun onRecoveryNewPin(user: AppUser, pin: String, pinAgain: String) {
         if (busy || recovery != RecoveryStep.NEW_PIN || !recoveryVerified) return
         recoveryError = when {
@@ -262,18 +286,61 @@ class LockViewModel(
                 busy = false
                 return@launch
             }
-            val salt = generateSalt()
-            val hash = withContext(Dispatchers.Default) { hashSecret(pin, salt) }
-            // The new PIN and its log row are saved together (Phase 2). The person is the Admin who is
-            // signing back in with the recovery code.
-            audit.changeUser(
-                fresh.copy(pinHash = hash, pinSalt = salt),
-                listOf(pinChangedEntry(System.currentTimeMillis(), fresh.toAuditWho(), fresh.id, viaRecoveryCode = true))
-            )
+            val code = generateRecoveryCode()
+            val prepared = withContext(Dispatchers.Default) {
+                val pinSalt = generateSalt()
+                val codeSalt = generateSalt()
+                PendingRecovery(
+                    userId = fresh.id,
+                    pinHash = hashSecret(pin, pinSalt),
+                    pinSalt = pinSalt,
+                    codeHash = hashSecret(normalizeRecoveryCode(code), codeSalt),
+                    codeSalt = codeSalt
+                )
+            }
+            pending = prepared
+            newRecoveryCode = code
+            recovery = RecoveryStep.NEW_CODE
+            busy = false
+        }
+    }
+
+    /**
+     * "I have saved it": the new PIN and the new recovery code are saved together with their log rows
+     * (all or nothing), then the Admin is signed in. If saving fails nothing changed and the person is
+     * taken back to choose the PIN again.
+     */
+    fun onRecoveryCodeSaved() {
+        val ready = pending
+        if (busy || recovery != RecoveryStep.NEW_CODE || ready == null) return
+        busy = true
+        viewModelScope.launch {
+            val fresh = appUserDao.getById(ready.userId)
+            val settings = settingsDao.get()
+            if (fresh == null || !fresh.active || fresh.role != UserRole.ADMIN || settings == null) {
+                backToNewPin()
+                return@launch
+            }
+            val now = System.currentTimeMillis()
+            val who = fresh.toAuditWho()
+            val saved = runCatching {
+                audit.changeUserAndSettings(
+                    fresh.copy(pinHash = ready.pinHash, pinSalt = ready.pinSalt),
+                    settings.copy(recoveryHash = ready.codeHash, recoverySalt = ready.codeSalt),
+                    listOf(
+                        pinChangedEntry(now, who, fresh.id, viaRecoveryCode = true),
+                        recoveryCodeRenewedEntry(now, who)
+                    )
+                )
+            }.isSuccess
+            if (!saved) {
+                backToNewPin()
+                return@launch
+            }
             withContext(Dispatchers.Default) { attempts.recordSuccess(attemptKeyForUser(fresh.id)) }
-            recoveryVerified = false
             recovery = null
             recoveryError = null
+            resetRecovery()
             pinWrong = false
             lockedSeconds = 0
             selectedId = null
@@ -283,12 +350,27 @@ class LockViewModel(
         }
     }
 
+    private fun backToNewPin() {
+        pending = null
+        newRecoveryCode = null
+        recovery = RecoveryStep.NEW_PIN
+        recoveryError = RecoveryError.FAILED
+        busy = false
+    }
+
     // ---- helpers ----
 
     // The counter the waiting time on screen belongs to: the recovery code while its dialog is open,
     // otherwise the selected user's PIN.
     private fun currentKey(): String? =
         if (recovery != null) RECOVERY_ATTEMPT_KEY else selectedId?.let { attemptKeyForUser(it) }
+
+    // Forgets everything a recovery in progress held (the verified flag, the prepared hashes, the code on screen).
+    private fun resetRecovery() {
+        recoveryVerified = false
+        pending = null
+        newRecoveryCode = null
+    }
 
     private fun refreshLock(key: String) {
         lockedSeconds = waitSeconds(attempts.remainingMillis(key))

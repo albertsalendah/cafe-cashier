@@ -18,8 +18,6 @@
     <string name="backup_section_restore">Restore</string>
     <string name="backup_restore_explain">Replaces everything on this phone with the data from a backup file. Use it after changing phones or if something went wrong.</string>
     <string name="backup_restore_pick">Restore from a backup file</string>
-    <string name="backup_confirm_title">Restore this backup?</string>
-    <string name="backup_confirm_message">Backup made on %1$s.\n\nEverything on this phone (sales, menu, settings and photos) will be replaced by what is in this backup. This can\'t be undone, so make a backup of the current data first if you might need it.\n\nThe app restarts when the restore is ready.</string>
     <string name="backup_confirm_action">Restore and restart</string>
     <string name="backup_not_a_backup">That file is not a backup from this app.</string>
     <string name="backup_newer_app">That backup was made by a newer version of the app. Update the app first.</string>

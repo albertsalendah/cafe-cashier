@@ -18,13 +18,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.domain.formatRecoveryCode
+import com.albertsalendah.cafecashier.ui.session.HoldIdleLock
 
 // The recovery code, shown once (first run, and "New recovery code" in Staff accounts). Cannot be
 // dismissed by tapping outside or Back: the only way out is the button, so nobody closes it by accident
 // before saving the code. Carries the plain warning about losing both the PIN and the code (#16c) and,
-// at first run, the suggestion to add a second Admin.
+// at first run, the suggestion to add a second Admin. [note] is an extra first line (after "Forgot PIN?":
+// the old code no longer works).
 @Composable
-fun RecoveryCodeDialog(code: String, suggestSecondAdmin: Boolean, onSaved: () -> Unit) {
+fun RecoveryCodeDialog(code: String, suggestSecondAdmin: Boolean, onSaved: () -> Unit, note: String? = null) {
+    // The code is shown only once: the idle lock must not take it away while it is being written down.
+    HoldIdleLock()
     val context = LocalContext.current
     val shown = formatRecoveryCode(code)
     AlertDialog(
@@ -35,6 +39,7 @@ fun RecoveryCodeDialog(code: String, suggestSecondAdmin: Boolean, onSaved: () ->
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.verticalScroll(rememberScrollState())
             ) {
+                if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(R.string.recovery_explain), style = MaterialTheme.typography.bodyMedium)
                 Text(shown, style = MaterialTheme.typography.headlineMedium)
                 OutlinedButton(

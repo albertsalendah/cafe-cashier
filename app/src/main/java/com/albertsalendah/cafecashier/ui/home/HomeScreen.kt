@@ -33,12 +33,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.albertsalendah.cafecashier.CafeCashierApp
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.domain.AppArea
 import com.albertsalendah.cafecashier.domain.UserRole
@@ -46,6 +48,9 @@ import com.albertsalendah.cafecashier.domain.UserSummary
 import com.albertsalendah.cafecashier.domain.canAccess
 import com.albertsalendah.cafecashier.domain.canSeeCashTab
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
+import com.albertsalendah.cafecashier.ui.backup.BackupBanner
+import com.albertsalendah.cafecashier.ui.backup.RestoredBanner
+import com.albertsalendah.cafecashier.ui.backup.rememberBackupBannerState
 import com.albertsalendah.cafecashier.ui.bills.BillsScreen
 import com.albertsalendah.cafecashier.ui.book.BookBanner
 import com.albertsalendah.cafecashier.ui.book.BookState
@@ -113,6 +118,13 @@ fun HomeScreen(
     val canClose by bookViewModel.canClose.collectAsStateWithLifecycle()
     val staleBook = (bookState as? BookState.Open)?.book?.takeIf { bookAge >= 1 }
 
+    // The "restored from backup" notice (Phase 5b): shown until somebody dismisses it.
+    val restoreNotice = (LocalContext.current.applicationContext as CafeCashierApp).restoreNotice
+    val restoredAt by restoreNotice.backupAt.collectAsStateWithLifecycle()
+
+    // The Admin's backup banner (Phase 5c): a failed automatic backup, or no backup for over a day.
+    val backupBanner = rememberBackupBannerState(isAdmin = currentUser.role == UserRole.ADMIN)
+
     // The Lock button first offers the outgoing cashier's drawer count when it applies (findings N5).
     val lockHandover = viewModel<LockHandoverViewModel>(factory = appViewModelFactory())
     if (lockHandover.offering) LockHandoverDialog(lockHandover)
@@ -140,20 +152,42 @@ fun HomeScreen(
     ) { innerPadding ->
         // The tabs have their own Scaffold and top bar; tell them the insets are already handled here.
         Column(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)) {
+            // The first banner on screen sits under the status bar, so what is below must not pad for it again.
+            val restoreAt = restoredAt
+            val statusBarPadding = Modifier.windowInsetsPadding(WindowInsets.statusBars)
+            if (restoreAt != null) {
+                RestoredBanner(
+                    backupAtMillis = restoreAt,
+                    onDismiss = restoreNotice::dismiss,
+                    modifier = statusBarPadding
+                )
+            }
+            if (backupBanner != null) {
+                BackupBanner(
+                    state = backupBanner,
+                    onOpenBackup = onOpenBackup,
+                    modifier = if (restoreAt == null) statusBarPadding else Modifier
+                )
+            }
             if (staleBook != null) {
                 BookBanner(
                     book = staleBook,
                     ageDays = bookAge,
                     canClose = canClose,
                     onClose = onCloseBook,
-                    // The banner sits under the status bar, so the tab below must not pad for it again.
-                    modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars)
+                    modifier = if (restoreAt == null && backupBanner == null) statusBarPadding else Modifier
                 )
             }
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .let { if (staleBook != null) it.consumeWindowInsets(WindowInsets.statusBars) else it }
+                    .let {
+                        if (staleBook != null || restoreAt != null || backupBanner != null) {
+                            it.consumeWindowInsets(WindowInsets.statusBars)
+                        } else {
+                            it
+                        }
+                    }
             ) {
             when (tab) {
                 HomeTab.ORDER -> OrderScreen(onOpenCart = onOpenCart)

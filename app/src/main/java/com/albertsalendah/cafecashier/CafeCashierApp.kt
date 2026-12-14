@@ -2,6 +2,7 @@ package com.albertsalendah.cafecashier
 
 import android.app.Application
 import android.content.Context
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.room.Room
 import com.albertsalendah.cafecashier.data.BackupManager
@@ -12,14 +13,17 @@ import com.albertsalendah.cafecashier.data.LastUserStore
 import com.albertsalendah.cafecashier.data.PrefsAttemptStore
 import com.albertsalendah.cafecashier.data.PrefsLastUserStore
 import com.albertsalendah.cafecashier.data.ProductImageStore
+import com.albertsalendah.cafecashier.data.RestoreNoticeStore
 import com.albertsalendah.cafecashier.data.db.AppDatabase
 import com.albertsalendah.cafecashier.data.db.DEFAULT_EXPENSE_CATEGORIES
 import com.albertsalendah.cafecashier.data.db.MIGRATION_1_2
 import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.withLanguage
+import com.albertsalendah.cafecashier.domain.IdleTracker
 import com.albertsalendah.cafecashier.domain.PinAttempts
 import com.albertsalendah.cafecashier.domain.RestoreOutcome
 import com.albertsalendah.cafecashier.domain.applyStagedRestore
+import com.albertsalendah.cafecashier.domain.restoredBackupEntry
 import com.albertsalendah.cafecashier.ui.order.BillSaver
 import com.albertsalendah.cafecashier.ui.order.OrderDraftHolder
 import com.albertsalendah.cafecashier.ui.order.SavedCartKeeper
@@ -55,6 +59,9 @@ class CafeCashierApp : Application() {
     // Backup and restore of the database and the photos; see BackupManager.
     val backupManager: BackupManager by lazy { BackupManager(this, database, imageStore.dir) }
 
+    // The "Restored from backup" notice on Home (Phase 5b).
+    val restoreNotice: RestoreNoticeStore by lazy { RestoreNoticeStore(this) }
+
     // The order being taken (in memory only), shared by the Order screen, the cart and the checkout.
     val orderDraftHolder: OrderDraftHolder = OrderDraftHolder()
 
@@ -82,9 +89,16 @@ class CafeCashierApp : Application() {
     // Who signed in last (the lock screen preselects them).
     val lastUserStore: LastUserStore by lazy { PrefsLastUserStore(this) }
 
+    // The last touch in the app, for the idle lock (Phase 5a-2). Fed by MainActivity, read by IdleLockWatcher.
+    val idleTracker: IdleTracker by lazy { IdleTracker { SystemClock.elapsedRealtime() } }
+
     // Wrong-PIN counters for the lock screen, kept in SharedPreferences so killing the app does not reset them.
     val pinAttempts: PinAttempts by lazy {
-        PinAttempts(PrefsAttemptStore(this)) { System.currentTimeMillis() }
+        PinAttempts(
+            PrefsAttemptStore(this),
+            wallClock = { System.currentTimeMillis() },
+            elapsedClock = { SystemClock.elapsedRealtime() }
+        )
     }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -111,23 +125,55 @@ class CafeCashierApp : Application() {
             database.expenseCategoryDao().seedIfEmpty(DEFAULT_EXPENSE_CATEGORIES)
             // Start reading the new-day hour now, so it is known before the first screen asks for "today".
             businessClock.newDayHour
+            finishRestoreRecord()
+            // Data replaced by a restore is kept 30 days (Q50), then deleted.
+            backupManager.deleteExpiredPreviousCopies()
         }
     }
 
     private fun applyPendingRestore() {
+        val stagingDir = BackupManager.stagingDir(this)
         val outcome = applyStagedRestore(
-            stagingDir = BackupManager.stagingDir(this),
+            stagingDir = stagingDir,
             databaseFile = getDatabasePath(DATABASE_FILE_NAME),
-            imagesDir = imageStore.dir
+            imagesDir = imageStore.dir,
+            previousDataRoot = BackupManager.previousDataRoot(this),
+            now = System.currentTimeMillis()
         )
+        val note = BackupManager.restoreNoteFile(this)
         when (outcome) {
             RestoreOutcome.RESTORED -> {
                 // The restored users may have other ids: start the wrong-PIN counters again.
                 pinAttempts.clearAll()
+                // Keep the note of who confirmed until the audit entry is written (finishRestoreRecord).
+                if (note.isFile) note.renameTo(BackupManager.appliedNoteFile(this))
                 Toast.makeText(this, R.string.restore_done, Toast.LENGTH_LONG).show()
             }
-            RestoreOutcome.FAILED -> Toast.makeText(this, R.string.restore_failed_kept, Toast.LENGTH_LONG).show()
-            RestoreOutcome.NOTHING_PENDING -> Unit
+            RestoreOutcome.FAILED -> {
+                note.delete()
+                Toast.makeText(this, R.string.restore_failed_kept, Toast.LENGTH_LONG).show()
+            }
+            // A note with nothing staged belongs to a restore that never happened.
+            RestoreOutcome.NOTHING_PENDING -> if (!stagingDir.exists()) note.delete()
+        }
+    }
+
+    // After a restore: the audit entry "Restored backup made at ..., by Admin ..." and the notice on Home.
+    // The note stays until this worked, so a start that was cut short does not lose the entry.
+    private suspend fun finishRestoreRecord() {
+        val file = BackupManager.appliedNoteFile(this)
+        if (!file.isFile) return
+        val note = BackupManager.readNote(file)
+        if (note == null) {
+            file.delete()
+            return
+        }
+        try {
+            database.auditedWriteDao().insertAudit(restoredBackupEntry(System.currentTimeMillis(), note.adminName, note.backupAtMillis))
+            restoreNotice.show(note.backupAtMillis)
+            file.delete()
+        } catch (e: Exception) {
+            // Tried again at the next start.
         }
     }
 }

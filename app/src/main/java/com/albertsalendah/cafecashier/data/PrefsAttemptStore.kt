@@ -15,18 +15,20 @@ class PrefsAttemptStore(context: Context) : AttemptStore {
     override fun read(key: String): AttemptState =
         AttemptState(
             failed = prefs.getInt("$key.failed", 0),
-            lastFailureAt = prefs.getLong("$key.last", 0L)
+            lastFailureAt = prefs.getLong("$key.last", 0L),
+            lastFailureElapsed = prefs.getLong("$key.elapsed", 0L)
         )
 
     override fun write(key: String, state: AttemptState) {
         prefs.edit()
             .putInt("$key.failed", state.failed)
             .putLong("$key.last", state.lastFailureAt)
+            .putLong("$key.elapsed", state.lastFailureElapsed)
             .commit()
     }
 
     override fun clear(key: String) {
-        prefs.edit().remove("$key.failed").remove("$key.last").commit()
+        prefs.edit().remove("$key.failed").remove("$key.last").remove("$key.elapsed").commit()
     }
 
     override fun clearAll() {

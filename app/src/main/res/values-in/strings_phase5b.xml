@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 5b: pemulihan yang aman -->
+    <string name="restore_compare_title">Pulihkan cadangan ini?</string>
+    <string name="restore_compare_intro">Cadangan dibuat pada %1$s. Inilah yang akan berubah jika dipulihkan.</string>
+    <string name="restore_compare_unavailable">Aplikasi tidak dapat membandingkan cadangan ini dengan data di ponsel ini. Memulihkan tetap mengganti semuanya.</string>
+    <string name="restore_lost_title">Ini akan hilang</string>
+    <string name="restore_lost_since">Dibuat setelah cadangan (%1$s). Tidak ada di file cadangan.</string>
+    <string name="restore_nothing_lost">Tidak ada data di ponsel ini yang lebih baru dari cadangan.</string>
+    <plurals name="restore_lost_sales">
+        <item quantity="other">%1$d penjualan lunas (%2$s)</item>
+    </plurals>
+    <plurals name="restore_lost_expenses">
+        <item quantity="other">%1$d pengeluaran (%2$s)</item>
+    </plurals>
+    <plurals name="restore_lost_bills">
+        <item quantity="other">%1$d tagihan terbuka</item>
+    </plurals>
+    <string name="restore_item_sales">Penjualan lunas</string>
+    <string name="restore_item_sales_total">Total penjualan</string>
+    <string name="restore_item_expenses">Pengeluaran</string>
+    <string name="restore_item_expenses_total">Total pengeluaran</string>
+    <string name="restore_item_open_bills">Tagihan terbuka</string>
+    <string name="restore_item_books">Buku</string>
+    <string name="restore_change_lost">Akan hilang</string>
+    <string name="restore_change_back">Kembali</string>
+    <string name="restore_change_same">Tidak berubah</string>
+    <string name="restore_now_backup">Sekarang: %1$s · Di cadangan: %2$s</string>
+    <string name="restore_people_title">Akun staf</string>
+    <string name="restore_people_same">Orang yang sama, dengan status yang sama.</string>
+    <string name="restore_person_gone">Akan hilang</string>
+    <string name="restore_person_back">Kembali</string>
+    <string name="restore_person_active">Aktif lagi</string>
+    <string name="restore_person_inactive">Tidak aktif</string>
+    <string name="restore_accounts_warning">PIN, akun staf, dan kode pemulihan juga kembali seperti di cadangan. Cadangan lama membawa kembali PIN lama, staf yang sudah dihapus sejak itu, dan kode pemulihan lama.</string>
+    <string name="restore_keep_copy">Data di ponsel ini sekarang disimpan selama 30 hari. Anda bisa menyimpannya setelahnya di Cadangkan &amp; pulihkan.</string>
+    <string name="restore_new_phone_note">Pindah ke ponsel baru? Berhenti memakai ponsel lama, atau penjualan di kedua ponsel akan berbeda.</string>
+    <string name="restore_pin_label">PIN Anda</string>
+    <string name="restore_admin_only">Hanya Admin yang dapat memulihkan cadangan.</string>
+    <string name="restore_previous_title">Data sebelum pemulihan terakhir</string>
+    <string name="restore_previous_explain">Data yang ada di ponsel ini sebelum pemulihan pada %1$s disimpan sampai %2$s.</string>
+    <string name="restore_previous_save">Simpan salinan itu ke ponsel</string>
+    <string name="restore_banner">Dipulihkan dari cadangan %1$s. Apa pun yang dibuat setelah itu tidak ada di aplikasi.</string>
+    <string name="restore_banner_dismiss">Mengerti</string>
+    <string name="audit_action_backup_restored">Cadangan dipulihkan</string>
+    <string name="audit_field_backup_made_at">Cadangan dibuat pada</string>
+</resources>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 5b: safe restore -->
+    <string name="restore_compare_title">Restore this backup?</string>
+    <string name="restore_compare_intro">Backup made on %1$s. This is what the restore would change.</string>
+    <string name="restore_compare_unavailable">The app could not compare this backup with the data on this phone. Restoring still replaces everything.</string>
+    <string name="restore_lost_title">This will be lost</string>
+    <string name="restore_lost_since">Made after the backup (%1$s). It is not in the backup file.</string>
+    <string name="restore_nothing_lost">Nothing on this phone is newer than the backup.</string>
+    <plurals name="restore_lost_sales">
+        <item quantity="one">%1$d paid sale (%2$s)</item>
+        <item quantity="other">%1$d paid sales (%2$s)</item>
+    </plurals>
+    <plurals name="restore_lost_expenses">
+        <item quantity="one">%1$d expense (%2$s)</item>
+        <item quantity="other">%1$d expenses (%2$s)</item>
+    </plurals>
+    <plurals name="restore_lost_bills">
+        <item quantity="one">%1$d open bill</item>
+        <item quantity="other">%1$d open bills</item>
+    </plurals>
+    <string name="restore_item_sales">Paid sales</string>
+    <string name="restore_item_sales_total">Sales total</string>
+    <string name="restore_item_expenses">Expenses</string>
+    <string name="restore_item_expenses_total">Expenses total</string>
+    <string name="restore_item_open_bills">Open bills</string>
+    <string name="restore_item_books">Books</string>
+    <string name="restore_change_lost">Will be lost</string>
+    <string name="restore_change_back">Comes back</string>
+    <string name="restore_change_same">No change</string>
+    <string name="restore_now_backup">Now: %1$s · In backup: %2$s</string>
+    <string name="restore_people_title">Staff accounts</string>
+    <string name="restore_people_same">The same people, with the same status.</string>
+    <string name="restore_person_gone">Will be gone</string>
+    <string name="restore_person_back">Comes back</string>
+    <string name="restore_person_active">Active again</string>
+    <string name="restore_person_inactive">Not active</string>
+    <string name="restore_accounts_warning">PINs, staff accounts and the recovery code also go back to how they were in the backup. An old backup brings back old PINs, staff who were removed since, and the old recovery code.</string>
+    <string name="restore_keep_copy">The data on this phone now is kept for 30 days. You can save it afterwards in Backup &amp; restore.</string>
+    <string name="restore_new_phone_note">Moving to a new phone? Stop using the old one, or the two will have different sales.</string>
+    <string name="restore_pin_label">Your PIN</string>
+    <string name="restore_admin_only">Only an Admin can restore a backup.</string>
+    <string name="restore_previous_title">Data before the last restore</string>
+    <string name="restore_previous_explain">The data that was on this phone before the restore on %1$s is kept until %2$s.</string>
+    <string name="restore_previous_save">Save that copy to phone</string>
+    <string name="restore_banner">Restored from the backup of %1$s. Anything made after that is not in the app.</string>
+    <string name="restore_banner_dismiss">Got it</string>
+    <string name="audit_action_backup_restored">Backup restored</string>
+    <string name="audit_field_backup_made_at">Backup made at</string>
+</resources>
