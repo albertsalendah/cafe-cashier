@@ -49,5 +49,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun auditedWriteDao(): AuditedWriteDao
     abstract fun bookDao(): BookDao
     abstract fun refundDao(): RefundDao
+    abstract fun reportDao(): ReportDao
     abstract fun savedCartDao(): SavedCartDao
 }

@@ -108,23 +108,4 @@ class ReportCashTest {
         assertEquals(67, sharePercent(2, 3))
         assertEquals(13, sharePercent(1, 8))     // 12.5 -> 13
     }
-
-    @Test
-    fun reportExpensesAreGroupedPerKindBySavedNameWithAFallbackForOldRows() {
-        val day = 10L
-        val r = buildReport(
-            EpochDayRange(day, day), emptyList(), emptyList(), emptyList(),
-            listOf(
-                expense(30_000, "Old name", categoryId = 1),                  // renamed since: the saved name stays
-                expense(10_000, "", categoryId = 2),                          // from before the snapshot
-                expense(400_000, "Rent", ExpensePool.OPERATIONAL, categoryId = 3),
-                expense(1_000, "Gone", cancelled = true)
-            ),
-            mapOf(1L to "New name", 2L to "Milk", 3L to "Rent")
-        )
-        assertEquals(40_000L, r.expenses.dailyCash)
-        assertEquals(listOf(CategoryExpense("Old name", 30_000), CategoryExpense("Milk", 10_000)), r.expenses.drawerCategories)
-        assertEquals(listOf(CategoryExpense("Rent", 400_000)), r.expenses.operationalCategories)
-        assertEquals(440_000L, r.expenses.total)
-    }
 }

@@ -15,6 +15,7 @@ import com.albertsalendah.cafecashier.domain.ReportAggregates
 import com.albertsalendah.cafecashier.domain.ReportCashierLine
 import com.albertsalendah.cafecashier.domain.ReportDateLine
 import com.albertsalendah.cafecashier.domain.ReportDiscountLine
+import com.albertsalendah.cafecashier.domain.ReportPricingChange
 import com.albertsalendah.cafecashier.domain.ReportRefunds
 import com.albertsalendah.cafecashier.domain.ReportRejected
 import com.albertsalendah.cafecashier.domain.ReportCorrection
@@ -425,7 +426,16 @@ abstract class BookDao {
         return buildReportRefunds(refunds, sales.associateBy { it.id }, labels)
     }
 
-    open suspend fun aggregates(book: Book): ReportAggregates {
+    // The pricing settings changed while the book was open (Q47): [until] is the close time (the preview and
+    // the frozen copy both pass it).
+    @Query(
+        "SELECT at, field, oldValue, newValue FROM audit_entry WHERE action = 'SETTING_CHANGED' " +
+            "AND field IN ('taxPercent', 'pricesIncludeTax', 'servicePercent', 'serviceOnDineIn', 'taxOnService', " +
+            "'roundingStep', 'roundingMode') AND at >= :from AND at <= :until ORDER BY at, id"
+    )
+    abstract suspend fun pricingChangesBetween(from: Long, until: Long): List<ReportPricingChange>
+
+    open suspend fun aggregates(book: Book, until: Long = Long.MAX_VALUE): ReportAggregates {
         val refunds = bookRefunds(book.id)
         return ReportAggregates(
             sales = salesTotals(book.id),
@@ -436,7 +446,8 @@ abstract class BookDao {
             cash = buildReportCash(bookExpenses(book.id), bookMovements(book.id), reportCorrections(book.id), refunds),
             rejected = rejectedSince(book.openedAt),
             handover = buildReportHandover(handoverEnabled() ?: true, bookCounts(book.id)),
-            refunds = reportRefunds(refunds)
+            refunds = reportRefunds(refunds),
+            pricingChanges = pricingChangesBetween(book.openedAt, until)
         )
     }
 
@@ -483,7 +494,7 @@ abstract class BookDao {
         }
 
         val (carried, cancelled) = splitBills(open, plan.decisions)
-        val aggregates = aggregates(book)
+        val aggregates = aggregates(book, plan.closedAt)
         val report = buildClosingReport(
             book = book,
             aggregates = aggregates,

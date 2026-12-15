@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Exports: Share and Save to phone, and the new CSV files (Phase 6c). -->
+    <string name="export_cash_csv">Cash in, cash out and corrections (CSV)</string>
+    <string name="export_counts_csv">Cash counts (CSV)</string>
+    <string name="export_audit_csv">Audit log (CSV)</string>
+    <string name="export_share">Share</string>
+    <string name="export_save">Save to phone</string>
+    <string name="export_saved">Saved to your phone.</string>
+    <string name="export_save_failed">Couldn\'t save the file. Try again.</string>
+    <string name="export_unencrypted_note">Exported files are not encrypted. Anyone who gets a file can read your sales and records.</string>
+</resources>

@@ -163,4 +163,47 @@ class ClosingReportTest {
         val old = closingReportFromJson(report().toJson().replace(Regex(",\"handover\":null"), ""))
         assertNull(old?.handover)
     }
+
+    @Test
+    fun theOpeningDifferenceAndPricingChangesTravelWithTheFrozenReport() {
+        val changes = listOf(
+            ReportPricingChange(2_000, "taxPercent", "0", "10"),
+            ReportPricingChange(3_000, "roundingMode", null, "NEAREST")
+        )
+        val differentBook = book.copy(suggestedOpeningCash = 120_000, openingCashNote = "Bank deposit")
+        val built = buildClosingReport(
+            book = differentBook, aggregates = aggregates.copy(pricingChanges = changes), closedAt = 5_000,
+            closedBusinessDate = 100, closedBy = "Richard", closedByStaff = false, unreviewed = 0,
+            carried = ReportBills(0, 0), cancelled = ReportBills(0, 0)
+        )
+        assertEquals(120_000L, built.openingSuggested)
+        assertEquals("Bank deposit", built.openingNote)
+        assertTrue(built.openingChanged)
+        val back = closingReportFromJson(built.toJson())
+        assertEquals(changes, back?.pricingChanges)
+        assertEquals(120_000L, back?.openingSuggested)
+        assertEquals("Bank deposit", back?.openingNote)
+    }
+
+    @Test
+    fun theOpeningIsNotChangedWhenItMatchesTheSuggestionOrThereWasNone() {
+        assertFalse(report().openingChanged)    // the first book has no suggestion
+        val same = report().copy(openingSuggested = 100_000L, openingCash = 100_000L)
+        assertFalse(same.openingChanged)
+        assertTrue(same.copy(openingCash = 90_000L).openingChanged)
+    }
+
+    @Test
+    fun aReportFrozenBeforePhase6bStillReadsWithNoOpeningDifferenceOrPricingChanges() {
+        val json = report().toJson()
+            .replace(Regex(",\"openingSuggested\":null"), "")
+            .replace(Regex(",\"openingNote\":null"), "")
+            .replace(Regex(",\"pricingChanges\":\\[\\]"), "")
+        assertFalse(json.contains("pricingChanges"))
+        val old = closingReportFromJson(json)
+        assertEquals("2027-003", old?.bookLabel)
+        assertNull(old?.openingSuggested)
+        assertTrue(old?.pricingChanges?.isEmpty() == true)
+        assertFalse(old?.openingChanged == true)
+    }
 }

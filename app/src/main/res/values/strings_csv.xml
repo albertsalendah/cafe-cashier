@@ -1,25 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Column names and status words of the exported CSV files (Reports > Export). Each list must keep
-         its number of items: sales 17, products 3, expenses 8. -->
+    <!-- Column names and status words of the exported CSV files (Reports > Export). Each list must keep its number of items: sales 30, products 3, expenses 17, cash 10, counts 10, audit 16. -->
     <string-array name="csv_sales_header">
+        <item>book</item>
+        <item>business_date</item>
+        <item>bill_number</item>
+        <item>bill_date</item>
         <item>sale_id</item>
-        <item>status</item>
-        <item>paid_at</item>
+        <item>kind</item>
+        <item>time</item>
         <item>order_type</item>
         <item>table</item>
         <item>customer</item>
+        <item>created_by</item>
+        <item>cashier</item>
+        <item>discount_name</item>
+        <item>discount_percent</item>
+        <item>discount_by_staff</item>
         <item>subtotal</item>
         <item>product_discounts</item>
         <item>order_discount</item>
+        <item>net_sales</item>
         <item>tax_percent</item>
         <item>tax</item>
+        <item>service</item>
         <item>rounding</item>
         <item>total</item>
         <item>cash_received</item>
         <item>change</item>
+        <item>original_sale_id</item>
         <item>voided_at</item>
-        <item>void_reason</item>
+        <item>voided_by</item>
+        <item>reason</item>
     </string-array>
     <string-array name="csv_products_header">
         <item>product</item>
@@ -28,20 +40,77 @@
     </string-array>
     <string-array name="csv_expenses_header">
         <item>date</item>
+        <item>time</item>
+        <item>book</item>
         <item>category</item>
         <item>description</item>
         <item>unit_amount</item>
         <item>quantity</item>
         <item>total</item>
-        <item>pool</item>
+        <item>kind</item>
+        <item>entered_by</item>
+        <item>receipt_photo</item>
         <item>status</item>
+        <item>cancelled_at</item>
+        <item>cancelled_by</item>
+        <item>cancel_reason</item>
+        <item>cash_went_negative</item>
+        <item>negative_reason</item>
+    </string-array>
+    <string-array name="csv_cash_header">
+        <item>book</item>
+        <item>time</item>
+        <item>type</item>
+        <item>reason</item>
+        <item>amount</item>
+        <item>for_book</item>
+        <item>money_moved_today</item>
+        <item>note</item>
+        <item>by</item>
+        <item>expected_cash_after</item>
+    </string-array>
+    <string-array name="csv_counts_header">
+        <item>book</item>
+        <item>time</item>
+        <item>kind</item>
+        <item>counted_by</item>
+        <item>expected</item>
+        <item>counted</item>
+        <item>difference</item>
+        <item>note</item>
+        <item>handover_result</item>
+        <item>no_outgoing_count</item>
+    </string-array>
+    <string-array name="csv_audit_header">
+        <item>time</item>
+        <item>who</item>
+        <item>action</item>
+        <item>target_type</item>
+        <item>target_id</item>
+        <item>book</item>
+        <item>field</item>
+        <item>old_value</item>
+        <item>new_value</item>
+        <item>note</item>
+        <item>amount</item>
+        <item>review_status</item>
+        <item>reviewed_at</item>
+        <item>reviewed_by</item>
+        <item>review_note</item>
+        <item>reverses_entry_id</item>
     </string-array>
     <string name="csv_paid">PAID</string>
     <string name="csv_voided">VOIDED</string>
+    <string name="csv_refund">REFUND</string>
     <string name="csv_active">ACTIVE</string>
     <string name="csv_cancelled">CANCELLED</string>
     <string name="csv_dine_in">DINE_IN</string>
     <string name="csv_takeaway">TAKEAWAY</string>
     <string name="csv_daily_cash">DAILY_CASH</string>
     <string name="csv_operational">OPERATIONAL</string>
+    <string name="csv_yes">yes</string>
+    <string name="csv_no">no</string>
+    <string name="csv_cash_in">CASH_IN</string>
+    <string name="csv_cash_out">CASH_OUT</string>
+    <string name="csv_correction">CORRECTION</string>
 </resources>

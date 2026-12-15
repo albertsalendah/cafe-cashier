@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Books list and the closing report of a closed book (Phase 6b). -->
+    <string name="books_title">Books</string>
+    <string name="books_open_now">Open now</string>
+    <string name="books_empty">No closed books yet.</string>
+    <plurals name="books_count">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <string name="books_closed_by_staff">Closed by staff</string>
+    <plurals name="books_closed_by_staff_unreviewed">
+        <item quantity="one">Closed by staff, %1$d change not reviewed</item>
+        <item quantity="other">Closed by staff, %1$d changes not reviewed</item>
+    </plurals>
+    <string name="books_report_title">Closing report</string>
+    <string name="books_report_missing">This book has no saved closing report that can be shown.</string>
+    <string name="books_not_found">This book was not found.</string>
+    <string name="books_share_pdf">Share as PDF</string>
+    <string name="books_pdf_title">Closing report</string>
+    <string name="books_pdf_book">Book</string>
+    <string name="books_outcomes_title">Since closing</string>
+    <string name="books_outcomes_line">%1$d approved, %2$d rejected, %3$d still waiting</string>
+    <string name="book_closed_line">Closed %1$s by %2$s</string>
+    <string name="book_dates_title">Sales by date</string>
+    <string name="book_opening_changed">Different from the %1$s left in the drawer last time</string>
+    <string name="book_pricing_title">Pricing changes during this book</string>
+    <string name="book_pricing_change_line">%1$s: %2$s → %3$s (at %4$s)</string>
+</resources>

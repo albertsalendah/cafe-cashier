@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 6a: Reports screen (database totals, Simple / Full, new cards) -->
+    <string name="report_view_simple">Simple</string>
+    <string name="report_view_full">Full</string>
+    <string name="report_net_sales">Net sales</string>
+    <string name="report_net_sales_hint">After discounts and refunds, before tax and service charge.</string>
+    <string name="report_change_up">Up %1$d%% from the period before</string>
+    <string name="report_change_down">Down %1$d%% from the period before</string>
+    <string name="report_change_same">Same as the period before</string>
+    <string name="report_average_net">Average per sale (net)</string>
+    <string name="report_free_sales">Free sales (Rp 0)</string>
+    <string name="report_refunds_hint">Refunds are also taken off tax, service charge and the total below.</string>
+    <string name="report_tax_collected">Tax collected</string>
+    <string name="report_service_collected">Service charge (not part of net sales)</string>
+    <string name="report_total_collected">Total collected</string>
+    <string name="report_cash_balance">Cash balance</string>
+    <string name="report_cash_balance_hint">Total collected minus drawer expenses.</string>
+    <string name="report_after_operational">After operational costs</string>
+    <string name="report_after_operational_hint">Also minus operational expenses. Neither line is a profit figure.</string>
+    <string name="report_chart_day">Net sales by day</string>
+    <string name="report_chart_week">Net sales by week</string>
+    <string name="report_chart_month">Net sales by month</string>
+    <string name="report_chart_highest">Highest: %1$s</string>
+    <string name="report_chart_empty">No sales to chart.</string>
+    <string name="report_hours_title">Sales by hour</string>
+    <string name="report_weekdays_title">Sales by weekday</string>
+    <string name="report_categories_title">By menu category</string>
+    <string name="report_no_category">No category</string>
+    <string name="report_order_types_title">By order type</string>
+    <string name="report_cashiers_title">By cashier</string>
+    <string name="report_not_recorded">Not recorded</string>
+    <string name="report_discounts_title">Discounts by name</string>
+    <string name="report_discount_line">%1$s (%2$d×)</string>
+    <string name="report_discount_unnamed">Discount</string>
+    <string name="report_review_title">Books and changes</string>
+    <string name="report_books_touched">Books covered</string>
+    <string name="report_review_pending">Changes not reviewed yet</string>
+    <string name="report_review_rejected">Changes rejected by an Admin</string>
+    <string name="report_review_hint">Amounts are on each book’s closing report.</string>
+    <string name="report_products_change_hint">The number in brackets is the change from the period before.</string>
+</resources>

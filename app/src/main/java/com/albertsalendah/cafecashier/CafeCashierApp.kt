@@ -13,6 +13,7 @@ import com.albertsalendah.cafecashier.data.LastUserStore
 import com.albertsalendah.cafecashier.data.PrefsAttemptStore
 import com.albertsalendah.cafecashier.data.PrefsLastUserStore
 import com.albertsalendah.cafecashier.data.ProductImageStore
+import com.albertsalendah.cafecashier.data.ReportDisplayStore
 import com.albertsalendah.cafecashier.data.RestoreNoticeStore
 import com.albertsalendah.cafecashier.data.db.AppDatabase
 import com.albertsalendah.cafecashier.data.db.DEFAULT_EXPENSE_CATEGORIES
@@ -61,6 +62,9 @@ class CafeCashierApp : Application() {
 
     // The "Restored from backup" notice on Home (Phase 5b).
     val restoreNotice: RestoreNoticeStore by lazy { RestoreNoticeStore(this) }
+
+    // Simple or Full view of the Reports screen, remembered on this phone (Phase 6a).
+    val reportDisplay: ReportDisplayStore by lazy { ReportDisplayStore(this) }
 
     // The order being taken (in memory only), shared by the Order screen, the cart and the checkout.
     val orderDraftHolder: OrderDraftHolder = OrderDraftHolder()

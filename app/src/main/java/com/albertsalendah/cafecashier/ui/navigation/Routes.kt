@@ -60,3 +60,10 @@ data class SaleDetail(val saleId: Long) : NavKey
 // productId == null means "new product"; categoryId preselects the category for a new product.
 @Serializable
 data class ProductEdit(val productId: Long? = null, val categoryId: Long? = null) : NavKey
+
+// Admin only: closed books by year and month, and one book's frozen closing report (Phase 6b).
+@Serializable
+data object Books : NavKey
+
+@Serializable
+data class BookReport(val bookId: Long) : NavKey

@@ -301,15 +301,12 @@
     <string name="report_sale_count">Number of sales</string>
     <string name="report_gross">Sales before discounts</string>
     <string name="report_total">Total</string>
-    <string name="report_average">Average per sale</string>
     <string name="report_no_sales">No sales in this range.</string>
     <string name="report_voided_note">%1$s voided (%2$s), not counted in these numbers.</string>
     <string name="report_voided_section">Voided sales (not counted)</string>
     <string name="report_voided_count">%1$d voided</string>
     <string name="report_expenses_section">Expenses</string>
     <string name="report_balance">Balance</string>
-    <string name="report_balance_short">Sales minus expenses</string>
-    <string name="report_balance_hint">Only sales and expenses of this range. It is not a profit figure.</string>
     <string name="report_per_day">By day</string>
     <string name="report_sales_n">%1$d sales</string>
     <string name="report_top_products">Top products</string>

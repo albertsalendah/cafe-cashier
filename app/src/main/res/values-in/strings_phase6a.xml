@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 6a: Reports screen (database totals, Simple / Full, new cards) -->
+    <string name="report_view_simple">Ringkas</string>
+    <string name="report_view_full">Lengkap</string>
+    <string name="report_net_sales">Penjualan bersih</string>
+    <string name="report_net_sales_hint">Setelah diskon dan refund, sebelum pajak dan biaya layanan.</string>
+    <string name="report_change_up">Naik %1$d%% dari periode sebelumnya</string>
+    <string name="report_change_down">Turun %1$d%% dari periode sebelumnya</string>
+    <string name="report_change_same">Sama seperti periode sebelumnya</string>
+    <string name="report_average_net">Rata-rata per penjualan (bersih)</string>
+    <string name="report_free_sales">Penjualan gratis (Rp 0)</string>
+    <string name="report_refunds_hint">Refund juga dikurangkan dari pajak, biaya layanan, dan total di bawah.</string>
+    <string name="report_tax_collected">Pajak diterima</string>
+    <string name="report_service_collected">Biaya layanan (bukan bagian penjualan bersih)</string>
+    <string name="report_total_collected">Total diterima</string>
+    <string name="report_cash_balance">Saldo kas</string>
+    <string name="report_cash_balance_hint">Total diterima dikurangi pengeluaran laci.</string>
+    <string name="report_after_operational">Setelah biaya operasional</string>
+    <string name="report_after_operational_hint">Dikurangi juga pengeluaran operasional. Kedua baris ini bukan angka laba.</string>
+    <string name="report_chart_day">Penjualan bersih per hari</string>
+    <string name="report_chart_week">Penjualan bersih per minggu</string>
+    <string name="report_chart_month">Penjualan bersih per bulan</string>
+    <string name="report_chart_highest">Tertinggi: %1$s</string>
+    <string name="report_chart_empty">Belum ada penjualan untuk dibuat grafik.</string>
+    <string name="report_hours_title">Penjualan per jam</string>
+    <string name="report_weekdays_title">Penjualan per hari dalam minggu</string>
+    <string name="report_categories_title">Per kategori menu</string>
+    <string name="report_no_category">Tanpa kategori</string>
+    <string name="report_order_types_title">Per jenis pesanan</string>
+    <string name="report_cashiers_title">Per kasir</string>
+    <string name="report_not_recorded">Tidak tercatat</string>
+    <string name="report_discounts_title">Diskon per nama</string>
+    <string name="report_discount_line">%1$s (%2$d×)</string>
+    <string name="report_discount_unnamed">Diskon</string>
+    <string name="report_review_title">Buku dan perubahan</string>
+    <string name="report_books_touched">Buku yang tercakup</string>
+    <string name="report_review_pending">Perubahan yang belum diperiksa</string>
+    <string name="report_review_rejected">Perubahan yang ditolak Admin</string>
+    <string name="report_review_hint">Jumlahnya ada di laporan penutupan tiap buku.</string>
+    <string name="report_products_change_hint">Angka dalam kurung adalah perubahan dari periode sebelumnya.</string>
+</resources>

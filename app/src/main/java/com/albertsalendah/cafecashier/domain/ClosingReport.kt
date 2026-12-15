@@ -18,7 +18,8 @@ import kotlinx.serialization.json.Json
 // line classes double as the results of the aggregate queries in BookDao (the property names are the
 // column names there), so none of them has default values (Room picks the one constructor).
 //
-// Not in the report yet (later phases): pricing-change notes.
+// Added in Phase 6b: the opening-cash difference and the pricing changes made while the book was open (older
+// reports have neither).
 
 @Serializable
 data class ReportSales(
@@ -99,6 +100,13 @@ data class ReportCash(
     val drawerTotal: Long get() = drawerExpenses.sumOf { it.amount }
 }
 
+/**
+ * A pricing setting (tax, service charge, rounding...) that was changed while the book was open (Q47):
+ * [field] is the audit field code, [oldValue] and [newValue] the stored texts. Also a query result.
+ */
+@Serializable
+data class ReportPricingChange(val at: Long, val field: String, val oldValue: String?, val newValue: String?)
+
 /** A change of this book that an Admin rejected before the close. Also a query result (no defaults). */
 @Serializable
 data class ReportRejected(val action: String, val amount: Long?, val note: String?)
@@ -153,7 +161,8 @@ data class ReportAggregates(
     val cash: ReportCash = ReportCash(),
     val rejected: List<ReportRejected> = emptyList(),
     val handover: ReportHandover? = null,
-    val refunds: ReportRefunds = ReportRefunds()
+    val refunds: ReportRefunds = ReportRefunds(),
+    val pricingChanges: List<ReportPricingChange> = emptyList()
 )
 
 @Serializable
@@ -184,8 +193,15 @@ data class ClosingReport(
     // Added in Phase 4c-2; a report frozen before it has no handover part.
     val handover: ReportHandover? = null,
     // Added in Phase 4c-3b; a report frozen before it has no refunds.
-    val refunds: ReportRefunds = ReportRefunds()
+    val refunds: ReportRefunds = ReportRefunds(),
+    // Added in Phase 6b; a report frozen before it has none.
+    val openingSuggested: Long? = null,         // what the opening was pre-filled with (null for the first book)
+    val openingNote: String? = null,            // the opener's reason when the opening differs
+    val pricingChanges: List<ReportPricingChange> = emptyList()
 ) {
+    /** The opening cash was set to something other than the pre-filled amount. */
+    val openingChanged: Boolean get() = openingSuggested != null && openingSuggested != openingCash
+
     /** Net sales minus the net part of the refunds issued in this book (Q43): the book's headline. */
     val netAfterRefunds: Long get() = sales.netSales - refunds.net
 
@@ -247,7 +263,10 @@ fun buildClosingReport(
     rejected = aggregates.rejected,
     count = count,
     handover = aggregates.handover,
-    refunds = aggregates.refunds
+    refunds = aggregates.refunds,
+    openingSuggested = book.suggestedOpeningCash,
+    openingNote = book.openingCashNote,
+    pricingChanges = aggregates.pricingChanges
 )
 
 private val reportJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }

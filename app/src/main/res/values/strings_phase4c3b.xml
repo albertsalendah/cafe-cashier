@@ -26,6 +26,5 @@
     <string name="refund_error_reason">Write the reason.</string>
     <string name="close_net_after_refunds">Net sales after refunds</string>
     <string name="report_refunds_line">Refunds (%1$s)</string>
-    <string name="report_after_refunds">Total after refunds</string>
     <string name="audit_action_refund_issued">Refund</string>
 </resources>

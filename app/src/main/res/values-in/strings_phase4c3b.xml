@@ -26,6 +26,5 @@
     <string name="refund_error_reason">Tulis alasannya.</string>
     <string name="close_net_after_refunds">Penjualan bersih setelah refund</string>
     <string name="report_refunds_line">Refund (%1$s)</string>
-    <string name="report_after_refunds">Total setelah refund</string>
     <string name="audit_action_refund_issued">Refund</string>
 </resources>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Daftar buku dan laporan penutupan buku yang sudah ditutup (Fase 6b). -->
+    <string name="books_title">Buku</string>
+    <string name="books_open_now">Sedang dibuka</string>
+    <string name="books_empty">Belum ada buku yang ditutup.</string>
+    <plurals name="books_count">
+        <item quantity="other">%1$d buku</item>
+    </plurals>
+    <string name="books_closed_by_staff">Ditutup oleh karyawan</string>
+    <plurals name="books_closed_by_staff_unreviewed">
+        <item quantity="other">Ditutup oleh karyawan, %1$d perubahan belum diperiksa</item>
+    </plurals>
+    <string name="books_report_title">Laporan penutupan</string>
+    <string name="books_report_missing">Buku ini tidak punya laporan penutupan tersimpan yang bisa ditampilkan.</string>
+    <string name="books_not_found">Buku ini tidak ditemukan.</string>
+    <string name="books_share_pdf">Bagikan sebagai PDF</string>
+    <string name="books_pdf_title">Laporan penutupan</string>
+    <string name="books_pdf_book">Buku</string>
+    <string name="books_outcomes_title">Sejak penutupan</string>
+    <string name="books_outcomes_line">%1$d disetujui, %2$d ditolak, %3$d masih menunggu</string>
+    <string name="book_closed_line">Ditutup %1$s oleh %2$s</string>
+    <string name="book_dates_title">Penjualan per tanggal</string>
+    <string name="book_opening_changed">Berbeda dari %1$s yang tersisa di laci terakhir kali</string>
+    <string name="book_pricing_title">Perubahan harga selama buku ini</string>
+    <string name="book_pricing_change_line">%1$s: %2$s → %3$s (pukul %4$s)</string>
+</resources>

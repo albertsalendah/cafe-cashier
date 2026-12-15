@@ -2,6 +2,7 @@ package com.albertsalendah.cafecashier.data
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.FileProvider
 import com.albertsalendah.cafecashier.domain.PdfDoc
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +33,14 @@ class ReportExporter(private val context: Context) {
 
     suspend fun writePdf(fileName: String, doc: PdfDoc): File = withContext(Dispatchers.IO) {
         File(freshDir(), fileName).also { ReportPdfWriter().write(doc, it) }
+    }
+
+    // Copies [file] into the place the person chose in the system "save as" screen (Save to phone). The
+    // screen hands us a content address, so no storage permission is needed. Throws if it can't be written.
+    suspend fun copyTo(file: File, destination: Uri) = withContext(Dispatchers.IO) {
+        val out = context.contentResolver.openOutputStream(destination)
+            ?: throw java.io.IOException("Can't open the chosen place")
+        out.use { target -> file.inputStream().use { it.copyTo(target) } }
     }
 
     // Opens the system share sheet for [file]. Receivers get read access to this one file only.

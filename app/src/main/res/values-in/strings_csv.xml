@@ -1,24 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Each list must keep its number of items: sales 17, products 3, expenses 8. -->
+    <!-- Setiap daftar harus tetap punya jumlah item yang sama: penjualan 30, produk 3, pengeluaran 17, kas 10, hitungan 10, audit 16. -->
     <string-array name="csv_sales_header">
+        <item>Buku</item>
+        <item>Tanggal bisnis</item>
+        <item>Nomor nota</item>
+        <item>Tanggal nota</item>
         <item>ID penjualan</item>
-        <item>Status</item>
-        <item>Dibayar pada</item>
+        <item>Jenis</item>
+        <item>Waktu</item>
         <item>Jenis pesanan</item>
         <item>Meja</item>
         <item>Pelanggan</item>
+        <item>Dibuat oleh</item>
+        <item>Kasir</item>
+        <item>Nama diskon</item>
+        <item>Persen diskon</item>
+        <item>Diskon oleh karyawan</item>
         <item>Subtotal</item>
         <item>Diskon produk</item>
         <item>Diskon pesanan</item>
+        <item>Penjualan bersih</item>
         <item>Persen pajak</item>
         <item>Pajak</item>
+        <item>Biaya layanan</item>
         <item>Pembulatan</item>
         <item>Total</item>
         <item>Uang diterima</item>
         <item>Kembalian</item>
+        <item>ID penjualan asal</item>
         <item>Di-void pada</item>
-        <item>Alasan void</item>
+        <item>Di-void oleh</item>
+        <item>Alasan</item>
     </string-array>
     <string-array name="csv_products_header">
         <item>Produk</item>
@@ -27,20 +40,77 @@
     </string-array>
     <string-array name="csv_expenses_header">
         <item>Tanggal</item>
+        <item>Jam</item>
+        <item>Buku</item>
         <item>Kategori</item>
         <item>Keterangan</item>
         <item>Harga satuan</item>
         <item>Jumlah</item>
         <item>Total</item>
         <item>Kelompok</item>
+        <item>Dicatat oleh</item>
+        <item>Foto struk</item>
         <item>Status</item>
+        <item>Dibatalkan pada</item>
+        <item>Dibatalkan oleh</item>
+        <item>Alasan batal</item>
+        <item>Kas jadi minus</item>
+        <item>Alasan minus</item>
+    </string-array>
+    <string-array name="csv_cash_header">
+        <item>Buku</item>
+        <item>Waktu</item>
+        <item>Jenis</item>
+        <item>Alasan</item>
+        <item>Jumlah</item>
+        <item>Untuk buku</item>
+        <item>Uang bergerak hari ini</item>
+        <item>Catatan</item>
+        <item>Oleh</item>
+        <item>Perkiraan kas sesudahnya</item>
+    </string-array>
+    <string-array name="csv_counts_header">
+        <item>Buku</item>
+        <item>Waktu</item>
+        <item>Jenis</item>
+        <item>Dihitung oleh</item>
+        <item>Seharusnya</item>
+        <item>Dihitung</item>
+        <item>Selisih</item>
+        <item>Catatan</item>
+        <item>Hasil serah terima</item>
+        <item>Tanpa hitungan keluar</item>
+    </string-array>
+    <string-array name="csv_audit_header">
+        <item>Waktu</item>
+        <item>Siapa</item>
+        <item>Aksi</item>
+        <item>Jenis target</item>
+        <item>ID target</item>
+        <item>Buku</item>
+        <item>Kolom</item>
+        <item>Nilai lama</item>
+        <item>Nilai baru</item>
+        <item>Catatan</item>
+        <item>Jumlah</item>
+        <item>Status pemeriksaan</item>
+        <item>Diperiksa pada</item>
+        <item>Diperiksa oleh</item>
+        <item>Catatan pemeriksaan</item>
+        <item>Membalikkan catatan</item>
     </string-array>
     <string name="csv_paid">Lunas</string>
     <string name="csv_voided">Void</string>
+    <string name="csv_refund">Refund</string>
     <string name="csv_active">Aktif</string>
     <string name="csv_cancelled">Dibatalkan</string>
     <string name="csv_dine_in">Makan di tempat</string>
     <string name="csv_takeaway">Bawa pulang</string>
     <string name="csv_daily_cash">Laci kas</string>
     <string name="csv_operational">Operasional</string>
+    <string name="csv_yes">ya</string>
+    <string name="csv_no">tidak</string>
+    <string name="csv_cash_in">Kas masuk</string>
+    <string name="csv_cash_out">Kas keluar</string>
+    <string name="csv_correction">Koreksi</string>
 </resources>

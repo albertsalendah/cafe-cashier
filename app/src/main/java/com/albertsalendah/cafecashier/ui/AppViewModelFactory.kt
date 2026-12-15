@@ -22,6 +22,7 @@ import com.albertsalendah.cafecashier.ui.menu.product.ProductListViewModel
 import com.albertsalendah.cafecashier.ui.order.CartViewModel
 import com.albertsalendah.cafecashier.ui.order.CheckoutViewModel
 import com.albertsalendah.cafecashier.ui.order.OrderViewModel
+import com.albertsalendah.cafecashier.ui.book.BooksViewModel
 import com.albertsalendah.cafecashier.ui.reports.ReportsViewModel
 import com.albertsalendah.cafecashier.ui.sales.SalesViewModel
 import com.albertsalendah.cafecashier.ui.session.FirstRunViewModel
@@ -125,14 +126,14 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
 
         modelClass.isAssignableFrom(ReportsViewModel::class.java) ->
             ReportsViewModel(
-                app.database.saleDao(),
-                app.database.saleItemDao(),
-                app.database.expenseDao(),
-                app.database.expenseCategoryDao(),
+                app.database.reportDao(),
                 app.database.settingsDao(),
-                app.database.refundDao(),
-                app.businessClock
+                app.businessClock,
+                app.reportDisplay
             ) as T
+
+        modelClass.isAssignableFrom(BooksViewModel::class.java) ->
+            BooksViewModel(app.database.bookDao(), app.database.reportDao(), app.businessClock) as T
 
         modelClass.isAssignableFrom(SettingsViewModel::class.java) ->
             SettingsViewModel(

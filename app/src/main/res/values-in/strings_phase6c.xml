@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ekspor: Bagikan dan Simpan ke ponsel, serta file CSV baru (Fase 6c). -->
+    <string name="export_cash_csv">Kas masuk, kas keluar, dan koreksi (CSV)</string>
+    <string name="export_counts_csv">Hitungan kas (CSV)</string>
+    <string name="export_audit_csv">Log audit (CSV)</string>
+    <string name="export_share">Bagikan</string>
+    <string name="export_save">Simpan ke ponsel</string>
+    <string name="export_saved">Tersimpan di ponsel.</string>
+    <string name="export_save_failed">Tidak bisa menyimpan file. Coba lagi.</string>
+    <string name="export_unencrypted_note">File ekspor tidak dienkripsi. Siapa pun yang memegang file bisa membaca data penjualan dan catatan Anda.</string>
+</resources>

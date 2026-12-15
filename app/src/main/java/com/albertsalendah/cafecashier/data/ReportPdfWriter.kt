@@ -78,16 +78,22 @@ class ReportPdfWriter {
                 y += lineHeight + 4f
                 page!!.canvas.drawLine(margin, y - 8f, right, y - 8f, rulePaint)
                 section.rows.forEach { row ->
-                    ensure(lineHeight)
                     val paint = if (row.bold) boldPaint else rowPaint
                     val valueWidth = paint.measureText(row.value)
-                    val label = fit(row.label, paint, right - margin - valueWidth - 12f)
-                    val canvas = page!!.canvas
-                    canvas.drawText(label, margin, y + 10f, paint)
-                    paint.textAlign = Paint.Align.RIGHT
-                    canvas.drawText(row.value, right, y + 10f, paint)
-                    paint.textAlign = Paint.Align.LEFT
-                    y += lineHeight
+                    // A long label (a note, a reason) wraps onto more lines instead of being cut; the amount
+                    // stays on the first line.
+                    val lines = wrap(row.label, paint, right - margin - valueWidth - 12f, right - margin)
+                    lines.forEachIndexed { index, line ->
+                        ensure(lineHeight)
+                        val canvas = page!!.canvas
+                        canvas.drawText(line, margin, y + 10f, paint)
+                        if (index == 0) {
+                            paint.textAlign = Paint.Align.RIGHT
+                            canvas.drawText(row.value, right, y + 10f, paint)
+                            paint.textAlign = Paint.Align.LEFT
+                        }
+                        y += lineHeight
+                    }
                 }
                 y += 14f
             }
@@ -104,5 +110,25 @@ class ReportPdfWriter {
         if (paint.measureText(text) <= maxWidth) return text
         val count = paint.breakText(text, true, maxWidth - paint.measureText("…"), null)
         return text.take(count).trimEnd() + "…"
+    }
+
+    // Breaks [text] into lines: the first at most [firstWidth] points wide, the others at most [restWidth],
+    // at a space where there is one. Always returns at least one line.
+    private fun wrap(text: String, paint: Paint, firstWidth: Float, restWidth: Float): List<String> {
+        val lines = mutableListOf<String>()
+        var rest = text
+        while (true) {
+            val width = if (lines.isEmpty()) firstWidth else restWidth
+            val fits = paint.breakText(rest, true, width.coerceAtLeast(1f), null)
+            if (fits >= rest.length) {
+                lines += rest
+                return lines
+            }
+            val space = rest.lastIndexOf(' ', fits)
+            val cut = if (space > 0) space else fits.coerceAtLeast(1)
+            lines += rest.take(cut).trimEnd()
+            rest = rest.drop(cut).trimStart()
+            if (rest.isEmpty()) return lines
+        }
     }
 }

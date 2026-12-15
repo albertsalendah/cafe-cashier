@@ -294,15 +294,12 @@
     <string name="report_sale_count">Jumlah penjualan</string>
     <string name="report_gross">Penjualan sebelum diskon</string>
     <string name="report_total">Total</string>
-    <string name="report_average">Rata-rata per penjualan</string>
     <string name="report_no_sales">Tidak ada penjualan pada rentang ini.</string>
     <string name="report_voided_note">%1$s di-void (%2$s), tidak dihitung dalam angka ini.</string>
     <string name="report_voided_section">Penjualan di-void (tidak dihitung)</string>
     <string name="report_voided_count">%1$d di-void</string>
     <string name="report_expenses_section">Pengeluaran</string>
     <string name="report_balance">Saldo</string>
-    <string name="report_balance_short">Penjualan dikurangi pengeluaran</string>
-    <string name="report_balance_hint">Hanya penjualan dan pengeluaran pada rentang ini. Ini bukan angka laba.</string>
     <string name="report_per_day">Per hari</string>
     <string name="report_sales_n">%1$d penjualan</string>
     <string name="report_top_products">Produk terlaris</string>

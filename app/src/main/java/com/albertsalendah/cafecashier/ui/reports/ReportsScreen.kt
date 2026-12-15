@@ -43,12 +43,9 @@ import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.MIME_CSV
 import com.albertsalendah.cafecashier.data.MIME_PDF
 import com.albertsalendah.cafecashier.data.ReportExporter
-import com.albertsalendah.cafecashier.domain.CategoryExpense
+import com.albertsalendah.cafecashier.domain.EpochDayRange
 import com.albertsalendah.cafecashier.domain.RangePreset
-import com.albertsalendah.cafecashier.domain.expensesCsv
 import com.albertsalendah.cafecashier.domain.productsCsv
-import com.albertsalendah.cafecashier.domain.salesCsv
-import com.albertsalendah.cafecashier.domain.sharePercent
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.components.DayPickerDialog
 import com.albertsalendah.cafecashier.ui.formatEpochDay
@@ -58,19 +55,18 @@ import java.io.File
 import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
 
-private const val TOP_PRODUCTS_ON_SCREEN = 10
-
 private enum class PickingEnd { FROM, TO }
 
-// Reports for a range of days: what was sold, what was spent, the days and the best sellers, with the
-// same figures exportable as CSV files and a PDF. Voided sales are never part of the numbers.
+// Reports for a range of days (Phase 6a): the numbers are database totals (Q44), shown Simple or Full (Q41).
+// The same figures are exportable as a PDF and CSV files. Voided sales are never part of the numbers.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReportsScreen(onBack: () -> Unit) {
+fun ReportsScreen(onBack: () -> Unit, onOpenBooks: () -> Unit) {
     val viewModel = viewModel<ReportsViewModel>(factory = appViewModelFactory())
     val preset by viewModel.preset.collectAsStateWithLifecycle()
     val range by viewModel.range.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val full by viewModel.full.collectAsStateWithLifecycle()
     // Only use the state when it was built for the range being shown (see ReportsViewModel.state).
     val ui = state?.takeIf { it.range == range }
 
@@ -83,14 +79,21 @@ fun ReportsScreen(onBack: () -> Unit) {
     val exportFailed = stringResource(R.string.export_failed)
     val shareTitle = stringResource(R.string.export_share_title)
 
-    // Writes one file off the main thread, then opens the share sheet.
-    fun export(mime: String, makeFile: suspend () -> File) {
+    val saveFailed = stringResource(R.string.export_save_failed)
+    val savedMessage = stringResource(R.string.export_saved)
+    val saver = rememberFileSaver(exporter) { ok ->
+        scope.launch { snackbarHostState.showSnackbar(if (ok) savedMessage else saveFailed) }
+    }
+
+    // Writes one file off the main thread, then opens the share sheet ([share]) or the "save as" screen.
+    fun export(mime: String, share: Boolean, makeFile: suspend () -> File) {
         if (exporting) return
         exporting = true
         scope.launch {
             var failed = false
             try {
-                exporter.share(makeFile(), mime, shareTitle)
+                val file = makeFile()
+                if (share) exporter.share(file, mime, shareTitle) else saver.save(file, mime)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -108,7 +111,8 @@ fun ReportsScreen(onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.reports_title)) },
-                navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.back)) } }
+                navigationIcon = { TextButton(onClick = onBack) { Text(stringResource(R.string.back)) } },
+                actions = { TextButton(onClick = onOpenBooks) { Text(stringResource(R.string.books_title)) } }
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -124,203 +128,96 @@ fun ReportsScreen(onBack: () -> Unit) {
             )
             HorizontalDivider()
 
+            ViewSwitch(full = full, onChange = viewModel::setFull)
+
             if (ui == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
             } else {
-                val report = ui.report
-                val s = report.summary
-                val e = report.expenses
+                val f = ui.figures
+                val before = ui.previous
                 LazyColumn(
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // ---- Sales ----
-                    item(key = "sales") {
-                        Card(stringResource(R.string.report_sales_section)) {
-                            Text(
-                                text = formatRupiah(s.total),
-                                style = MaterialTheme.typography.headlineSmall
-                            )
-                            if (s.saleCount == 0) {
-                                Text(
-                                    text = stringResource(R.string.report_no_sales),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                Line(stringResource(R.string.report_sale_count), s.saleCount.toString())
-                                Line(stringResource(R.string.report_average), formatRupiah(s.averageSale))
-                                Line(stringResource(R.string.report_gross), formatRupiah(s.gross))
-                                if (s.productDiscounts > 0) {
-                                    Line(stringResource(R.string.product_discounts), "-" + formatRupiah(s.productDiscounts))
-                                }
-                                if (s.orderDiscounts > 0) {
-                                    Line(stringResource(R.string.order_discount_label), "-" + formatRupiah(s.orderDiscounts))
-                                }
-                                if (s.tax > 0) Line(stringResource(R.string.tax), formatRupiah(s.tax))
-                                if (s.rounding != 0L) {
-                                    val sign = if (s.rounding > 0) "+" else "-"
-                                    Line(stringResource(R.string.rounding), sign + formatRupiah(kotlin.math.abs(s.rounding)))
-                                }
-                            }
-                            if (report.refunds.count > 0) {
-                                Line(
-                                    stringResource(
-                                        R.string.report_refunds_line,
-                                        pluralStringResource(
-                                            R.plurals.sales_count, report.refunds.count, report.refunds.count
-                                        )
-                                    ),
-                                    "-" + formatRupiah(report.refunds.total)
-                                )
-                                Line(
-                                    stringResource(R.string.report_after_refunds),
-                                    formatRupiah(report.totalAfterRefunds),
-                                    bold = true
-                                )
-                            }
-                            if (report.voided.count > 0) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.report_voided_note,
-                                        pluralStringResource(
-                                            R.plurals.sales_count,
-                                            report.voided.count,
-                                            report.voided.count
-                                        ),
-                                        formatRupiah(report.voided.total)
-                                    ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                    }
+                    item(key = "sales") { SalesCard(f, before) }
+                    if (f.range.dayCount > 1) item(key = "chart") { SalesChartCard(f) }
+                    item(key = "expenses") { ExpensesCard(f) }
+                    item(key = "balance") { BalanceCard(f) }
 
-                    // ---- Expenses ----
-                    item(key = "expenses") {
-                        Card(stringResource(R.string.report_expenses_section)) {
-                            Text(
-                                text = formatRupiah(e.total),
-                                style = MaterialTheme.typography.headlineSmall
-                            )
-                            ExpenseGroup(stringResource(R.string.expense_pool_daily), e.dailyCash, e.drawerCategories)
-                            ExpenseGroup(
-                                stringResource(R.string.expense_pool_operational), e.operational, e.operationalCategories
-                            )
-                        }
-                    }
-
-                    // ---- Balance ----
-                    item(key = "balance") {
-                        Card(stringResource(R.string.report_balance)) {
-                            Line(
-                                label = stringResource(R.string.report_balance_short),
-                                value = formatRupiah(report.balance),
-                                bold = true,
-                                valueColor = if (report.balance < 0) MaterialTheme.colorScheme.error else null
-                            )
-                            Text(
-                                text = stringResource(R.string.report_balance_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-
-                    // ---- By day (only for more than one day) ----
-                    if (report.range.dayCount > 1 && report.perDay.isNotEmpty()) {
+                    if (full && f.range.dayCount > 1 && f.perDay.isNotEmpty()) {
                         item(key = "days") {
                             Card(stringResource(R.string.report_per_day)) {
-                                report.perDay.forEach {
+                                f.perDay.forEach {
                                     Line(
-                                        label = formatEpochDay(it.day) + " · " +
-                                            pluralStringResource(R.plurals.sales_count, it.saleCount, it.saleCount),
-                                        value = formatRupiah(it.total)
+                                        label = formatEpochDay(it.date) + " · " +
+                                            pluralStringResource(R.plurals.sales_count, it.count, it.count),
+                                        value = formatRupiah(it.netSales)
                                     )
                                 }
                             }
                         }
                     }
 
-                    // ---- Top products ----
-                    item(key = "products") {
-                        Card(stringResource(R.string.report_top_products)) {
-                            if (report.products.isEmpty()) {
-                                Text(
-                                    text = stringResource(R.string.report_products_empty),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                report.products.take(TOP_PRODUCTS_ON_SCREEN).forEachIndexed { i, p ->
-                                    Line(
-                                        label = "${i + 1}. ${p.name}  ×${p.quantity}",
-                                        value = formatRupiah(p.revenue)
-                                    )
-                                }
-                                if (report.products.size > TOP_PRODUCTS_ON_SCREEN) {
-                                    Text(
-                                        text = stringResource(R.string.report_products_more_in_csv),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
+                    item(key = "products") { ProductsCard(f, before, showChange = full) }
+
+                    if (full) {
+                        if (f.byHour.any { it.count > 0 || it.netSales != 0L }) {
+                            item(key = "hours") { HoursCard(f) }
                         }
+                        if (f.byWeekday.isNotEmpty() && f.range.dayCount > 1) {
+                            item(key = "weekdays") { WeekdaysCard(f) }
+                        }
+                        if (f.categories.isNotEmpty()) item(key = "categories") { CategoriesCard(f) }
+                        if (f.orderTypes.isNotEmpty()) item(key = "ordertypes") { OrderTypesCard(f) }
+                        if (f.cashiers.isNotEmpty()) item(key = "cashiers") { CashiersCard(f) }
+                        if (f.discounts.isNotEmpty()) item(key = "discounts") { DiscountsCard(f) }
+                        item(key = "review") { ReviewCard(f) }
                     }
 
                     // ---- Export ----
                     item(key = "export") {
+                        val labels = csvLabels(context)
+                        val csvFile = { kind: CsvKind, name: String ->
+                            suspend {
+                                exporter.writeCsv(
+                                    fileName(name, ui.range, "csv"),
+                                    viewModel.csvText(kind, ui.range, labels)
+                                )
+                            }
+                        }
                         Card(stringResource(R.string.report_export)) {
-                            Button(
-                                onClick = {
-                                    export(MIME_PDF) {
-                                        exporter.writePdf(
-                                            fileName("report", ui, "pdf"),
-                                            buildReportPdfDoc(context, ui)
-                                        )
-                                    }
-                                },
-                                enabled = !exporting,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(stringResource(R.string.export_pdf)) }
-                            OutlinedButton(
-                                onClick = {
-                                    export(MIME_CSV) {
-                                        exporter.writeCsv(
-                                            fileName("sales", ui, "csv"),
-                                            salesCsv(ui.paidSales + ui.voidedSales, ui.zone, csvLabels(context))
-                                        )
-                                    }
-                                },
-                                enabled = !exporting,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(stringResource(R.string.export_sales_csv)) }
-                            OutlinedButton(
-                                onClick = {
-                                    export(MIME_CSV) {
-                                        exporter.writeCsv(
-                                            fileName("products", ui, "csv"),
-                                            productsCsv(report.products, csvLabels(context))
-                                        )
-                                    }
-                                },
-                                enabled = !exporting,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(stringResource(R.string.export_products_csv)) }
-                            OutlinedButton(
-                                onClick = {
-                                    export(MIME_CSV) {
-                                        exporter.writeCsv(
-                                            fileName("expenses", ui, "csv"),
-                                            expensesCsv(ui.expenses, ui.categoryNames, csvLabels(context))
-                                        )
-                                    }
-                                },
-                                enabled = !exporting,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(stringResource(R.string.export_expenses_csv)) }
+                            ExportRow(stringResource(R.string.export_pdf), !exporting, { share ->
+                                export(MIME_PDF, share) {
+                                    exporter.writePdf(fileName("report", ui.range, "pdf"), buildReportPdfDoc(context, ui))
+                                }
+                            })
+                            ExportRow(stringResource(R.string.export_sales_csv), !exporting, { share ->
+                                export(MIME_CSV, share, csvFile(CsvKind.SALES, "sales"))
+                            })
+                            ExportRow(stringResource(R.string.export_products_csv), !exporting, { share ->
+                                export(MIME_CSV, share) {
+                                    exporter.writeCsv(fileName("products", ui.range, "csv"), productsCsv(f.products, labels))
+                                }
+                            })
+                            ExportRow(stringResource(R.string.export_expenses_csv), !exporting, { share ->
+                                export(MIME_CSV, share, csvFile(CsvKind.EXPENSES, "expenses"))
+                            })
+                            ExportRow(stringResource(R.string.export_cash_csv), !exporting, { share ->
+                                export(MIME_CSV, share, csvFile(CsvKind.CASH, "cash"))
+                            })
+                            ExportRow(stringResource(R.string.export_counts_csv), !exporting, { share ->
+                                export(MIME_CSV, share, csvFile(CsvKind.COUNTS, "counts"))
+                            })
+                            ExportRow(stringResource(R.string.export_audit_csv), !exporting, { share ->
+                                export(MIME_CSV, share, csvFile(CsvKind.AUDIT, "audit"))
+                            })
+                            Text(
+                                stringResource(R.string.export_unencrypted_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -340,10 +237,26 @@ fun ReportsScreen(onBack: () -> Unit) {
     }
 }
 
+// One file to export: its name, then Share and Save to phone side by side.
+@Composable
+private fun ExportRow(label: String, enabled: Boolean, onExport: (share: Boolean) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { onExport(true) }, enabled = enabled, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.export_share))
+            }
+            OutlinedButton(onClick = { onExport(false) }, enabled = enabled, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.export_save))
+            }
+        }
+    }
+}
+
 // "sales_2026-11-01_to_2026-11-24.csv" (one date when the range is a single day).
-private fun fileName(kind: String, ui: ReportUiState, extension: String): String {
-    val from = LocalDate.ofEpochDay(ui.range.fromDay)
-    val to = LocalDate.ofEpochDay(ui.range.toDay)
+private fun fileName(kind: String, range: EpochDayRange, extension: String): String {
+    val from = LocalDate.ofEpochDay(range.fromDay)
+    val to = LocalDate.ofEpochDay(range.toDay)
     val dates = if (from == to) "$from" else "${from}_to_$to"
     return "${kind}_$dates.$extension"
 }
@@ -405,7 +318,7 @@ private fun presetLabel(preset: RangePreset): Int = when (preset) {
 }
 
 @Composable
-private fun Card(title: String, content: @Composable () -> Unit) {
+internal fun Card(title: String, content: @Composable () -> Unit) {
     OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -422,7 +335,7 @@ private fun Card(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Line(
+internal fun Line(
     label: String,
     value: String,
     bold: Boolean = false,
@@ -439,14 +352,22 @@ private fun Line(
     }
 }
 
-// One kind of expense (Drawer or Operational): its total, then each category with its share of that total.
+// Simple (default) or Full, remembered on this phone.
 @Composable
-private fun ExpenseGroup(title: String, total: Long, categories: List<CategoryExpense>) {
-    Line(title, formatRupiah(total), bold = true)
-    categories.forEach {
-        Line(
-            label = "  " + stringResource(R.string.report_category_share, it.categoryName, sharePercent(it.total, total)),
-            value = formatRupiah(it.total)
+private fun ViewSwitch(full: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FilterChip(
+            selected = !full,
+            onClick = { onChange(false) },
+            label = { Text(stringResource(R.string.report_view_simple)) }
+        )
+        FilterChip(
+            selected = full,
+            onClick = { onChange(true) },
+            label = { Text(stringResource(R.string.report_view_full)) }
         )
     }
 }

@@ -19,6 +19,8 @@ import com.albertsalendah.cafecashier.ui.menu.product.ProductEditScreen
 import com.albertsalendah.cafecashier.ui.menu.product.ProductListScreen
 import com.albertsalendah.cafecashier.ui.order.CartScreen
 import com.albertsalendah.cafecashier.ui.order.CheckoutScreen
+import com.albertsalendah.cafecashier.ui.book.BookReportScreen
+import com.albertsalendah.cafecashier.ui.book.BooksScreen
 import com.albertsalendah.cafecashier.ui.reports.ReportsScreen
 import com.albertsalendah.cafecashier.ui.sales.SaleDetailScreen
 import com.albertsalendah.cafecashier.ui.settings.SettingsScreen
@@ -93,7 +95,19 @@ fun AppNav(currentUser: UserSummary, onLock: () -> Unit) {
                 )
             }
             entry<Reports> {
-                ReportsScreen(onBack = { backStack.removeLastOrNull() })
+                ReportsScreen(
+                    onBack = { backStack.removeLastOrNull() },
+                    onOpenBooks = { backStack.add(Books) }
+                )
+            }
+            entry<Books> {
+                BooksScreen(
+                    onBack = { backStack.removeLastOrNull() },
+                    onOpenBook = { bookId -> backStack.add(BookReport(bookId)) }
+                )
+            }
+            entry<BookReport> { key ->
+                BookReportScreen(bookId = key.bookId, onBack = { backStack.removeLastOrNull() })
             }
             entry<Settings> {
                 SettingsScreen(onDone = { backStack.removeLastOrNull() })
