@@ -3,6 +3,7 @@ package com.albertsalendah.cafecashier.domain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import com.albertsalendah.cafecashier.data.db.OrderType
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,7 +50,7 @@ class OrderDraftBillTest {
         val draft = openBill().removeLine(1)
         assertEquals(1, draft.itemCount)
         assertEquals(1, draft.activeLines.size)
-        val amounts = calculateSale(draft.toCalcLines(), null, 0, 1)
+        val amounts = calculateSale(draft.toCalcLines(), null, OrderType.DINE_IN, PricingSettings())
         assertEquals(5_000L, amounts.total)
     }
 

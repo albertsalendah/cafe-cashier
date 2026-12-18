@@ -32,6 +32,7 @@ class SavedCartDaoTest {
         override suspend fun getLines(userId: Long) = lines.filter { it.userId == userId }.sortedBy { it.id }
         override suspend fun getSale(id: Long) = sale?.takeIf { it.id == id }
         override suspend fun getItems(saleId: Long) = saleItems.filter { it.saleId == saleId }
+        override suspend fun getOptions(saleId: Long): List<SaleItemOption> = emptyList()
         override suspend fun insertCart(cart: SavedCart) {
             check(cart.userId !in carts) { "unique constraint" }
             carts[cart.userId] = cart

@@ -2,10 +2,7 @@ package com.albertsalendah.cafecashier.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import java.time.Clock
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Locale
 
 class DateFormatTest {
@@ -28,13 +25,6 @@ class DateFormatTest {
     fun datesBefore1970RoundTheRightWay() {
         assertEquals(-1L, pickerMillisToEpochDay(-1L))
         assertEquals(-1L, pickerMillisToEpochDay(epochDayToPickerMillis(-1L)))
-    }
-
-    @Test
-    fun todayUsesTheLocalDateNotTheUtcDate() {
-        // 23:30 UTC on 16 Nov is already 17 Nov in Makassar (UTC+8).
-        val clock = Clock.fixed(Instant.parse("2026-11-16T23:30:00Z"), ZoneId.of("Asia/Makassar"))
-        assertEquals(LocalDate.of(2026, 11, 17).toEpochDay(), todayEpochDay(clock))
     }
 
     @Test

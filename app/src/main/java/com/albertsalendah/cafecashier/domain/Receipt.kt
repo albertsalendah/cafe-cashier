@@ -91,7 +91,6 @@ fun buildReceipt(
     if (flags.voided) out += ReceiptLine.Text(labels.voidStamp, bold = true, centered = true, large = true)
     if (flags.copy) out += ReceiptLine.Text(labels.copyStamp, bold = true, centered = true)
     addHeader(out, header)
-    out += ReceiptLine.Divider
     out += ReceiptLine.Row(billText, bold = true)
     out += ReceiptLine.Row(time(sale.paidAt ?: sale.createdAt), orderTypeText, small = true)
     sale.tableNumber?.takeIf { it.isNotBlank() }?.let { out += ReceiptLine.Text(labels.table(it.trim()), small = true) }
@@ -148,7 +147,6 @@ fun buildRefundSlip(
     val out = mutableListOf<ReceiptLine>()
     out += ReceiptLine.Text(labels.refundStamp, bold = true, centered = true, large = true)
     addHeader(out, header)
-    out += ReceiptLine.Divider
     out += ReceiptLine.Row(labels.refundOf(billText), bold = true)
     out += ReceiptLine.Row(time(refund.at), small = true)
     refund.byName?.takeIf { it.isNotBlank() }?.let { out += ReceiptLine.Text(labels.refundedBy(it), small = true) }
@@ -165,12 +163,15 @@ fun buildRefundSlip(
     return ReceiptDoc(out)
 }
 
+// The divider under the header is only added when something was printed above it.
 private fun addHeader(out: MutableList<ReceiptLine>, header: ReceiptHeader) {
+    val before = out.size
     header.logoName?.let { out += ReceiptLine.Logo(it) }
     header.storeName.trim().takeIf { it.isNotEmpty() }
         ?.let { out += ReceiptLine.Text(it, bold = true, centered = true, large = true) }
     header.address.lines().map { it.trim() }.filter { it.isNotEmpty() }
         .forEach { out += ReceiptLine.Text(it, centered = true, small = true) }
+    if (out.size > before) out += ReceiptLine.Divider
 }
 
 private fun addFooter(out: MutableList<ReceiptLine>, header: ReceiptHeader) {

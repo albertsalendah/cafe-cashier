@@ -6,23 +6,16 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// Who cancelled or voided a sale is saved with it (same fake-DAO approach as SaleVoidTest).
+// Who cancelled or voided a sale is saved with it (the shared InMemorySaleWriteDao stands in for the queries).
 class SaleStampTest {
 
-    private class FakeDao : SaleWriteDao() {
-        val sales = mutableMapOf<Long, Sale>()
-        override suspend fun getSale(id: Long): Sale? = sales[id]
-        override suspend fun getItems(saleId: Long): List<SaleItem> = emptyList()
-        override suspend fun insertSale(sale: Sale): Long = error("not used")
-        override suspend fun updateSale(sale: Sale) { sales[sale.id] = sale }
-        override suspend fun insertItems(items: List<SaleItem>) = error("not used")
-        override suspend fun updateItems(items: List<SaleItem>) = error("not used")
-    }
-
     private val sari = Actor(2, "Sari")
+    private val book = Book(id = 7, labelYear = 2026, labelNumber = 1, openedAt = 0, openedBusinessDate = 1, openingCash = 0)
+    private val day = 100L
 
     private fun sale(status: SaleStatus) = Sale(
         id = 1, status = status, orderType = OrderType.DINE_IN, createdAt = 1_000,
+        bookId = if (status == SaleStatus.PAID) book.id else null,
         paidAt = if (status == SaleStatus.PAID) 2_000 else null,
         createdById = 2, createdByName = "Sari",
         paidById = if (status == SaleStatus.PAID) 3 else null,
@@ -31,8 +24,8 @@ class SaleStampTest {
 
     @Test
     fun cancellingAnOpenBillRecordsWhoDidIt() = runBlocking {
-        val dao = FakeDao().apply { sales[1] = sale(SaleStatus.OPEN) }
-        assertTrue(dao.cancelOpenSale(1, "left", now = 5, by = sari))
+        val dao = InMemorySaleWriteDao().apply { sales[1] = sale(SaleStatus.OPEN) }
+        assertTrue(dao.cancelOpenSale(1, "left", now = 5, businessDate = day, by = sari))
         val s = dao.sales.getValue(1)
         assertEquals(2L, s.cancelledById)
         assertEquals("Sari", s.cancelledByName)
@@ -41,7 +34,7 @@ class SaleStampTest {
 
     @Test
     fun voidingAPaidSaleRecordsWhoDidItAndKeepsWhoCreatedAndPaid() = runBlocking {
-        val dao = FakeDao().apply { sales[1] = sale(SaleStatus.PAID) }
+        val dao = InMemorySaleWriteDao().apply { openBook = book; sales[1] = sale(SaleStatus.PAID) }
         assertTrue(dao.voidPaidSale(1, "wrong", now = 9, by = Actor(1, "Richard")))
         val s = dao.sales.getValue(1)
         assertEquals(1L, s.cancelledById)
@@ -53,8 +46,8 @@ class SaleStampTest {
 
     @Test
     fun withoutAnActorNobodyIsRecorded() = runBlocking {
-        val dao = FakeDao().apply { sales[1] = Sale(id = 1, orderType = OrderType.DINE_IN, createdAt = 1) }
-        assertTrue(dao.cancelOpenSale(1, "x", now = 5))
+        val dao = InMemorySaleWriteDao().apply { sales[1] = Sale(id = 1, orderType = OrderType.DINE_IN, createdAt = 1) }
+        assertTrue(dao.cancelOpenSale(1, "x", now = 5, businessDate = day))
         assertNull(dao.sales.getValue(1).cancelledById)
         assertNull(dao.sales.getValue(1).cancelledByName)
     }
