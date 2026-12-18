@@ -5,14 +5,29 @@ import com.albertsalendah.cafecashier.data.db.OrderType
 import com.albertsalendah.cafecashier.data.db.PaymentMethod
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.SaleItem
+import com.albertsalendah.cafecashier.data.db.SaleItemOption
 import com.albertsalendah.cafecashier.data.db.SaleItemStatus
 import com.albertsalendah.cafecashier.data.db.SaleStatus
 
-/** A sale row with its lines, ready to be written in one go. */
-data class SaleWithItems(val sale: Sale, val items: List<SaleItem>)
+/**
+ * A sale row with its lines, ready to be written in one go. [options] holds, for each line in the same
+ * order, the add-ons chosen on it (saleItemId is filled in when they are written).
+ */
+data class SaleWithItems(
+    val sale: Sale,
+    val items: List<SaleItem>,
+    val options: List<List<SaleItemOption>> = emptyList()
+)
 
-/** Add-on names are saved on a line as one text, joined with this (and split again when a bill is reopened). */
+/**
+ * Add-on names are also saved on a line as one display text, joined with this. Since #13 the add-ons and their
+ * prices live in sale_item_option rows; the text is read back only for a line that has no rows (older data).
+ */
 const val ADD_ON_SEPARATOR = ", "
+
+/** The add-ons of a line that only has the display text: every name, price 0. */
+fun addOnsFromText(text: String): List<DraftAddOn> =
+    if (text.isBlank()) emptyList() else text.split(ADD_ON_SEPARATOR).map { DraftAddOn(it) }
 
 /** The order discount preset chosen at checkout, as it is copied onto the sale. */
 data class AppliedDiscount(val name: String, val percent: Int)
@@ -90,23 +105,28 @@ fun buildSale(
             unitPrice = line.unitPrice,
             discountPercent = line.discountPercent,
             quantity = line.quantity,
-            addOns = line.addOns.joinToString(ADD_ON_SEPARATOR),
+            addOns = line.addOns.joinToString(ADD_ON_SEPARATOR) { it.name },
             note = line.note,
             status = if (line.cancelled) SaleItemStatus.CANCELLED else SaleItemStatus.ACTIVE
         )
     }
-    return SaleWithItems(sale, items)
+    val options = draft.lines.map { line ->
+        line.addOns.map { SaleItemOption(saleItemId = line.itemId ?: 0L, name = it.name, price = it.price) }
+    }
+    return SaleWithItems(sale, items, options)
 }
 
 /**
  * Turns a saved bill back into a draft so it can be edited, paid or cancelled.
  * [categoryIdByProduct] gives each product's category (for the add-on options); a product that is
- * not in the map gets category 0, which simply has no options.
+ * not in the map gets category 0, which simply has no options. [optionsByItem] holds the saved add-on
+ * rows by sale item id; a line without rows falls back to the names in its display text, price 0.
  */
 fun draftFromSale(
     sale: Sale,
     items: List<SaleItem>,
-    categoryIdByProduct: Map<Long, Long>
+    categoryIdByProduct: Map<Long, Long>,
+    optionsByItem: Map<Long, List<SaleItemOption>> = emptyMap()
 ): OrderDraft {
     val lines = items.mapIndexed { index, item ->
         DraftLine(
@@ -118,7 +138,7 @@ fun draftFromSale(
             unitPrice = item.unitPrice,
             discountPercent = item.discountPercent,
             quantity = item.quantity,
-            addOns = if (item.addOns.isBlank()) emptyList() else item.addOns.split(ADD_ON_SEPARATOR),
+            addOns = optionsByItem[item.id]?.map { DraftAddOn(it.name, it.price) } ?: addOnsFromText(item.addOns),
             note = item.note,
             itemId = item.id,
             cancelled = item.status == SaleItemStatus.CANCELLED

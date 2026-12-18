@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pengaturan harga dan penanda tagihan terbuka (Fase 7a: #14, #18, Q47). -->
+    <string name="settings_section_pricing">Harga</string>
+    <string name="prices_include_tax_switch">Harga sudah termasuk pajak</string>
+    <string name="prices_include_tax_hint">Harga menu sudah memuat pajak. Bagian pajak dihitung dari dalam harga, tidak ditambahkan di atasnya.</string>
+    <string name="service_switch">Biaya layanan</string>
+    <string name="service_switch_hint">Hanya makan di tempat, tidak untuk bawa pulang. Dihitung dari jumlah setelah diskon, sebelum pajak.</string>
+    <string name="service_percent">Tarif biaya layanan</string>
+    <string name="tax_on_service_switch">Kenakan pajak juga atas biaya layanan</string>
+    <string name="tax_on_service_hint">Tarif pajak di atas juga berlaku untuk biaya layanan.</string>
+    <string name="pricing_example_title">Contoh: pesanan makan di tempat sebesar %1$s</string>
+    <string name="pricing_example_total">Total</string>
+    <plurals name="pricing_open_bills_message">
+        <item quantity="other">%d tagihan terbuka akan ditagih dengan harga baru saat dibayar. Tagihan yang sudah lunas tidak berubah.</item>
+    </plurals>
+    <string name="pricing_open_bills_title">Tagihan terbuka terpengaruh</string>
+    <string name="bill_amount_may_change">Jumlah bisa berubah saat dibayar</string>
+</resources>

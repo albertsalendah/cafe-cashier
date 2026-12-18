@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pricing settings and open-bill marking (Phase 7a: #14, #18, Q47). -->
+    <string name="settings_section_pricing">Pricing</string>
+    <string name="prices_include_tax_switch">Prices include tax</string>
+    <string name="prices_include_tax_hint">The menu prices already contain the tax. The tax part is worked out from inside the price instead of being added on top.</string>
+    <string name="service_switch">Service charge</string>
+    <string name="service_switch_hint">Dine in only, never takeaway. Worked out on the amount after discounts, before tax.</string>
+    <string name="service_percent">Service charge rate</string>
+    <string name="tax_on_service_switch">Charge tax on the service charge too</string>
+    <string name="tax_on_service_hint">The tax rate above is also applied to the service charge.</string>
+    <string name="pricing_example_title">Example: a dine in order of %1$s</string>
+    <string name="pricing_example_total">Total</string>
+    <plurals name="pricing_open_bills_message">
+        <item quantity="one">%d open bill will be charged with the new pricing when it is paid. Bills that are already paid do not change.</item>
+        <item quantity="other">%d open bills will be charged with the new pricing when they are paid. Bills that are already paid do not change.</item>
+    </plurals>
+    <string name="pricing_open_bills_title">Open bills are affected</string>
+    <string name="bill_amount_may_change">Amount may change at payment</string>
+</resources>

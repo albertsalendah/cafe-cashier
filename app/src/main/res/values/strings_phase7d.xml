@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 7d: receipt (PDF) and refund slip -->
+    <string name="receipt_share">Share receipt</string>
+    <string name="receipt_save">Save receipt to phone</string>
+    <string name="receipt_share_title">Share receipt</string>
+    <string name="refund_slip_share">Share refund slip</string>
+    <string name="refund_slip_save">Save refund slip</string>
+    <string name="receipt_copy_stamp">COPY</string>
+    <string name="receipt_void_stamp">VOID</string>
+    <string name="receipt_refund_stamp">REFUND</string>
+    <string name="receipt_refund_amount">Refund</string>
+    <string name="receipt_refunded_total">Total refunded</string>
+    <string name="receipt_cashier">Cashier: %1$s</string>
+    <string name="receipt_refund_of">Refund of %1$s</string>
+    <string name="receipt_refunded_by">Refunded by: %1$s</string>
+</resources>

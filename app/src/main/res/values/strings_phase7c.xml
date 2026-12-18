@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 7c: manual order and unique names in the menu (#25, H4) -->
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="category_name_taken">Another category already uses this name.</string>
+    <string name="product_name_taken">Another product already uses this name.</string>
+    <string name="category_restore_name_taken">Another category uses this name. Rename one of them first.</string>
+    <string name="product_restore_name_taken">Another product uses this name. Rename one of them first.</string>
+</resources>

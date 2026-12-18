@@ -254,6 +254,19 @@ internal fun CategoriesCard(f: ReportFigures) {
     }
 }
 
+// Add-on revenue on its own (#13): the price of each add-on times the units sold, before any order discount or
+// tax split, the same basis as the products. It is not part of the product figures above.
+@Composable
+internal fun AddOnsCard(f: ReportFigures) {
+    Card(stringResource(R.string.report_add_ons_title)) {
+        Line(label = stringResource(R.string.report_add_ons_total), value = formatRupiah(f.addOnRevenue))
+        f.addOns.take(TOP_PRODUCTS).forEach {
+            Line(label = "${it.name}  ×${it.quantity}", value = formatRupiah(it.revenue))
+        }
+        if (f.addOns.size > TOP_PRODUCTS) Hint(stringResource(R.string.report_add_ons_more))
+    }
+}
+
 @Composable
 internal fun OrderTypesCard(f: ReportFigures) {
     Card(stringResource(R.string.report_order_types_title)) {

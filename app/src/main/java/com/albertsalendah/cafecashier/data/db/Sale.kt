@@ -104,20 +104,9 @@ interface SaleDao {
     @Query("SELECT * FROM sale WHERE status = :status ORDER BY createdAt DESC")
     fun observeByStatus(status: SaleStatus): Flow<List<Sale>>
 
-    // Days are business dates (epoch days), both ends included. Each sale counts on the day stamped on it
-    // when it was paid (paidBusinessDate), never on a day worked out from its time.
-    @Query(
-        "SELECT * FROM sale WHERE status = 'PAID' " +
-            "AND paidBusinessDate >= :fromDay AND paidBusinessDate <= :toDay ORDER BY paidAt"
-    )
-    fun observePaidOnDays(fromDay: Long, toDay: Long): Flow<List<Sale>>
-
-    // COALESCE so a day with no cash sales gives 0, not NULL (the old app crashed here).
-    @Query(
-        "SELECT COALESCE(SUM(total), 0) FROM sale " +
-            "WHERE status = 'PAID' AND paymentMethod = 'CASH' AND paidBusinessDate = :day"
-    )
-    suspend fun sumCashPaidOnDay(day: Long): Long
+    // How many sales have [status]; Settings counts the OPEN bills a pricing change would touch (Q47).
+    @Query("SELECT COUNT(*) FROM sale WHERE status = :status")
+    suspend fun countByStatus(status: SaleStatus): Int
 
     // Sales history for one day: everything paid on it, whether it is still PAID or was voided later
     // (CANCELLED with a paidAt), plus bills that were cancelled on it without ever being paid. Newest first.

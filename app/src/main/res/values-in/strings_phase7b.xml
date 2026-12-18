@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 7b: opsi tambahan berharga (#13) -->
+    <string name="add_on_price">Harga tambahan</string>
+    <string name="add_on_price_hint">Ditambahkan ke harga setiap unit pada baris. Kosongkan jika opsi gratis.</string>
+    <string name="add_on_free">Gratis</string>
+    <string name="report_add_ons_title">Opsi tambahan</string>
+    <string name="report_add_ons_total">Pendapatan opsi tambahan</string>
+    <string name="report_add_ons_more">Hanya 10 opsi tambahan terlaris yang ditampilkan.</string>
+</resources>

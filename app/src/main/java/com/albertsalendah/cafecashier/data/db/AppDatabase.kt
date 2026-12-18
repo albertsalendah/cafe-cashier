@@ -39,10 +39,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun settingsDao(): SettingsDao
     abstract fun saleDao(): SaleDao
     abstract fun saleItemDao(): SaleItemDao
+    abstract fun saleItemOptionDao(): SaleItemOptionDao
     abstract fun saleWriteDao(): SaleWriteDao
     abstract fun cashDao(): CashDao
     abstract fun expenseCategoryDao(): ExpenseCategoryDao
-    abstract fun expenseDao(): ExpenseDao
     abstract fun appUserDao(): AppUserDao
     abstract fun accountsDao(): AccountsDao
     abstract fun auditDao(): AuditDao

@@ -31,7 +31,20 @@ abstract class SaleWriteDao {
     abstract suspend fun updateSale(sale: Sale)
 
     @Insert
-    abstract suspend fun insertItems(items: List<SaleItem>)
+    abstract suspend fun insertItems(items: List<SaleItem>): List<Long>
+
+    // The add-ons chosen on the lines of a sale (#13, sale_item_option).
+    @Query(
+        "SELECT sale_item_option.* FROM sale_item_option INNER JOIN sale_item ON sale_item.id = sale_item_option.saleItemId " +
+            "WHERE sale_item.saleId = :saleId ORDER BY sale_item_option.id"
+    )
+    abstract suspend fun getOptions(saleId: Long): List<SaleItemOption>
+
+    @Insert
+    abstract suspend fun insertOptions(options: List<SaleItemOption>)
+
+    @Query("DELETE FROM sale_item_option WHERE saleItemId IN (:itemIds)")
+    abstract suspend fun deleteOptionsOf(itemIds: List<Long>)
 
     @Update
     abstract suspend fun updateItems(items: List<SaleItem>)
@@ -79,6 +92,10 @@ abstract class SaleWriteDao {
     // deleted in this same transaction, so a bill or payment and its waiting cart can never both exist.
     // Nothing is deleted when the save returns null.
     //
+    // Add-ons (#13): [options] holds, for each of [items] in the same order, the add-ons chosen on that line.
+    // They are written in this same transaction: the rows of a line that is updated are replaced by the
+    // given ones. An empty [options] (a caller that has none) leaves the add-on rows alone.
+    //
     // Day it counts on: when [sale] is PAID (a direct payment or paying a saved bill), [businessDate] is
     // also stamped as its paidBusinessDate, so Sales, Cash and Reports count it on that day for good.
     @Transaction
@@ -86,7 +103,8 @@ abstract class SaleWriteDao {
         sale: Sale,
         items: List<SaleItem>,
         businessDate: Long,
-        cartOwnerId: Long? = null
+        cartOwnerId: Long? = null,
+        options: List<List<SaleItemOption>> = emptyList()
     ): Long? {
         val paying = sale.status == SaleStatus.PAID
         val bookId = if (paying) (getOpenBook() ?: throw NoOpenBookException()).id else null
@@ -102,7 +120,8 @@ abstract class SaleWriteDao {
                     cancelledBusinessDate = null
                 )
             )
-            insertItems(items.map { it.copy(id = 0L, saleId = id) })
+            val itemIds = insertItems(items.map { it.copy(id = 0L, saleId = id) })
+            writeItemOptions(itemIds, options)
             if (sale.status == SaleStatus.PAID) staffDiscountEntry(sale.copy(id = id))?.let { insertAudit(it) }
             cartOwnerId?.let { deleteSavedCart(it) }
             return id
@@ -122,12 +141,26 @@ abstract class SaleWriteDao {
                 cancelledBusinessDate = null
             )
         )
-        val (saved, added) = items.partition { it.id != 0L }
-        updateItems(saved.map { it.copy(saleId = sale.id) })
-        insertItems(added.map { it.copy(saleId = sale.id) })
+        val savedAt = items.indices.filter { items[it].id != 0L }
+        val addedAt = items.indices.filter { items[it].id == 0L }
+        updateItems(savedAt.map { items[it].copy(saleId = sale.id) })
+        val addedIds = insertItems(addedAt.map { items[it].copy(saleId = sale.id) })
+        val itemIds = MutableList(items.size) { 0L }
+        savedAt.forEach { itemIds[it] = items[it].id }
+        addedAt.forEachIndexed { n, at -> itemIds[at] = addedIds[n] }
+        writeItemOptions(itemIds, options)
         if (sale.status == SaleStatus.PAID) staffDiscountEntry(sale)?.let { insertAudit(it) }
         cartOwnerId?.let { deleteSavedCart(it) }
         return sale.id
+    }
+
+    // Replaces the add-on rows of the lines [itemIds] (in the order of [options]) with [options]. Called inside
+    // saveSale's transaction. Nothing happens when [options] is empty or does not fit the lines.
+    open suspend fun writeItemOptions(itemIds: List<Long>, options: List<List<SaleItemOption>>) {
+        if (options.isEmpty() || options.size != itemIds.size) return
+        deleteOptionsOf(itemIds)
+        val rows = itemIds.indices.flatMap { n -> options[n].map { it.copy(id = 0L, saleItemId = itemIds[n]) } }
+        if (rows.isNotEmpty()) insertOptions(rows)
     }
 
     // Cancels an open bill: status CANCELLED with the reason and time (and who did it, if known).

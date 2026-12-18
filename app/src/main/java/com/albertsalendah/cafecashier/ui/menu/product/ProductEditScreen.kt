@@ -195,6 +195,10 @@ fun ProductEditScreen(
                     onValueChange = viewModel::onNameChange,
                     singleLine = true,
                     label = { Text(stringResource(R.string.product_name)) },
+                    isError = viewModel.nameTaken,
+                    supportingText = if (viewModel.nameTaken) {
+                        { Text(stringResource(R.string.product_name_taken)) }
+                    } else null,
                     modifier = Modifier.fillMaxWidth()
                 )
 

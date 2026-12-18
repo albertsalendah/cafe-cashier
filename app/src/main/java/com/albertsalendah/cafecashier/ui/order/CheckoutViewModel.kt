@@ -50,7 +50,7 @@ import kotlin.coroutines.cancellation.CancellationException
 sealed interface PayState {
     data object Editing : PayState
     data object Saving : PayState
-    data class Paid(val total: Long, val cashReceived: Long, val change: Long) : PayState
+    data class Paid(val saleId: Long, val total: Long, val cashReceived: Long, val change: Long) : PayState
 }
 
 // Longest cash amount that can be typed (digits). Plenty for rupiah and far from overflowing a Long.
@@ -313,13 +313,13 @@ class CheckoutViewModel(
                     by = user?.toActor(),
                     discountByStaff = user?.role == UserRole.STAFF
                 )
-                val id = saleWriteDao.saveSale(built.sale, built.items, businessClock.today(), user?.id)
+                val id = saleWriteDao.saveSale(built.sale, built.items, businessClock.today(), user?.id, built.options)
                 if (id == null) {
                     _messages.tryEmit(R.string.bill_not_open)
                     _payState.value = PayState.Editing
                 } else {
                     holder.clear()
-                    _payState.value = PayState.Paid(finalAmounts.total, cash, cash - finalAmounts.total)
+                    _payState.value = PayState.Paid(id, finalAmounts.total, cash, cash - finalAmounts.total)
                 }
             } catch (e: CancellationException) {
                 throw e

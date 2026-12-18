@@ -5,12 +5,34 @@ import com.albertsalendah.cafecashier.data.db.SaleStatus
 import com.albertsalendah.cafecashier.data.db.SavedCart
 import com.albertsalendah.cafecashier.data.db.SavedCartLine
 import com.albertsalendah.cafecashier.data.db.StoredCart
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 
 /**
  * The order to show again, plus what it was opened from. [baseline] is the saved bill as it is in the
  * database (null for a brand new order); the holder uses it to tell whether the order was changed.
  */
 data class RestoredCart(val draft: OrderDraft, val baseline: OrderDraft?)
+
+private val addOnJson = Json { ignoreUnknownKeys = true }
+
+/**
+ * The add-ons of a cart line as the text kept in `saved_cart_line.addOns`: a small JSON list with each name
+ * and price (#13), so a waiting cart keeps the prices it was taken with. Empty = no add-ons.
+ */
+fun encodeAddOns(addOns: List<DraftAddOn>): String =
+    if (addOns.isEmpty()) "" else addOnJson.encodeToString(ListSerializer(DraftAddOn.serializer()), addOns)
+
+/** Reads the text above. Plain names joined with ", " (a cart kept before add-ons had prices) come back at price 0. */
+fun decodeAddOns(text: String): List<DraftAddOn> {
+    if (text.isBlank()) return emptyList()
+    if (!text.trimStart().startsWith("[")) return addOnsFromText(text)
+    return try {
+        addOnJson.decodeFromString(ListSerializer(DraftAddOn.serializer()), text)
+    } catch (e: IllegalArgumentException) {
+        emptyList()
+    }
+}
 
 /** The draft as a saved cart row of [userId]. */
 fun OrderDraft.toSavedCart(userId: Long, now: Long): SavedCart = SavedCart(
@@ -24,7 +46,7 @@ fun OrderDraft.toSavedCart(userId: Long, now: Long): SavedCart = SavedCart(
     updatedAt = now
 )
 
-/** The draft's lines as saved cart lines of [userId] (add-ons joined into one text, like a sale line). */
+/** The draft's lines as saved cart lines of [userId] (add-ons with their prices in one JSON text, see [encodeAddOns]). */
 fun OrderDraft.toSavedCartLines(userId: Long): List<SavedCartLine> = lines.map {
     SavedCartLine(
         userId = userId,
@@ -36,7 +58,7 @@ fun OrderDraft.toSavedCartLines(userId: Long): List<SavedCartLine> = lines.map {
         unitPrice = it.unitPrice,
         discountPercent = it.discountPercent,
         quantity = it.quantity,
-        addOns = it.addOns.joinToString(ADD_ON_SEPARATOR),
+        addOns = encodeAddOns(it.addOns),
         note = it.note,
         itemId = it.itemId,
         cancelled = it.cancelled
@@ -52,7 +74,7 @@ private fun SavedCartLine.toDraftLine() = DraftLine(
     unitPrice = unitPrice,
     discountPercent = discountPercent,
     quantity = quantity,
-    addOns = if (addOns.isBlank()) emptyList() else addOns.split(ADD_ON_SEPARATOR),
+    addOns = decodeAddOns(addOns),
     note = note,
     itemId = itemId,
     cancelled = cancelled
@@ -76,7 +98,7 @@ fun restoreCart(stored: StoredCart): RestoredCart? {
     if (cart.saleId == null) return RestoredCart(draft = base, baseline = null)
     val sale = stored.sale?.takeIf { it.status == SaleStatus.OPEN } ?: return null
     val categories = stored.lines.associate { it.productId to it.categoryId }
-    val baseline = draftFromSale(sale, stored.items, categories)
+    val baseline = draftFromSale(sale, stored.items, categories, stored.options.groupBy { it.saleItemId })
     val draft = base.copy(
         saleId = sale.id,
         createdAt = sale.createdAt,

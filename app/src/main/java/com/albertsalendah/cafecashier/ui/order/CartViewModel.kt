@@ -4,11 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.BusinessClock
+import com.albertsalendah.cafecashier.data.db.AddOnOption
 import com.albertsalendah.cafecashier.data.db.AddOnOptionDao
 import com.albertsalendah.cafecashier.data.db.SaleWriteDao
 import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.db.SettingsDao
 import com.albertsalendah.cafecashier.data.db.toActor
+import com.albertsalendah.cafecashier.domain.DraftAddOn
 import com.albertsalendah.cafecashier.domain.OrderDraft
 import com.albertsalendah.cafecashier.domain.PricingSettings
 import com.albertsalendah.cafecashier.domain.SaleAmounts
@@ -77,13 +79,13 @@ class CartViewModel(
         holder.update { it.restoreLine(lineId) }
     }
 
-    fun updateLine(lineId: Long, addOns: List<String>, note: String) {
+    fun updateLine(lineId: Long, addOns: List<DraftAddOn>, note: String) {
         holder.update { it.updateLine(lineId, addOns, note) }
     }
 
-    // The add-on options of a category (names only, sorted), for the line editor.
-    fun addOnNames(categoryId: Long): Flow<List<String>> =
-        addOnOptionDao.observeByCategory(categoryId).map { options -> options.map { it.name } }
+    // The add-on options of a category with their current prices (sorted), for the line editor.
+    fun addOnOptions(categoryId: Long): Flow<List<AddOnOption>> =
+        addOnOptionDao.observeByCategory(categoryId)
 
     // Throw the whole order away and start fresh. A saved bill stays saved as it was.
     fun clear() {

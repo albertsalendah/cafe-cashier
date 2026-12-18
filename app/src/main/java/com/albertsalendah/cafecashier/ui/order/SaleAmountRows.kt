@@ -1,12 +1,14 @@
 package com.albertsalendah.cafecashier.ui.order
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.db.Sale
+import com.albertsalendah.cafecashier.domain.AmountLabels
 import com.albertsalendah.cafecashier.domain.SaleAmounts
+import com.albertsalendah.cafecashier.domain.amountRows
 import com.albertsalendah.cafecashier.ui.formatRupiah
-import kotlin.math.abs
 
 // The amount rows above the total, as label + value texts, in the order of design D1:
 //   prices exclusive: Subtotal, discounts, Service, Tax, Rounding
@@ -23,34 +25,21 @@ fun amountTexts(
     servicePercent: Int,
     pricesIncludeTax: Boolean
 ): AmountTexts {
-    val rows = mutableListOf<Pair<String, String>>()
-    rows += stringResource(R.string.subtotal) to formatRupiah(amounts.subtotal)
-    if (amounts.productDiscountTotal > 0) {
-        rows += stringResource(R.string.product_discounts) to "-" + formatRupiah(amounts.productDiscountTotal)
-    }
-    if (amounts.orderDiscountAmount > 0) {
-        rows += stringResource(R.string.order_discount_label) to "-" + formatRupiah(amounts.orderDiscountAmount)
-    }
-    if (amounts.serviceAmount > 0) {
-        rows += stringResource(R.string.service_with_percent, servicePercent) to formatRupiah(amounts.serviceAmount)
-    }
-    if (pricesIncludeTax) {
-        if (amounts.serviceTaxAmount > 0) {
-            rows += stringResource(R.string.tax_on_service) to formatRupiah(amounts.serviceTaxAmount)
-        }
-    } else if (amounts.taxAmount > 0) {
-        rows += stringResource(R.string.tax_with_percent, taxPercent) to formatRupiah(amounts.taxAmount)
-    }
-    if (amounts.rounding != 0L) {
-        val sign = if (amounts.rounding > 0) "+" else "-"
-        rows += stringResource(R.string.rounding) to sign + formatRupiah(abs(amounts.rounding))
-    }
-    val note = if (pricesIncludeTax && amounts.goodsTaxAmount > 0) {
-        stringResource(R.string.tax_included_note, formatRupiah(amounts.goodsTaxAmount))
-    } else {
-        null
-    }
-    return AmountTexts(rows, note)
+    // The rows themselves are worked out by the pure amountRows() (also used by the receipt); the words come
+    // from the string files here. Context.getString is used for the ones that take a number.
+    val context = LocalContext.current
+    val labels = AmountLabels(
+        subtotal = stringResource(R.string.subtotal),
+        productDiscounts = stringResource(R.string.product_discounts),
+        orderDiscount = stringResource(R.string.order_discount_label),
+        taxOnService = stringResource(R.string.tax_on_service),
+        rounding = stringResource(R.string.rounding),
+        service = { context.getString(R.string.service_with_percent, it) },
+        tax = { context.getString(R.string.tax_with_percent, it) },
+        taxIncluded = { context.getString(R.string.tax_included_note, it) }
+    )
+    val result = amountRows(amounts, taxPercent, servicePercent, pricesIncludeTax, labels, ::formatRupiah)
+    return AmountTexts(result.rows, result.includedTaxNote)
 }
 
 // The stored amounts of a saved sale, in the calculator's shape.

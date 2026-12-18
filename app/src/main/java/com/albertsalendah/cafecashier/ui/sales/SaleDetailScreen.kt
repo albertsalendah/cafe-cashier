@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,6 +47,7 @@ import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.db.Refund
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.SaleItem
+import com.albertsalendah.cafecashier.data.db.SaleItemOption
 import com.albertsalendah.cafecashier.data.db.SaleItemStatus
 import com.albertsalendah.cafecashier.domain.HistoryStatus
 import com.albertsalendah.cafecashier.domain.cleanVoidReason
@@ -53,11 +55,14 @@ import com.albertsalendah.cafecashier.ui.users.PinField
 import com.albertsalendah.cafecashier.domain.historyStatus
 import com.albertsalendah.cafecashier.domain.lineNetAmount
 import com.albertsalendah.cafecashier.domain.refundableLeft
+import com.albertsalendah.cafecashier.ui.addOnLabel
 import com.albertsalendah.cafecashier.ui.formatBillTime
 import com.albertsalendah.cafecashier.ui.formatRupiah
 import com.albertsalendah.cafecashier.ui.order.amountTexts
 import com.albertsalendah.cafecashier.ui.order.billTitle
 import com.albertsalendah.cafecashier.ui.order.orderTypeLabel
+import com.albertsalendah.cafecashier.ui.receipt.rememberReceiptActions
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 // One sale in full: its lines, every amount that makes up the total, the cash received and change,
@@ -75,6 +80,7 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, canRefund: Boolean, onBack:
                     saleId = saleId,
                     saleDao = app.database.saleDao(),
                     saleItemDao = app.database.saleItemDao(),
+                    saleItemOptionDao = app.database.saleItemOptionDao(),
                     saleWriteDao = app.database.saleWriteDao(),
                     bookDao = app.database.bookDao(),
                     refundDao = app.database.refundDao(),
@@ -91,6 +97,8 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, canRefund: Boolean, onBack:
     val refunds by viewModel.refunds.collectAsStateWithLifecycle()
     val bookOpen by viewModel.bookOpen.collectAsStateWithLifecycle()
     val refundSaved by viewModel.refundSaved.collectAsStateWithLifecycle()
+    val receiptAllowed by viewModel.receiptAllowed.collectAsStateWithLifecycle()
+    val refundSlipAllowed by viewModel.refundSlipAllowed.collectAsStateWithLifecycle()
     var showVoid by rememberSaveable { mutableStateOf(false) }
     var reason by rememberSaveable { mutableStateOf("") }
     // The PIN is never saved with the screen state.
@@ -106,6 +114,11 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, canRefund: Boolean, onBack:
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val receiptScope = rememberCoroutineScope()
+    val receiptContext = LocalContext.current
+    val receipt = rememberReceiptActions { res ->
+        receiptScope.launch { snackbarHostState.showSnackbar(receiptContext.getString(res)) }
+    }
     val failedText = stringResource(R.string.void_failed)
     LaunchedEffect(failed) {
         if (failed) {
@@ -154,7 +167,8 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, canRefund: Boolean, onBack:
             ) {
                 Header(sale, status)
                 HorizontalDivider()
-                detail.items.forEach { LineRow(it) }
+                val optionsByItem = detail.options.groupBy { it.saleItemId }
+                detail.items.forEach { LineRow(it, optionsByItem[it.id].orEmpty()) }
                 HorizontalDivider()
                 Amounts(sale, voided = status != HistoryStatus.PAID)
                 if (status == HistoryStatus.VOIDED || status == HistoryStatus.CANCELLED) {
@@ -165,7 +179,29 @@ fun SaleDetailScreen(saleId: Long, canVoid: Boolean, canRefund: Boolean, onBack:
                 val left = refundableLeft(sale.total, refunds.sumOf { it.amount })
                 if (refunds.isNotEmpty()) {
                     HorizontalDivider()
-                    RefundsInfo(sale, refunds)
+                    RefundsInfo(
+                        sale = sale,
+                        refunds = refunds,
+                        slipAllowed = refundSlipAllowed && canRefund,
+                        slipBusy = receipt.busy,
+                        onShareSlip = { id -> if (viewModel.refundSlipAllowed.value) receipt.shareRefundSlip(sale.id, id) },
+                        onSaveSlip = { id -> if (viewModel.refundSlipAllowed.value) receipt.saveRefundSlip(sale.id, id) }
+                    )
+                }
+                if (receiptAllowed) {
+                    HorizontalDivider()
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { if (viewModel.receiptAllowed.value) receipt.shareReceipt(sale.id, copy = true) },
+                            enabled = !receipt.busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(stringResource(R.string.receipt_share)) }
+                        OutlinedButton(
+                            onClick = { if (viewModel.receiptAllowed.value) receipt.saveReceipt(sale.id, copy = true) },
+                            enabled = !receipt.busy,
+                            modifier = Modifier.weight(1f)
+                        ) { Text(stringResource(R.string.receipt_save)) }
+                    }
                 }
                 if (status == HistoryStatus.PAID && canRefund && left > 0) {
                     if (bookOpen) {
@@ -316,7 +352,7 @@ private fun saleTitleIsNotCustomer(sale: Sale): Boolean =
     sale.tableNumber?.isNotBlank() == true && sale.orderType == com.albertsalendah.cafecashier.data.db.OrderType.DINE_IN
 
 @Composable
-private fun LineRow(item: SaleItem) {
+private fun LineRow(item: SaleItem, addOns: List<SaleItemOption>) {
     val cancelled = item.status == SaleItemStatus.CANCELLED
     val strike = if (cancelled) TextDecoration.LineThrough else null
     Row(verticalAlignment = Alignment.Top) {
@@ -327,7 +363,9 @@ private fun LineRow(item: SaleItem) {
                 style = MaterialTheme.typography.bodyLarge
             )
             val details = listOfNotNull(
-                item.addOns.takeIf { it.isNotBlank() },
+                // The saved add-ons with their prices; a line from before they had rows shows its text.
+                if (addOns.isNotEmpty()) addOns.joinToString(", ") { addOnLabel(it.name, it.price) }
+                else item.addOns.takeIf { it.isNotBlank() },
                 item.note?.takeIf { it.isNotBlank() },
                 if (item.discountPercent > 0) stringResource(R.string.line_discount_percent, item.discountPercent) else null,
                 if (cancelled) stringResource(R.string.expense_cancelled) else null
@@ -341,7 +379,10 @@ private fun LineRow(item: SaleItem) {
             }
         }
         Text(
-            text = formatRupiah(lineNetAmount(item.unitPrice, item.quantity, item.discountPercent)),
+            text = formatRupiah(
+                lineNetAmount(item.unitPrice, item.quantity, item.discountPercent) +
+                    addOns.sumOf { it.price } * item.quantity
+            ),
             textDecoration = strike
         )
     }
@@ -436,7 +477,14 @@ private fun VoidInfo(sale: Sale, status: HistoryStatus) {
 // The refunds of the sale (any book): "Refunded Rp 20.000 of Rp 50.000", then each refund with its amount,
 // when, who and why.
 @Composable
-private fun RefundsInfo(sale: Sale, refunds: List<Refund>) {
+private fun RefundsInfo(
+    sale: Sale,
+    refunds: List<Refund>,
+    slipAllowed: Boolean,
+    slipBusy: Boolean,
+    onShareSlip: (Long) -> Unit,
+    onSaveSlip: (Long) -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = stringResource(R.string.refunds_title),
@@ -461,6 +509,16 @@ private fun RefundsInfo(sale: Sale, refunds: List<Refund>) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (slipAllowed) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { onShareSlip(refund.id) }, enabled = !slipBusy) {
+                        Text(stringResource(R.string.refund_slip_share))
+                    }
+                    TextButton(onClick = { onSaveSlip(refund.id) }, enabled = !slipBusy) {
+                        Text(stringResource(R.string.refund_slip_save))
+                    }
+                }
+            }
         }
     }
 }

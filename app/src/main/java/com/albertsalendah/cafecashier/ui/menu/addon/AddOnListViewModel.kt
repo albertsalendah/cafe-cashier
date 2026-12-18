@@ -49,16 +49,18 @@ class AddOnListViewModel(
         picked.value = id
     }
 
-    fun add(categoryId: Long, name: String) {
+    // [price] is whole rupiah for one unit of the line; 0 = free (#13). A new price only applies to lines
+    // that choose the add-on from now on: lines and bills that already have it keep the price they were given.
+    fun add(categoryId: Long, name: String, price: Long) {
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return
-        viewModelScope.launch { addOnDao.insert(AddOnOption(categoryId = categoryId, name = trimmed)) }
+        if (trimmed.isEmpty() || price < 0) return
+        viewModelScope.launch { addOnDao.insert(AddOnOption(categoryId = categoryId, name = trimmed, price = price)) }
     }
 
-    fun rename(option: AddOnOption, name: String) {
+    fun update(option: AddOnOption, name: String, price: Long) {
         val trimmed = name.trim()
-        if (trimmed.isEmpty()) return
-        viewModelScope.launch { addOnDao.update(option.copy(name = trimmed)) }
+        if (trimmed.isEmpty() || price < 0) return
+        viewModelScope.launch { addOnDao.update(option.copy(name = trimmed, price = price)) }
     }
 
     // A real delete: sale lines keep the chosen add-ons as text, so past sales are not affected.

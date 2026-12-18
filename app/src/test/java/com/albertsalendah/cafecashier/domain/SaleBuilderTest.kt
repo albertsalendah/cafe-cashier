@@ -19,7 +19,7 @@ class SaleBuilderTest {
         .addProduct(1, 5, "Bakmi", 13_000, 10)
         .addProduct(1, 5, "Bakmi", 13_000, 10)
         .addProduct(2, 6, "Teh", 5_000, 0)
-        .let { it.updateLine(it.lines[1].id, listOf("Es", "Gula"), "less sweet") }
+        .let { it.updateLine(it.lines[1].id, listOf(DraftAddOn("Es", 1_000), DraftAddOn("Gula")), "less sweet") }
 
     private fun amounts(d: OrderDraft, discount: CalcOrderDiscount? = null, tax: Int = 10) =
         calculateSale(d.toCalcLines(), discount, tax, 100)
@@ -128,13 +128,13 @@ class SaleBuilderTest {
         val kopi = d.lines[0]
         assertEquals(8L, kopi.itemId)
         assertEquals(5L, kopi.categoryId)
-        assertEquals(listOf("Es", "Susu"), kopi.addOns)
+        assertEquals(listOf(DraftAddOn("Es"), DraftAddOn("Susu")), kopi.addOns)
         assertEquals("tanpa gula", kopi.note)
         assertEquals(20, kopi.discountPercent)
         assertFalse(kopi.cancelled)
         assertTrue(d.lines[1].cancelled)
         assertEquals(0L, d.lines[1].categoryId)   // unknown product -> no add-on options
-        assertEquals(emptyList<String>(), d.lines[1].addOns)
+        assertEquals(emptyList<DraftAddOn>(), d.lines[1].addOns)
         assertEquals(3, d.itemCount)
         // unchanged right after opening
         assertTrue(d.sameContentAs(d.copy()))

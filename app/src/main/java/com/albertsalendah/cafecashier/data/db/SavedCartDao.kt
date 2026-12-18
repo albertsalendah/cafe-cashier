@@ -11,7 +11,8 @@ data class StoredCart(
     val cart: SavedCart,
     val lines: List<SavedCartLine>,
     val sale: Sale?,
-    val items: List<SaleItem>
+    val items: List<SaleItem>,
+    val options: List<SaleItemOption> = emptyList()   // the add-ons of those items (#13)
 )
 
 // Reads and writes the saved cart of one person (H5, Phase 4d). An abstract class so that replaceCart
@@ -31,6 +32,12 @@ abstract class SavedCartDao {
 
     @Query("SELECT * FROM sale_item WHERE saleId = :saleId ORDER BY id")
     abstract suspend fun getItems(saleId: Long): List<SaleItem>
+
+    @Query(
+        "SELECT sale_item_option.* FROM sale_item_option INNER JOIN sale_item ON sale_item.id = sale_item_option.saleItemId " +
+            "WHERE sale_item.saleId = :saleId ORDER BY sale_item_option.id"
+    )
+    abstract suspend fun getOptions(saleId: Long): List<SaleItemOption>
 
     // Every waiting cart and its lines, live (the Bills tab) and once (the closing flow).
     @Query("SELECT * FROM saved_cart ORDER BY updatedAt DESC")
@@ -84,7 +91,8 @@ abstract class SavedCartDao {
             cart = cart,
             lines = getLines(userId),
             sale = saleId?.let { getSale(it) },
-            items = if (saleId != null) getItems(saleId) else emptyList()
+            items = if (saleId != null) getItems(saleId) else emptyList(),
+            options = if (saleId != null) getOptions(saleId) else emptyList()
         )
     }
 }

@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +51,8 @@ import com.albertsalendah.cafecashier.domain.HandoverNeed
 import com.albertsalendah.cafecashier.domain.quickCashAmounts
 import com.albertsalendah.cafecashier.domain.servicePercentFor
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
+import com.albertsalendah.cafecashier.ui.receipt.rememberReceiptActions
+import kotlinx.coroutines.launch
 import com.albertsalendah.cafecashier.ui.book.BookState
 import com.albertsalendah.cafecashier.ui.book.BookViewModel
 import com.albertsalendah.cafecashier.ui.book.OpenBookDialog
@@ -85,6 +88,7 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
 
     val snackbarHost = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { snackbarHost.showSnackbar(context.getString(it)) }
     }
@@ -112,6 +116,7 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
             PaidContent(
                 paid = paid,
                 onNewOrder = onDone,
+                onMessage = { res -> scope.launch { snackbarHost.showSnackbar(context.getString(res)) } },
                 modifier = Modifier
                     .padding(innerPadding)
                     .fillMaxSize()
@@ -282,7 +287,14 @@ private fun ChangeRow(label: String, value: String, color: Color) {
 
 // Shown after the payment: the change to hand back, and the way out.
 @Composable
-private fun PaidContent(paid: PayState.Paid, onNewOrder: () -> Unit, modifier: Modifier = Modifier) {
+private fun PaidContent(
+    paid: PayState.Paid,
+    onNewOrder: () -> Unit,
+    onMessage: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // The receipt of this payment (not a copy). Any signed-in person may hand it over: it is the customer's own.
+    val receipt = rememberReceiptActions(onMessage)
     Box(modifier = modifier.padding(24.dp), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -310,6 +322,16 @@ private fun PaidContent(paid: PayState.Paid, onNewOrder: () -> Unit, modifier: M
                 fontWeight = FontWeight.Bold,
                 color = StatusColors.green
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { receipt.shareReceipt(paid.saleId, copy = false) },
+                    enabled = !receipt.busy
+                ) { Text(stringResource(R.string.receipt_share)) }
+                OutlinedButton(
+                    onClick = { receipt.saveReceipt(paid.saleId, copy = false) },
+                    enabled = !receipt.busy
+                ) { Text(stringResource(R.string.receipt_save)) }
+            }
             Button(onClick = onNewOrder) { Text(stringResource(R.string.new_order)) }
         }
     }

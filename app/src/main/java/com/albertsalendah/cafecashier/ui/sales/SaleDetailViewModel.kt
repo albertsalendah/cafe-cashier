@@ -14,10 +14,13 @@ import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.SaleDao
 import com.albertsalendah.cafecashier.data.db.SaleItem
 import com.albertsalendah.cafecashier.data.db.SaleItemDao
+import com.albertsalendah.cafecashier.data.db.SaleItemOption
+import com.albertsalendah.cafecashier.data.db.SaleItemOptionDao
 import com.albertsalendah.cafecashier.data.db.SaleWriteDao
 import com.albertsalendah.cafecashier.data.db.toActor
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.cleanAuditNote
+import com.albertsalendah.cafecashier.domain.canShareReceipt
 import com.albertsalendah.cafecashier.domain.cleanVoidReason
 import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import com.albertsalendah.cafecashier.ui.users.PinGate
@@ -32,7 +35,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
-data class SaleDetailState(val sale: Sale, val items: List<SaleItem>)
+// [options] are the add-ons of the lines (sale_item_option rows, #13); a line without rows shows its display text.
+data class SaleDetailState(val sale: Sale, val items: List<SaleItem>, val options: List<SaleItemOption> = emptyList())
 
 /** What the void dialog shows about the PIN check (see SaleDetailViewModel.void). */
 data class VoidPinState(
@@ -77,6 +81,7 @@ class SaleDetailViewModel(
     private val saleId: Long,
     saleDao: SaleDao,
     saleItemDao: SaleItemDao,
+    saleItemOptionDao: SaleItemOptionDao,
     private val saleWriteDao: SaleWriteDao,
     bookDao: BookDao,
     private val refundDao: RefundDao,
@@ -89,8 +94,9 @@ class SaleDetailViewModel(
     // see [loaded]).
     val state: StateFlow<SaleDetailState?> = combine(
         saleDao.observeById(saleId),
-        saleItemDao.observeBySale(saleId)
-    ) { sale, items -> sale?.let { SaleDetailState(it, items) } }
+        saleItemDao.observeBySale(saleId),
+        saleItemOptionDao.observeBySale(saleId)
+    ) { sale, items, options -> sale?.let { SaleDetailState(it, items, options) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The refunds of this sale, oldest first (any book). */
@@ -109,6 +115,19 @@ class SaleDetailViewModel(
         bookDao.observeOpenBook(),
         refundDao.observeForSale(saleId)
     ) { sale, open, refunds -> sale?.bookId != null && sale.bookId == open?.id && refunds.isEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    // Receipt reprint (Phase 7d, design D5): staff only for a PAID sale of the open book, an Admin for any paid
+    // sale (a voided one then carries the VOID stamp). The screen offers the buttons only when this is true.
+    val receiptAllowed: StateFlow<Boolean> = combine(
+        saleDao.observeById(saleId),
+        bookDao.observeOpenBook(),
+        session.currentUser
+    ) { sale, open, user -> sale != null && canShareReceipt(user?.role == UserRole.ADMIN, sale, open?.id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    // A refund slip is Admin only (the refund itself is).
+    val refundSlipAllowed: StateFlow<Boolean> = session.currentUser.map { it?.role == UserRole.ADMIN }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     private val _voiding = MutableStateFlow(false)

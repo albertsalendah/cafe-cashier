@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -19,10 +20,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,6 +45,7 @@ import com.albertsalendah.cafecashier.CafeCashierApp
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.domain.discountStatus
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
+import com.albertsalendah.cafecashier.ui.components.MoveButtons
 import com.albertsalendah.cafecashier.ui.components.ProductImage
 import com.albertsalendah.cafecashier.ui.components.ShowHiddenRow
 import com.albertsalendah.cafecashier.ui.formatRupiah
@@ -67,9 +72,21 @@ fun ProductListScreen(
     val context = LocalContext.current
     val imageStore = remember { (context.applicationContext as CafeCashierApp).imageStore }
 
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val restoreTakenText = stringResource(R.string.product_restore_name_taken)
+    // Clear the message only after the snackbar has been shown (changing the key would cancel it).
+    LaunchedEffect(message) {
+        if (message == ProductMessage.RestoreNameTaken) {
+            snackbarHostState.showSnackbar(restoreTakenText)
+            viewModel.messageShown()
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = { TopAppBar(title = { Text(stringResource(R.string.products)) }) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             // Products need a category, so there is nothing to add until one exists.
             if (!categoryList.isNullOrEmpty()) {
@@ -133,7 +150,7 @@ fun ProductListScreen(
                         // Space at the bottom so the last row isn't hidden behind the button.
                         contentPadding = PaddingValues(bottom = 88.dp)
                     ) {
-                        items(productList, key = { "active-${it.id}" }) { product ->
+                        itemsIndexed(productList, key = { _, it -> "active-${it.id}" }) { index, product ->
                             ListItem(
                                 leadingContent = {
                                     ProductImage(
@@ -163,6 +180,14 @@ fun ProductListScreen(
                                                 }
                                             }
                                         }
+                                    )
+                                },
+                                trailingContent = {
+                                    MoveButtons(
+                                        canMoveUp = index > 0,
+                                        canMoveDown = index < productList.lastIndex,
+                                        onUp = { viewModel.move(product, up = true) },
+                                        onDown = { viewModel.move(product, up = false) }
                                     )
                                 },
                                 modifier = Modifier.clickable { onEditProduct(product.id) }

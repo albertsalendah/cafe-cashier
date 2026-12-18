@@ -1,6 +1,14 @@
 package com.albertsalendah.cafecashier.domain
 
 import com.albertsalendah.cafecashier.data.db.OrderType
+import kotlinx.serialization.Serializable
+
+/**
+ * One chosen add-on on a line: its name and its price for one unit of the line, as they were when it was
+ * chosen (#13). A later change of the menu price changes nothing on a line that already has it.
+ */
+@Serializable
+data class DraftAddOn(val name: String, val price: Long = 0)
 
 /**
  * One line of the order being taken. Name, price and discount are a snapshot of the product at the
@@ -20,11 +28,17 @@ data class DraftLine(
     val unitPrice: Long,
     val discountPercent: Int,
     val quantity: Int,
-    val addOns: List<String> = emptyList(),   // chosen add-on names (saved on the sale line as text)
+    val addOns: List<DraftAddOn> = emptyList(),   // chosen add-ons with their prices (saved as sale_item_option rows)
     val note: String? = null,
     val itemId: Long? = null,
     val cancelled: Boolean = false
-)
+) {
+    /** The add-ons' prices for one unit of the line. */
+    val addOnPerUnit: Long get() = addOns.sumOf { it.price }
+
+    /** Price x quantity with the add-ons, before the product discount: what the line adds to the subtotal. */
+    val lineGross: Long get() = (unitPrice + addOnPerUnit) * quantity
+}
 
 /**
  * The order being taken, kept in memory until it is saved as a bill or paid.
@@ -114,7 +128,7 @@ data class OrderDraft(
         copy(lines = lines.map { if (it.id == lineId) it.copy(cancelled = false) else it })
 
     /** Set a line's add-ons and note. A blank note counts as no note. */
-    fun updateLine(lineId: Long, addOns: List<String>, note: String?): OrderDraft =
+    fun updateLine(lineId: Long, addOns: List<DraftAddOn>, note: String?): OrderDraft =
         copy(
             lines = lines.map {
                 if (it.id == lineId) it.copy(addOns = addOns, note = note?.trim()?.ifEmpty { null }) else it
@@ -146,7 +160,7 @@ fun OrderDraft.toCalcLines(): List<CalcLine> =
             unitPrice = it.unitPrice,
             quantity = it.quantity,
             discountPercent = it.discountPercent,
+            addOnPerUnit = it.addOnPerUnit,
             cancelled = it.cancelled
-            // addOnPerUnit stays 0 until add-ons have prices (#13, Phase 7)
         )
     }

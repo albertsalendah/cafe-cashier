@@ -18,7 +18,7 @@ fun rangeText(context: Context, from: Long, to: Long): String =
     else context.getString(R.string.report_range_span, formatEpochDay(from), formatEpochDay(to))
 
 // The same figures as the Reports screen, worded for print. The PDF lists the top 20 products and always
-// carries the category, order type, cashier and discount cards (when they have lines).
+// carries the category, add-on, order type, cashier and discount cards (when they have lines).
 fun buildReportPdfDoc(context: Context, ui: ReportUiState): PdfDoc {
     val f = ui.figures
     val h = f.headline
@@ -113,6 +113,13 @@ fun buildReportPdfDoc(context: Context, ui: ReportUiState): PdfDoc {
                     formatRupiah(it.revenue)
                 )
             }
+        )
+    }
+    if (f.addOns.isNotEmpty()) {
+        sections += PdfSection(
+            context.getString(R.string.report_add_ons_title),
+            listOf(PdfRow(context.getString(R.string.report_add_ons_total), formatRupiah(f.addOnRevenue), bold = true)) +
+                f.addOns.take(PDF_TOP_PRODUCTS).map { PdfRow("${it.name}  ×${it.quantity}", formatRupiah(it.revenue)) }
         )
     }
     if (f.orderTypes.isNotEmpty()) {

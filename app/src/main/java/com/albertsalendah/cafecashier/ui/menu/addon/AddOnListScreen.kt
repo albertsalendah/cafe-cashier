@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -17,6 +18,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,12 +31,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
-import com.albertsalendah.cafecashier.ui.components.NameDialog
+import com.albertsalendah.cafecashier.ui.cleanAmountDigits
+import com.albertsalendah.cafecashier.ui.components.ThousandsVisualTransformation
+import com.albertsalendah.cafecashier.ui.formatRupiah
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,6 +117,12 @@ fun AddOnListScreen() {
                         items(addOnList, key = { it.id }) { option ->
                             ListItem(
                                 headlineContent = { Text(option.name) },
+                                supportingContent = {
+                                    Text(
+                                        if (option.price > 0) "+" + formatRupiah(option.price)
+                                        else stringResource(R.string.add_on_free)
+                                    )
+                                },
                                 modifier = Modifier.clickable { editingId = option.id }
                             )
                             HorizontalDivider()
@@ -124,12 +135,12 @@ fun AddOnListScreen() {
 
     val categoryId = selectedId
     if (showAdd && categoryId != null) {
-        NameDialog(
+        AddOnDialog(
             title = stringResource(R.string.add_add_on),
-            label = stringResource(R.string.add_on_name),
             initialName = "",
-            onSave = {
-                viewModel.add(categoryId, it)
+            initialPrice = 0,
+            onSave = { name, price ->
+                viewModel.add(categoryId, name, price)
                 showAdd = false
             },
             onDismiss = { showAdd = false }
@@ -137,12 +148,12 @@ fun AddOnListScreen() {
     }
 
     addOnList?.firstOrNull { it.id == editingId }?.let { option ->
-        NameDialog(
+        AddOnDialog(
             title = stringResource(R.string.edit_add_on),
-            label = stringResource(R.string.add_on_name),
             initialName = option.name,
-            onSave = {
-                viewModel.rename(option, it)
+            initialPrice = option.price,
+            onSave = { name, price ->
+                viewModel.update(option, name, price)
                 editingId = null
             },
             onDismiss = { editingId = null },
@@ -172,4 +183,54 @@ fun AddOnListScreen() {
             }
         )
     }
+}
+
+// Add or edit one add-on: its name and what it adds to the price of one unit of the line (Rp 0 = free, #13).
+// [extra] is placed under the fields, for the Delete button. Save stays off while the name is blank.
+@Composable
+private fun AddOnDialog(
+    title: String,
+    initialName: String,
+    initialPrice: Long,
+    onSave: (name: String, price: Long) -> Unit,
+    onDismiss: () -> Unit,
+    extra: (@Composable () -> Unit)? = null
+) {
+    var name by rememberSaveable { mutableStateOf(initialName) }
+    var priceText by rememberSaveable { mutableStateOf(if (initialPrice > 0) initialPrice.toString() else "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.add_on_name)) }
+                )
+                OutlinedTextField(
+                    value = priceText,
+                    onValueChange = { priceText = cleanAmountDigits(it, maxDigits = 9) },
+                    singleLine = true,
+                    prefix = { Text("Rp ") },
+                    label = { Text(stringResource(R.string.add_on_price)) },
+                    supportingText = { Text(stringResource(R.string.add_on_price_hint)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = ThousandsVisualTransformation
+                )
+                extra?.invoke()
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(name, priceText.toLongOrNull() ?: 0L) },
+                enabled = name.isNotBlank()
+            ) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
 }

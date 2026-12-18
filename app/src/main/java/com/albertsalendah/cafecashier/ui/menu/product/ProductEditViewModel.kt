@@ -12,6 +12,10 @@ import com.albertsalendah.cafecashier.data.db.Category
 import com.albertsalendah.cafecashier.data.db.CategoryDao
 import com.albertsalendah.cafecashier.data.db.Product
 import com.albertsalendah.cafecashier.data.db.ProductDao
+import com.albertsalendah.cafecashier.domain.MenuName
+import com.albertsalendah.cafecashier.domain.cleanMenuName
+import com.albertsalendah.cafecashier.domain.isMenuNameTaken
+import com.albertsalendah.cafecashier.domain.nextSortOrder
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -130,10 +134,21 @@ class ProductEditViewModel(
             }
         }
 
+    // The visible products of every category, for the name check (H4): product names are unique among them.
+    private var visibleNames by mutableStateOf(emptyList<MenuName>())
+
+    // Another visible product already has the typed name (ignoring case and spaces). Save stays off.
+    val nameTaken: Boolean
+        get() = name.isNotBlank() && isMenuNameTaken(name, visibleNames, exceptId = productId)
+
     val canSave: Boolean
-        get() = name.isNotBlank() && (price ?: 0L) > 0L && categoryId != null && !datesInvalid && !importing
+        get() = name.isNotBlank() && !nameTaken && (price ?: 0L) > 0L && categoryId != null &&
+            !datesInvalid && !importing
 
     init {
+        viewModelScope.launch {
+            productDao.observeAllActive().collect { list -> visibleNames = list.map { MenuName(it.id, it.name) } }
+        }
         if (productId != null) {
             viewModelScope.launch {
                 val product = productDao.getById(productId)
@@ -238,13 +253,21 @@ class ProductEditViewModel(
         val start = if (percent > 0) discountStartDay else null
         val end = if (percent > 0) discountEndDay else null
 
+        val cleanName = cleanMenuName(name) ?: return
         viewModelScope.launch {
+            // Checked again against the database (H4), not only in the form.
+            val visible = productDao.getAllActive().map { MenuName(it.id, it.name) }
+            if (isMenuNameTaken(cleanName, visible, exceptId = productId)) {
+                busy = false
+                return@launch
+            }
             val existing = original
             if (existing == null) {
                 productDao.insert(
                     Product(
                         categoryId = category,
-                        name = name.trim(),
+                        name = cleanName,
+                        sortOrder = nextSortOrder(productDao.maxSortOrder(category)),
                         price = priceValue,
                         discountPercent = percent,
                         discountStartDay = start,
@@ -253,10 +276,14 @@ class ProductEditViewModel(
                     )
                 )
             } else {
+                // A product moved to another category goes to the end of that category's manual order (#25).
+                val order = if (category == existing.categoryId) existing.sortOrder
+                else nextSortOrder(productDao.maxSortOrder(category))
                 productDao.update(
                     existing.copy(
                         categoryId = category,
-                        name = name.trim(),
+                        name = cleanName,
+                        sortOrder = order,
                         price = priceValue,
                         discountPercent = percent,
                         discountStartDay = start,

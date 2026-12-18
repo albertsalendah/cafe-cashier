@@ -15,6 +15,8 @@ import com.albertsalendah.cafecashier.R
 
 // One dialog for adding or renaming something that only has a name (categories, add-on options).
 // [extra] is placed under the text field, for a "Hide from menu" or "Delete" button and its help text.
+// [isTaken] says whether the typed name already belongs to another visible item (H4): Save stays off and
+// [takenText] is shown under the field.
 @Composable
 fun NameDialog(
     title: String,
@@ -22,9 +24,12 @@ fun NameDialog(
     initialName: String,
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,
-    extra: (@Composable () -> Unit)? = null
+    extra: (@Composable () -> Unit)? = null,
+    isTaken: (String) -> Boolean = { false },
+    takenText: String? = null
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
+    val taken = name.isNotBlank() && isTaken(name)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -35,14 +40,18 @@ fun NameDialog(
                     value = name,
                     onValueChange = { name = it },
                     singleLine = true,
-                    label = { Text(label) }
+                    label = { Text(label) },
+                    isError = taken,
+                    supportingText = if (taken && takenText != null) {
+                        { Text(takenText) }
+                    } else null
                 )
                 extra?.invoke()
             }
         },
         confirmButton = {
-            // Blank names are rejected by keeping Save disabled.
-            TextButton(onClick = { onSave(name) }, enabled = name.isNotBlank()) {
+            // Blank and taken names are rejected by keeping Save disabled.
+            TextButton(onClick = { onSave(name) }, enabled = name.isNotBlank() && !taken) {
                 Text(stringResource(R.string.save))
             }
         },

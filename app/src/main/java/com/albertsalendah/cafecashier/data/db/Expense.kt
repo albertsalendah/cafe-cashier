@@ -1,12 +1,9 @@
 package com.albertsalendah.cafecashier.data.db
 
-import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import androidx.room.Query
-import kotlinx.coroutines.flow.Flow
 
 // DAILY_CASH reduces the cash drawer; OPERATIONAL does not.
 enum class ExpensePool { DAILY_CASH, OPERATIONAL }
@@ -48,23 +45,3 @@ data class Expense(
     val cancelledById: Long? = null,
     val cancelledByName: String? = null
 )
-
-// Reads for Reports. Writing goes through CashDao, which checks the open book and logs the change.
-// No delete. Cancelling = update with cancelled = true; the list queries still return cancelled
-// rows so the UI can show them struck through, while sumTotal skips them.
-@Dao
-interface ExpenseDao {
-    @Query("SELECT * FROM expense WHERE day >= :fromDay AND day <= :toDay ORDER BY day, id")
-    fun observeBetween(fromDay: Long, toDay: Long): Flow<List<Expense>>
-
-    // COALESCE so a day with no expenses gives 0, not NULL (the old app failed here).
-    // Cancelled expenses are not counted. Both bounds inclusive; for a single day pass the same value twice.
-    @Query(
-        "SELECT COALESCE(SUM(total), 0) FROM expense " +
-            "WHERE cancelled = 0 AND pool = :pool AND day >= :fromDay AND day <= :toDay"
-    )
-    suspend fun sumTotal(pool: ExpensePool, fromDay: Long, toDay: Long): Long
-
-    @Query("SELECT * FROM expense WHERE id = :id")
-    suspend fun getById(id: Long): Expense?
-}

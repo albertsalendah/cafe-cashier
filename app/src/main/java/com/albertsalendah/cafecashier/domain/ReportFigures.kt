@@ -22,6 +22,13 @@ data class RefundTotals(
 /** One product's total as the query returns it; [lastLine] is the newest line, whose name is the one shown. */
 data class ProductTotal(val productId: Long, val name: String, val quantity: Int, val revenue: Long, val lastLine: Long)
 
+/**
+ * One add-on's total: how many times it was chosen (a line of 2 with the add-on counts 2) and what it
+ * brought in at its saved price (#13). Same basis as the product lines: after nothing, before the order
+ * discount and the tax split; the product discount never applies to an add-on.
+ */
+data class AddOnTotal(val name: String, val quantity: Int, val revenue: Long)
+
 /** A menu category's units and revenue ([name] is empty for a product that had no category). */
 data class CategorySales(val name: String, val quantity: Int, val revenue: Long)
 
@@ -44,6 +51,7 @@ data class ReportRaw(
     val refunds: RefundTotals,
     val perDay: List<ReportDateLine> = emptyList(),
     val products: List<ProductTotal> = emptyList(),
+    val addOns: List<AddOnTotal> = emptyList(),
     val categories: List<CategorySales> = emptyList(),
     val orderTypes: List<OrderTypeLine> = emptyList(),
     val cashiers: List<ReportCashierLine> = emptyList(),
@@ -89,6 +97,7 @@ data class ReportFigures(
     val voided: ReportVoided,
     val perDay: List<ReportDateLine>,       // days that had sales, oldest first
     val products: List<ProductSales>,       // every product sold, best first
+    val addOns: List<AddOnTotal>,           // every add-on chosen, most revenue first (#13)
     val categories: List<CategorySales>,
     val orderTypes: List<OrderTypeLine>,
     val cashiers: List<ReportCashierLine>,
@@ -99,6 +108,9 @@ data class ReportFigures(
     val booksTouched: Int,
     val review: ReviewCounts
 ) {
+    /** What the add-ons brought in (their own report line, #13); 0 when none was sold. */
+    val addOnRevenue: Long get() = addOns.sumOf { it.revenue }
+
     /** True when anything was paid in the range, free sales included. */
     val hasSales: Boolean get() = headline.saleCount + headline.freeCount > 0
 
@@ -148,6 +160,7 @@ fun buildFigures(range: EpochDayRange, raw: ReportRaw): ReportFigures {
         voided = raw.voided,
         perDay = raw.perDay.sortedBy { it.date },
         products = products,
+        addOns = raw.addOns.sortedWith(compareByDescending<AddOnTotal> { it.revenue }.thenByDescending { it.quantity }.thenBy { it.name.lowercase() }),
         categories = raw.categories.sortedWith(compareByDescending<CategorySales> { it.revenue }.thenBy { it.name.lowercase() }),
         orderTypes = raw.orderTypes.sortedByDescending { it.netSales },
         cashiers = raw.cashiers.sortedByDescending { it.netSales },

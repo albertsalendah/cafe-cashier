@@ -170,6 +170,7 @@ fun ReportsScreen(onBack: () -> Unit, onOpenBooks: () -> Unit) {
                             item(key = "weekdays") { WeekdaysCard(f) }
                         }
                         if (f.categories.isNotEmpty()) item(key = "categories") { CategoriesCard(f) }
+                        if (f.addOns.isNotEmpty()) item(key = "addons") { AddOnsCard(f) }
                         if (f.orderTypes.isNotEmpty()) item(key = "ordertypes") { OrderTypesCard(f) }
                         if (f.cashiers.isNotEmpty()) item(key = "cashiers") { CashiersCard(f) }
                         if (f.discounts.isNotEmpty()) item(key = "discounts") { DiscountsCard(f) }

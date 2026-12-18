@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 7b: priced add-ons (#13) -->
+    <string name="add_on_price">Extra price</string>
+    <string name="add_on_price_hint">Added to the price of each unit of the line. Leave empty for a free option.</string>
+    <string name="add_on_free">Free</string>
+    <string name="report_add_ons_title">Add-ons</string>
+    <string name="report_add_ons_total">Add-on revenue</string>
+    <string name="report_add_ons_more">Only the 10 best-selling add-ons are shown.</string>
+</resources>

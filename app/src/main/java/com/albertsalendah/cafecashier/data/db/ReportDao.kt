@@ -3,6 +3,7 @@ package com.albertsalendah.cafecashier.data.db
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
+import com.albertsalendah.cafecashier.domain.AddOnTotal
 import com.albertsalendah.cafecashier.domain.BookLabelRow
 import com.albertsalendah.cafecashier.domain.BookMonthLine
 import com.albertsalendah.cafecashier.domain.BookRow
@@ -90,6 +91,16 @@ abstract class ReportDao {
             "SUM(" + LINE_REVENUE + ") AS revenue, MAX(i.id) AS lastLine " + PAID_LINES + " GROUP BY i.productId"
     )
     abstract suspend fun productTotals(fromDay: Long, toDay: Long): List<ProductTotal>
+
+    // The add-ons sold (#13): each chosen add-on counts once per unit of its line, at the price saved with it.
+    // Same lines as the products (PAID, active, in range), grouped by the name saved with the add-on.
+    @Query(
+        "SELECT o.name AS name, SUM(i.quantity) AS quantity, SUM(o.price * i.quantity) AS revenue " +
+            "FROM sale_item_option o JOIN sale_item i ON i.id = o.saleItemId JOIN sale s ON s.id = i.saleId " +
+            "WHERE s.status = 'PAID' AND s.paidBusinessDate BETWEEN :fromDay AND :toDay " +
+            "AND i.status = 'ACTIVE' AND i.quantity > 0 GROUP BY o.name"
+    )
+    abstract suspend fun addOnTotals(fromDay: Long, toDay: Long): List<AddOnTotal>
 
     // By the category name saved on the line when it was sold (Q37); '' for a line without one.
     @Query(
@@ -254,6 +265,7 @@ abstract class ReportDao {
         if (!details) return base
         return base.copy(
             perDay = dayLines(fromDay, toDay),
+            addOns = addOnTotals(fromDay, toDay),
             categories = categoryTotals(fromDay, toDay),
             orderTypes = orderTypeLines(fromDay, toDay),
             cashiers = cashierLines(fromDay, toDay),

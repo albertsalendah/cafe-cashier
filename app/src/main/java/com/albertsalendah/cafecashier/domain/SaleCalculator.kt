@@ -8,7 +8,7 @@ import com.albertsalendah.cafecashier.data.db.Settings
  * One order line as the calculator sees it.
  * [discountPercent] is the product discount that applies right now (0 if none or outside its date
  * window, see [effectiveDiscountPercent]); it is also what gets saved on the SaleItem.
- * [addOnPerUnit] is the sum of the chosen add-on prices for one unit (0 until add-ons get prices, #13).
+ * [addOnPerUnit] is the sum of the chosen add-on prices for one unit (#13).
  */
 data class CalcLine(
     val unitPrice: Long,

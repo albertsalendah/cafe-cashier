@@ -140,7 +140,8 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.settingsDao(),
                 app.imageStore,
                 app.database.auditedWriteDao(),
-                app.session
+                app.session,
+                app.database.saleDao()
             ) as T
 
         modelClass.isAssignableFrom(BackupViewModel::class.java) ->

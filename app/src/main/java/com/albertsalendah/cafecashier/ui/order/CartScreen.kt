@@ -50,10 +50,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.db.AddOnOption
 import com.albertsalendah.cafecashier.data.db.OrderType
+import com.albertsalendah.cafecashier.domain.DraftAddOn
 import com.albertsalendah.cafecashier.domain.DraftLine
 import com.albertsalendah.cafecashier.domain.servicePercentFor
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
+import com.albertsalendah.cafecashier.ui.addOnLabel
 import com.albertsalendah.cafecashier.ui.formatRupiah
 
 // The cart: the order's lines (tap one to edit add-ons and note, "-" and "+" to change the
@@ -229,7 +232,7 @@ fun CartScreen(onBack: () -> Unit, onCheckout: () -> Unit) {
 
     // The editor closes by itself if its line is gone.
     draft.lines.firstOrNull { it.id == editingLineId }?.let { line ->
-        val options by remember(line.categoryId) { viewModel.addOnNames(line.categoryId) }
+        val options by remember(line.categoryId) { viewModel.addOnOptions(line.categoryId) }
             .collectAsStateWithLifecycle(initialValue = emptyList())
         LineEditDialog(
             line = line,
@@ -323,8 +326,8 @@ fun CartScreen(onBack: () -> Unit, onCheckout: () -> Unit) {
     }
 }
 
-// One line: name, "2 x Rp 13.000" (with its discount), add-ons and note when there are any, the
-// line's gross amount and the quantity stepper. The discount itself is taken off in the amounts below.
+// One line: name, "2 x Rp 13.000" (with its discount), add-ons (with their prices) and note when there are
+// any, the line's gross amount (add-ons included) and the quantity stepper. The discount itself is taken off in the amounts below.
 // A cancelled line (only possible on a saved bill) is greyed and struck through and has "Restore"
 // instead of the stepper; it can't be edited.
 @Composable
@@ -363,7 +366,7 @@ private fun CartLineRow(
             )
             if (line.addOns.isNotEmpty()) {
                 Text(
-                    text = line.addOns.joinToString(", "),
+                    text = line.addOns.joinToString(", ") { addOnLabel(it.name, it.price) },
                     style = MaterialTheme.typography.bodyMedium,
                     textDecoration = strike,
                     color = secondary
@@ -381,7 +384,7 @@ private fun CartLineRow(
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(
-                text = formatRupiah(line.unitPrice * line.quantity),
+                text = formatRupiah(line.lineGross),
                 style = MaterialTheme.typography.bodyLarge,
                 textDecoration = strike,
                 color = if (line.cancelled) secondary else Color.Unspecified,
@@ -400,21 +403,24 @@ private fun CartLineRow(
     }
 }
 
-// Edit one line: tick add-ons (the options of the product's category), write a note, or remove
-// the line. [options] are the names offered now; a name chosen earlier that has since been deleted
-// from the menu is still shown, so it can be unticked.
+// Edit one line: tick add-ons (the options of the product's category, each with its price), write a note,
+// or remove the line. [options] are the add-ons offered now at their current price. An add-on the line
+// already has keeps the price it was given, even if the menu price changed since (#13); one chosen earlier
+// that has since been deleted from the menu is still shown, so it can be unticked.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LineEditDialog(
     line: DraftLine,
-    options: List<String>,
-    onSave: (addOns: List<String>, note: String) -> Unit,
+    options: List<AddOnOption>,
+    onSave: (addOns: List<DraftAddOn>, note: String) -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var chosen by rememberSaveable { mutableStateOf(ArrayList(line.addOns)) }
+    var chosen by rememberSaveable { mutableStateOf(ArrayList(line.addOns.map { it.name })) }
     var note by rememberSaveable { mutableStateOf(line.note ?: "") }
-    val names = options + chosen.filter { it !in options }
+    val offered: List<DraftAddOn> = options.map { option ->
+        line.addOns.firstOrNull { it.name == option.name } ?: DraftAddOn(option.name, option.price)
+    } + line.addOns.filter { kept -> options.none { it.name == kept.name } }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -424,7 +430,7 @@ private fun LineEditDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (names.isNotEmpty()) {
+                if (offered.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.line_add_ons),
                         style = MaterialTheme.typography.labelLarge
@@ -433,13 +439,15 @@ private fun LineEditDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        names.forEach { name ->
+                        offered.forEach { addOn ->
                             FilterChip(
-                                selected = name in chosen,
+                                selected = addOn.name in chosen,
                                 onClick = {
-                                    chosen = ArrayList(if (name in chosen) chosen - name else chosen + name)
+                                    chosen = ArrayList(
+                                        if (addOn.name in chosen) chosen - addOn.name else chosen + addOn.name
+                                    )
                                 },
-                                label = { Text(name) }
+                                label = { Text(addOnLabel(addOn.name, addOn.price)) }
                             )
                         }
                     }
@@ -460,7 +468,7 @@ private fun LineEditDialog(
         },
         confirmButton = {
             // Keep the menu's order for the add-ons.
-            TextButton(onClick = { onSave(names.filter { it in chosen }, note) }) {
+            TextButton(onClick = { onSave(offered.filter { it.name in chosen }, note) }) {
                 Text(stringResource(R.string.save))
             }
         },

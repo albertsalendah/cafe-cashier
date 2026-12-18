@@ -21,7 +21,7 @@ class SavedCartRulesTest {
         orderType = OrderType.TAKEAWAY, tableNumber = "A3", customerName = "Budi", nextLineId = 3,
         lines = listOf(
             DraftLine(id = 1, productId = 10, categoryId = 2, categoryName = "Coffee", productName = "Latte",
-                unitPrice = 25_000, discountPercent = 10, quantity = 2, addOns = listOf("Oat milk", "Extra shot"), note = "less ice"),
+                unitPrice = 25_000, discountPercent = 10, quantity = 2, addOns = listOf(DraftAddOn("Oat milk", 2_000), DraftAddOn("Extra shot", 3_000)), note = "less ice"),
             DraftLine(id = 2, productId = 11, categoryId = 3, productName = "Toast", unitPrice = 15_000, discountPercent = 0, quantity = 1)
         )
     )
@@ -42,8 +42,18 @@ class SavedCartRulesTest {
     @Test
     fun addOnsSurviveTheRoundTrip() {
         val line = restoreCart(stored(draft()))!!.draft.lines[0]
-        assertEquals(listOf("Oat milk", "Extra shot"), line.addOns)
+        assertEquals(listOf(DraftAddOn("Oat milk", 2_000), DraftAddOn("Extra shot", 3_000)), line.addOns)
         assertTrue(restoreCart(stored(draft()))!!.draft.lines[1].addOns.isEmpty())
+    }
+
+    @Test
+    fun addOnTextRoundTripsWithPricesAndOldPlainTextReadsAsFree() {
+        val list = listOf(DraftAddOn("Oat, milk", 2_000), DraftAddOn("\"Shot\"", 0))
+        assertEquals(list, decodeAddOns(encodeAddOns(list)))
+        assertEquals("", encodeAddOns(emptyList()))
+        assertEquals(emptyList<DraftAddOn>(), decodeAddOns(""))
+        assertEquals(listOf(DraftAddOn("Oat milk"), DraftAddOn("Extra shot")), decodeAddOns("Oat milk, Extra shot"))
+        assertEquals(emptyList<DraftAddOn>(), decodeAddOns("[broken"))
     }
 
     @Test
@@ -51,7 +61,7 @@ class SavedCartRulesTest {
         val d = draft()
         assertEquals(4L, d.toSavedCart(4, 500).userId)
         assertEquals(listOf(4L, 4L), d.toSavedCartLines(4).map { it.userId })
-        assertEquals("Oat milk, Extra shot", d.toSavedCartLines(4)[0].addOns)
+        assertEquals(d.lines[0].addOns, decodeAddOns(d.toSavedCartLines(4)[0].addOns))
     }
 
     @Test

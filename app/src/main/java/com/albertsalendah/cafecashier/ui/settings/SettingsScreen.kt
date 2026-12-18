@@ -29,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -48,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,6 +61,7 @@ import com.albertsalendah.cafecashier.CafeCashierApp
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.AppLanguage
 import com.albertsalendah.cafecashier.data.db.OrderType
+import com.albertsalendah.cafecashier.data.db.RoundingMode
 import com.albertsalendah.cafecashier.domain.CalcLine
 import com.albertsalendah.cafecashier.domain.IDLE_LOCK_CHOICES
 import com.albertsalendah.cafecashier.domain.NEW_DAY_HOUR_CHOICES
@@ -66,14 +69,16 @@ import com.albertsalendah.cafecashier.domain.PricingSettings
 import com.albertsalendah.cafecashier.domain.calculateSale
 import com.albertsalendah.cafecashier.domain.contrastingTextColor
 import com.albertsalendah.cafecashier.domain.parseRoundingStep
+import com.albertsalendah.cafecashier.domain.servicePercentFor
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.components.ProductImage
 import com.albertsalendah.cafecashier.ui.components.ThousandsVisualTransformation
 import com.albertsalendah.cafecashier.ui.formatRupiah
+import com.albertsalendah.cafecashier.ui.order.amountTexts
 import com.albertsalendah.cafecashier.ui.theme.ACCENT_PRESETS
 import com.albertsalendah.cafecashier.ui.theme.accentColorScheme
 
-// The café's settings: name, address, receipt footer, logo, optional tax, rounding step and accent
+// The café's settings: name, address, receipt footer, logo, pricing (tax, service charge, rounding) and accent
 // colour. Nothing is saved until Save; Back and Cancel ask first when something was changed.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -177,8 +182,8 @@ fun SettingsScreen(onDone: () -> Unit) {
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // ---- Sales ----
-                SectionTitle(stringResource(R.string.settings_section_sales))
+                // ---- Pricing (#14, #18) ----
+                SectionTitle(stringResource(R.string.settings_section_pricing))
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -212,6 +217,43 @@ fun SettingsScreen(onDone: () -> Unit) {
                         } else null,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    SwitchRow(
+                        title = stringResource(R.string.prices_include_tax_switch),
+                        hint = stringResource(R.string.prices_include_tax_hint),
+                        checked = viewModel.pricesIncludeTax,
+                        onCheckedChange = viewModel::onPricesIncludeTaxChange
+                    )
+                }
+
+                // Service charge (#14): dine in only; switched off = 0 %.
+                SwitchRow(
+                    title = stringResource(R.string.service_switch),
+                    hint = stringResource(R.string.service_switch_hint),
+                    checked = viewModel.serviceEnabled,
+                    onCheckedChange = viewModel::onServiceEnabledChange
+                )
+                if (viewModel.serviceEnabled) {
+                    OutlinedTextField(
+                        value = viewModel.serviceText,
+                        onValueChange = viewModel::onServiceTextChange,
+                        singleLine = true,
+                        suffix = { Text("%") },
+                        label = { Text(stringResource(R.string.service_percent)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = viewModel.serviceInvalid,
+                        supportingText = if (viewModel.serviceInvalid) {
+                            ({ Text(stringResource(R.string.tax_invalid)) })
+                        } else null,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (viewModel.taxEnabled) {
+                        SwitchRow(
+                            title = stringResource(R.string.tax_on_service_switch),
+                            hint = stringResource(R.string.tax_on_service_hint),
+                            checked = viewModel.taxOnService,
+                            onCheckedChange = viewModel::onTaxOnServiceChange
+                        )
+                    }
                 }
 
                 OutlinedTextField(
@@ -242,7 +284,37 @@ fun SettingsScreen(onDone: () -> Unit) {
                         )
                     }
                 }
-                RoundingExample(viewModel.roundingText)
+                // The direction only matters when there is a step to round to.
+                if ((parseRoundingStep(viewModel.roundingText) ?: 1L) > 1L) {
+                    Text(
+                        text = stringResource(R.string.audit_field_rounding_mode),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (mode in RoundingMode.entries) {
+                            FilterChip(
+                                selected = viewModel.roundingMode == mode,
+                                onClick = { viewModel.onRoundingModeChange(mode) },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            when (mode) {
+                                                RoundingMode.UP -> R.string.audit_rounding_up
+                                                RoundingMode.NEAREST -> R.string.audit_rounding_nearest
+                                                RoundingMode.DOWN -> R.string.audit_rounding_down
+                                            }
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+                RoundingExample(viewModel.roundingText, viewModel.roundingMode)
+                PricingExample(viewModel.previewPricing)
+
+                // ---- Sales ----
+                SectionTitle(stringResource(R.string.settings_section_sales))
 
                 // New business day (design D8): one row, Admin only like the rest of Settings.
                 Text(
@@ -403,6 +475,45 @@ fun SettingsScreen(onDone: () -> Unit) {
             }
         )
     }
+
+    // A pricing change while bills are open (Q47): they will be charged with the new rate when paid.
+    viewModel.openBillsWarning?.let { count ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissOpenBillsWarning,
+            title = { Text(stringResource(R.string.pricing_open_bills_title)) },
+            text = { Text(pluralStringResource(R.plurals.pricing_open_bills_message, count, count)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.confirmOpenBillsWarning(onDone) }) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::dismissOpenBillsWarning) {
+                    Text(stringResource(R.string.keep_editing))
+                }
+            }
+        )
+    }
+}
+
+// A titled switch with a one-line explanation under it (same look as the tax and handover rows).
+@Composable
+private fun SwitchRow(title: String, hint: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.padding(start = 12.dp)
+        )
+    }
 }
 
 @Composable
@@ -417,11 +528,11 @@ private fun SectionTitle(text: String) {
 // "Example: Rp 12.341 is charged as Rp 12.350." for the typed step, using the same calculation as a sale.
 // The sample is not a multiple of any usual step (5, 10, 50, 100, ...), so only "no rounding" reads as exact.
 @Composable
-private fun RoundingExample(roundingText: String) {
+private fun RoundingExample(roundingText: String, mode: RoundingMode) {
     val step = parseRoundingStep(roundingText) ?: return
     val sample = 12_341L
     val charged = calculateSale(
-        listOf(CalcLine(sample, 1)), null, OrderType.TAKEAWAY, PricingSettings(roundingStep = step)
+        listOf(CalcLine(sample, 1)), null, OrderType.TAKEAWAY, PricingSettings(roundingStep = step, roundingMode = mode)
     ).total
     Text(
         text = if (charged == sample) {
@@ -432,6 +543,44 @@ private fun RoundingExample(roundingText: String) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+// A sample dine in order worked out with the pricing as typed, so the Admin sees what tax, service charge
+// and rounding do together before saving. Same calculation and same rows as the cart and the checkout.
+// Nothing is shown while tax and service are both off.
+@Composable
+private fun PricingExample(pricing: PricingSettings?) {
+    if (pricing == null || (pricing.taxPercent == 0 && pricing.servicePercent == 0)) return
+    val sample = 30_000L
+    val amounts = calculateSale(listOf(CalcLine(sample, 1)), null, OrderType.DINE_IN, pricing)
+    val texts = amountTexts(
+        amounts, pricing.taxPercent, pricing.servicePercentFor(OrderType.DINE_IN), pricing.pricesIncludeTax
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(R.string.pricing_example_title, formatRupiah(sample)),
+            style = MaterialTheme.typography.labelLarge
+        )
+        for ((label, value) in texts.rows) ExampleRow(label, value)
+        HorizontalDivider()
+        ExampleRow(stringResource(R.string.pricing_example_total), formatRupiah(amounts.total), bold = true)
+        texts.includedTaxNote?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExampleRow(label: String, value: String, bold: Boolean = false) {
+    val weight = if (bold) FontWeight.Bold else FontWeight.Normal
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = weight)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = weight)
+    }
 }
 
 // One round colour choice. [argb] == null is "no accent" (the system colours), drawn as an outlined

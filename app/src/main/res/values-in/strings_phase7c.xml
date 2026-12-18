@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 7c: urutan manual dan nama unik di menu (#25, H4) -->
+    <string name="move_up">Pindah ke atas</string>
+    <string name="move_down">Pindah ke bawah</string>
+    <string name="category_name_taken">Kategori lain sudah memakai nama ini.</string>
+    <string name="product_name_taken">Produk lain sudah memakai nama ini.</string>
+    <string name="category_restore_name_taken">Kategori lain memakai nama ini. Ubah nama salah satunya dulu.</string>
+    <string name="product_restore_name_taken">Produk lain memakai nama ini. Ubah nama salah satunya dulu.</string>
+</resources>

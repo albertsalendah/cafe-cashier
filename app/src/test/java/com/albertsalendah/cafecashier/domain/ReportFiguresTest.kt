@@ -23,11 +23,28 @@ class ReportFiguresTest {
         drawer: List<ReportExpenseLine> = emptyList(),
         operational: List<ReportExpenseLine> = emptyList(),
         products: List<ProductTotal> = emptyList(),
-        perDay: List<ReportDateLine> = emptyList()
+        perDay: List<ReportDateLine> = emptyList(),
+        addOns: List<AddOnTotal> = emptyList()
     ) = ReportRaw(
         sales = sales, voided = ReportVoided(0, 0), refunds = refunds, drawerExpenses = drawer,
-        operationalExpenses = operational, products = products, perDay = perDay
+        operationalExpenses = operational, products = products, perDay = perDay, addOns = addOns
     )
+
+    @Test
+    fun addOnsAreListedMostRevenueFirstAndSummedSeparately() {
+        val f = buildFigures(
+            range,
+            raw(addOns = listOf(
+                AddOnTotal("Oat milk", 4, 8_000),
+                AddOnTotal("Extra shot", 3, 9_000),
+                AddOnTotal("Ice", 10, 8_000),
+                AddOnTotal("Boba", 4, 8_000)
+            ))
+        )
+        assertEquals(listOf("Extra shot", "Ice", "Boba", "Oat milk"), f.addOns.map { it.name })
+        assertEquals(33_000L, f.addOnRevenue)
+        assertEquals(0L, buildFigures(range, raw()).addOnRevenue)
+    }
 
     @Test
     fun aRangeWithNothingIsAllZeroAndDoesNotFail() {

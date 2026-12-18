@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.components.ExpandableText
+import com.albertsalendah.cafecashier.ui.components.MoveButtons
 import com.albertsalendah.cafecashier.ui.components.NameDialog
 import com.albertsalendah.cafecashier.ui.components.ShowHiddenRow
 
@@ -62,12 +64,15 @@ fun CategoryListScreen() {
 
     val snackbarHostState = remember { SnackbarHostState() }
     val blockedText = stringResource(R.string.category_archive_blocked)
+    val restoreTakenText = stringResource(R.string.category_restore_name_taken)
     // Clear the message only after the snackbar has been shown (changing the key would cancel it).
     LaunchedEffect(message) {
-        if (message == CategoryMessage.ArchiveBlockedHasProducts) {
-            snackbarHostState.showSnackbar(blockedText)
-            viewModel.messageShown()
+        when (message) {
+            CategoryMessage.ArchiveBlockedHasProducts -> snackbarHostState.showSnackbar(blockedText)
+            CategoryMessage.RestoreNameTaken -> snackbarHostState.showSnackbar(restoreTakenText)
+            null -> return@LaunchedEffect
         }
+        viewModel.messageShown()
     }
 
     Scaffold(
@@ -108,9 +113,17 @@ fun CategoryListScreen() {
                         // Space at the bottom so the last row isn't hidden behind the button.
                         contentPadding = PaddingValues(bottom = 88.dp)
                     ) {
-                        items(list, key = { "active-${it.id}" }) { category ->
+                        itemsIndexed(list, key = { _, it -> "active-${it.id}" }) { index, category ->
                             ListItem(
                                 headlineContent = { Text(category.name) },
+                                trailingContent = {
+                                    MoveButtons(
+                                        canMoveUp = index > 0,
+                                        canMoveDown = index < list.lastIndex,
+                                        onUp = { viewModel.move(category, up = true) },
+                                        onDown = { viewModel.move(category, up = false) }
+                                    )
+                                },
                                 modifier = Modifier.clickable { editingId = category.id }
                             )
                             HorizontalDivider()
@@ -157,7 +170,9 @@ fun CategoryListScreen() {
                 viewModel.add(it)
                 showAdd = false
             },
-            onDismiss = { showAdd = false }
+            onDismiss = { showAdd = false },
+            isTaken = { viewModel.isNameTaken(it) },
+            takenText = stringResource(R.string.category_name_taken)
         )
     }
 
@@ -171,6 +186,8 @@ fun CategoryListScreen() {
                 editingId = null
             },
             onDismiss = { editingId = null },
+            isTaken = { viewModel.isNameTaken(it, exceptId = category.id) },
+            takenText = stringResource(R.string.category_name_taken),
             // The "Hide from menu" button and its explanation show only when renaming.
             extra = {
                 TextButton(onClick = {

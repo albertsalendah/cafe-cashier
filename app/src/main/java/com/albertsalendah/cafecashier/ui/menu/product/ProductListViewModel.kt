@@ -7,6 +7,9 @@ import com.albertsalendah.cafecashier.data.db.Category
 import com.albertsalendah.cafecashier.data.db.CategoryDao
 import com.albertsalendah.cafecashier.data.db.Product
 import com.albertsalendah.cafecashier.data.db.ProductDao
+import com.albertsalendah.cafecashier.domain.MenuName
+import com.albertsalendah.cafecashier.domain.isMenuNameTaken
+import com.albertsalendah.cafecashier.domain.movedOrder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,6 +20,9 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+// One-shot message for the screen (a snackbar), then cleared with messageShown().
+enum class ProductMessage { RestoreNameTaken }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProductListViewModel(
@@ -75,7 +81,33 @@ class ProductListViewModel(
 
     // Bring a hidden product back. It moves from the hidden list to the active list by itself,
     // because both lists are live queries.
+    // Unless a visible product has taken its name meanwhile (then rename one of them first, H4).
     fun restore(product: Product) {
-        viewModelScope.launch { productDao.update(product.copy(archived = false)) }
+        viewModelScope.launch {
+            val visible = productDao.getAllActive().map { MenuName(it.id, it.name) }
+            if (isMenuNameTaken(product.name, visible, exceptId = product.id)) {
+                _message.value = ProductMessage.RestoreNameTaken
+                return@launch
+            }
+            productDao.update(product.copy(archived = false))
+        }
+    }
+
+    // Move one place up or down in the manual order of the category (#25). The visible products get the
+    // numbers 1..n in their new order; hidden ones keep theirs.
+    fun move(product: Product, up: Boolean) {
+        val shown = products.value ?: return
+        val order = movedOrder(shown.map { it.id }, product.id, up) ?: return
+        val byId = shown.associateBy { it.id }
+        viewModelScope.launch {
+            productDao.updateAll(order.mapIndexed { i, id -> byId.getValue(id).copy(sortOrder = i + 1) })
+        }
+    }
+
+    private val _message = MutableStateFlow<ProductMessage?>(null)
+    val message: StateFlow<ProductMessage?> = _message.asStateFlow()
+
+    fun messageShown() {
+        _message.value = null
     }
 }

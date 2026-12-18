@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.albertsalendah.cafecashier.domain.PdfDoc
+import com.albertsalendah.cafecashier.domain.ReceiptDoc
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -34,6 +35,12 @@ class ReportExporter(private val context: Context) {
     suspend fun writePdf(fileName: String, doc: PdfDoc): File = withContext(Dispatchers.IO) {
         File(freshDir(), fileName).also { ReportPdfWriter().write(doc, it) }
     }
+
+    // A receipt or refund slip: one narrow page (Phase 7d). [logoFile] finds the café logo in the image store.
+    suspend fun writeReceipt(fileName: String, doc: ReceiptDoc, logoFile: (String) -> File?): File =
+        withContext(Dispatchers.IO) {
+            File(freshDir(), fileName).also { ReceiptPdfWriter(logoFile).write(doc, it) }
+        }
 
     // Copies [file] into the place the person chose in the system "save as" screen (Save to phone). The
     // screen hands us a content address, so no storage permission is needed. Throws if it can't be written.

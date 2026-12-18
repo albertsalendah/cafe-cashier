@@ -33,6 +33,6 @@ class BillSaver(
             now = businessClock.now(),
             by = owner
         )
-        return saleWriteDao.saveSale(built.sale, built.items, businessClock.today(), owner?.id)
+        return saleWriteDao.saveSale(built.sale, built.items, businessClock.today(), owner?.id, built.options)
     }
 }

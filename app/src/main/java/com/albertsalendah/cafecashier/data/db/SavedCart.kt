@@ -40,7 +40,7 @@ data class SavedCartLine(
     val unitPrice: Long,
     val discountPercent: Int,
     val quantity: Int,
-    val addOns: String = "",                // chosen add-on names as one text, joined like a sale line
+    val addOns: String = "",                // chosen add-ons with prices as a JSON text (encodeAddOns); older rows: names joined by ", "
     val note: String? = null,
     val itemId: Long? = null,               // the SaleItem id when the line came from a saved bill
     val cancelled: Boolean = false

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phase 7d: struk (PDF) dan slip refund -->
+    <string name="receipt_share">Bagikan struk</string>
+    <string name="receipt_save">Simpan struk ke ponsel</string>
+    <string name="receipt_share_title">Bagikan struk</string>
+    <string name="refund_slip_share">Bagikan slip refund</string>
+    <string name="refund_slip_save">Simpan slip refund</string>
+    <string name="receipt_copy_stamp">SALINAN</string>
+    <string name="receipt_void_stamp">VOID</string>
+    <string name="receipt_refund_stamp">REFUND</string>
+    <string name="receipt_refund_amount">Refund</string>
+    <string name="receipt_refunded_total">Total refund</string>
+    <string name="receipt_cashier">Kasir: %1$s</string>
+    <string name="receipt_refund_of">Refund untuk %1$s</string>
+    <string name="receipt_refunded_by">Di-refund oleh: %1$s</string>
+</resources>

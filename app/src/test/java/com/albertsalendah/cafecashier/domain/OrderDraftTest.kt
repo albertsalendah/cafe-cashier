@@ -1,5 +1,6 @@
 package com.albertsalendah.cafecashier.domain
 
+import com.albertsalendah.cafecashier.data.db.OrderType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -56,7 +57,7 @@ class OrderDraftTest {
         assertEquals(2, draft.lines.size)
         assertEquals(listOf(1, 1), draft.lines.map { it.quantity })
 
-        val withAddOn = base.updateLine(base.lines.single().id, addOns = listOf("Extra shot"), note = null)
+        val withAddOn = base.updateLine(base.lines.single().id, addOns = listOf(DraftAddOn("Extra shot", 3_000)), note = null)
         assertEquals(2, withAddOn.add(1, "A", 5_000).lines.size)
     }
 
@@ -94,12 +95,24 @@ class OrderDraftTest {
     }
 
     @Test
+    fun addOnPricesAreAddedToEachUnitAndNeverDiscounted() {
+        val draft = OrderDraft().add(1, "Latte", 20_000, percent = 50)
+        val id = draft.lines.single().id
+        val line = draft.updateLine(id, listOf(DraftAddOn("Extra shot", 3_000), DraftAddOn("Oat milk", 2_000)), null)
+            .changeQuantity(id, 1).lines.single()
+        assertEquals(5_000L, line.addOnPerUnit)
+        assertEquals((20_000L + 5_000L) * 2, line.lineGross)
+        assertEquals(5_000L, listOf(line).let { OrderDraft(lines = it).toCalcLines().single().addOnPerUnit })
+    }
+
+    @Test
     fun updateLineSetsAddOnsAndTrimsTheNoteAndBlankMeansNoNote() {
         val draft = OrderDraft().add(1, "A", 5_000)
         val id = draft.lines.single().id
 
-        val edited = draft.updateLine(id, addOns = listOf("Less sugar", "Extra shot"), note = "  hot  ")
-        assertEquals(listOf("Less sugar", "Extra shot"), edited.lines.single().addOns)
+        val addOns = listOf(DraftAddOn("Less sugar"), DraftAddOn("Extra shot", 3_000))
+        val edited = draft.updateLine(id, addOns = addOns, note = "  hot  ")
+        assertEquals(addOns, edited.lines.single().addOns)
         assertEquals("hot", edited.lines.single().note)
 
         assertNull(edited.updateLine(id, addOns = emptyList(), note = "   ").lines.single().note)
@@ -127,7 +140,7 @@ class OrderDraftTest {
         val draft = OrderDraft()
         assertEquals(0, draft.itemCount)
         assertTrue(draft.toCalcLines().isEmpty())
-        assertEquals(0L, calculateSale(draft.toCalcLines(), null, 0, 100).total)
+        assertEquals(0L, calculateSale(draft.toCalcLines(), null, OrderType.DINE_IN, PricingSettings(roundingStep = 100)).total)
     }
 
     @Test
@@ -137,7 +150,7 @@ class OrderDraftTest {
             .add(1, "A", 13_000, 10)
             .add(1, "A", 13_000, 10)
             .add(2, "B", 9_000)
-        val amounts = calculateSale(draft.toCalcLines(), null, taxPercent = 0, roundingStep = 100)
+        val amounts = calculateSale(draft.toCalcLines(), null, OrderType.DINE_IN, PricingSettings(roundingStep = 100))
         assertEquals(35_000L, amounts.subtotal)
         assertEquals(2_600L, amounts.productDiscountTotal)
         assertEquals(32_400L, amounts.total)

@@ -57,6 +57,12 @@ class BillsViewModel(
         .map { list -> list.associate { it.id to bookLabel(it.labelYear, it.labelNumber) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+    // The current Settings.pricingVersion (null until read). An open bill saved under another version is marked
+    // "amount may change at payment" (Q47, design D4).
+    val pricingVersion: StateFlow<Int?> = settingsDao.observe()
+        .map { (it ?: Settings()).pricingVersion }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     // The carts people left waiting (H5), shown to an Admin only. The signed-in person's own cart is the live
     // one on the Order tab, so it is not listed.
     val waitingCarts: StateFlow<List<WaitingCart>> = combine(
@@ -69,7 +75,7 @@ class BillsViewModel(
         if (me?.role != UserRole.ADMIN) {
             emptyList()
         } else {
-            waitingCarts(cartRows, lines, users, (settings ?: Settings()).pricing(), excludeUserId = me?.id)
+            waitingCarts(cartRows, lines, users, (settings ?: Settings()).pricing(), excludeUserId = me.id)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -98,7 +104,8 @@ class BillsViewModel(
                 val categories = items.map { it.productId }.distinct()
                     .mapNotNull { id -> productDao.getById(id)?.let { id to it.categoryId } }
                     .toMap()
-                holder.load(draftFromSale(sale, items, categories))
+                val options = saleWriteDao.getOptions(saleId).groupBy { it.saleItemId }
+                holder.load(draftFromSale(sale, items, categories, options))
                 onOpened()
             } catch (e: CancellationException) {
                 throw e

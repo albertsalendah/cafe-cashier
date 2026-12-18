@@ -54,6 +54,7 @@ fun BillsScreen(onOpenCart: () -> Unit) {
     val billList = bills
     val bookLabels by viewModel.bookLabels.collectAsStateWithLifecycle()
     val carts by viewModel.waitingCarts.collectAsStateWithLifecycle()
+    val pricingVersion by viewModel.pricingVersion.collectAsStateWithLifecycle()
 
     // The waiting cart whose "Discard?" question is open (its owner's id, so it survives rotation).
     var discardCartOwnerId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -113,6 +114,7 @@ fun BillsScreen(onOpenCart: () -> Unit) {
                     BillRow(
                         sale = sale,
                         carriedFrom = sale.carriedFromBookId?.let { bookLabels[it] },
+                        amountMayChange = pricingVersion?.let { it != sale.pricingVersion } == true,
                         onClick = {
                             if (viewModel.needsReplaceConfirm(sale.id)) {
                                 pendingBillId = sale.id
@@ -163,9 +165,9 @@ fun BillsScreen(onOpenCart: () -> Unit) {
 
 // Title: the table, else the customer, else "Bill #12 · 1 Dec". Below: the bill number (when the title
 // is not already the number), order type, time and the customer (when the title is the table). The
-// total is on the right.
+// total is on the right. A bill saved before a pricing change says "Amount may change at payment" (Q47).
 @Composable
-private fun BillRow(sale: Sale, carriedFrom: String?, onClick: () -> Unit) {
+private fun BillRow(sale: Sale, carriedFrom: String?, amountMayChange: Boolean, onClick: () -> Unit) {
     val table = sale.tableNumber?.takeIf { it.isNotBlank() && sale.orderType == OrderType.DINE_IN }
     val customer = sale.customerName?.takeIf { it.isNotBlank() }
     val title = when {
@@ -183,7 +185,18 @@ private fun BillRow(sale: Sale, carriedFrom: String?, onClick: () -> Unit) {
 
     ListItem(
         headlineContent = { Text(title) },
-        supportingContent = { Text(details) },
+        supportingContent = {
+            Column {
+                Text(details)
+                if (amountMayChange) {
+                    Text(
+                        text = stringResource(R.string.bill_amount_may_change),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
         trailingContent = { Text(formatRupiah(sale.total)) },
         modifier = Modifier.clickable(onClick = onClick)
     )

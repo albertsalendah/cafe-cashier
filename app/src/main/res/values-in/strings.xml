@@ -79,7 +79,6 @@
     <string name="remove_item">Hapus item</string>
     <string name="subtotal">Subtotal</string>
     <string name="product_discounts">Diskon produk</string>
-    <string name="tax">Pajak</string>
     <string name="rounding">Pembulatan</string>
     <string name="total">Total</string>
 
@@ -215,7 +214,7 @@
 
     <!-- Settings -->
     <string name="settings_title">Pengaturan</string>
-    <string name="settings_hint">Nama kafe, logo, pajak, pembulatan, warna</string>
+    <string name="settings_hint">Nama kafe, logo, pajak, biaya layanan, pembulatan, warna</string>
     <string name="settings_section_cafe">Kafe</string>
     <string name="settings_section_sales">Penjualan</string>
     <string name="settings_section_appearance">Tampilan</string>
@@ -230,10 +229,10 @@
     <string name="remove_logo">Hapus logo</string>
     <string name="logo_failed">Gambar itu tidak bisa dipakai. Coba gambar lain.</string>
     <string name="tax_switch">Kenakan pajak</string>
-    <string name="tax_switch_hint">Mati secara bawaan. Jika aktif, pajak ditambahkan di atas harga.</string>
+    <string name="tax_switch_hint">Mati secara bawaan. Jika aktif, pajak ditambahkan di atas harga (atau dihitung di dalamnya, lihat di bawah).</string>
     <string name="tax_percent">Tarif pajak</string>
     <string name="tax_invalid">Masukkan bilangan bulat dari 1 sampai 100.</string>
-    <string name="rounding_step">Bulatkan total ke atas ke kelipatan terdekat</string>
+    <string name="rounding_step">Bulatkan total ke kelipatan</string>
     <string name="rounding_none">Tanpa pembulatan</string>
     <string name="rounding_invalid">Masukkan jumlah dari 1 sampai 100.000.</string>
     <string name="rounding_example">Contoh: %1$s ditagih menjadi %2$s.</string>
