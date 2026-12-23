@@ -72,7 +72,7 @@ data class RefundForm(
 
 // Voiding is Admin only (tier 3). The screen hides the button for others, and [void] checks again here,
 // with the person signed in at that moment, who is also recorded on the sale.
-// (The "type your PIN again" check for a void (H2) comes with Phase 5.) Only while the sale's book is
+// (A void also asks for the Admin's PIN again, H2: see [pinGate].) Only while the sale's book is
 // open and the sale has no refund: see [voidable] and SaleWriteDao.voidPaidSale.
 //
 // Refunds (Phase 4c-3b) are Admin only with the Admin's PIN, need an open book, and are checked again in
@@ -263,13 +263,15 @@ class SaleDetailViewModel(
                     }
                     if (pinOk) {
                         checkedFor = user.id
+                        // The time and the business date come from one instant (G0.2).
+                        val moment = businessClock.awaitMoment()
                         result = refundDao.issueRefund(
                             saleId = saleId,
                             amount = current.amount,
                             reason = current.reason,
                             userId = user.id,
-                            now = businessClock.now(),
-                            businessDate = businessClock.today(),
+                            now = moment.millis,
+                            businessDate = moment.day,
                             acceptNegative = current.negativeAccepted
                         )
                     } else if (pin == null) {

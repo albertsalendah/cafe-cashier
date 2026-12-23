@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import com.albertsalendah.cafecashier.domain.AppArea
 import com.albertsalendah.cafecashier.domain.AuditWho
 import com.albertsalendah.cafecashier.domain.BillDecision
 import com.albertsalendah.cafecashier.domain.ClosingReport
@@ -33,6 +34,12 @@ import com.albertsalendah.cafecashier.domain.buildReportCash
 import com.albertsalendah.cafecashier.domain.buildReportHandover
 import com.albertsalendah.cafecashier.domain.buildReportRefunds
 import com.albertsalendah.cafecashier.domain.calculateClosing
+import com.albertsalendah.cafecashier.domain.ExpectedForCount
+import com.albertsalendah.cafecashier.domain.canAccess
+import com.albertsalendah.cafecashier.domain.correctionsAsOf
+import com.albertsalendah.cafecashier.domain.expectedSinceCount
+import com.albertsalendah.cafecashier.domain.expensesAsOf
+import com.albertsalendah.cafecashier.domain.movementsAsOf
 import com.albertsalendah.cafecashier.domain.canChangeOpeningCash
 import com.albertsalendah.cafecashier.domain.checkCloseCount
 import com.albertsalendah.cafecashier.domain.cleanAuditNote
@@ -83,6 +90,8 @@ sealed interface CloseResult {
     data object BillsChanged : CloseResult
     /** The count, the note or the cash taken out is not acceptable (checked again inside the transaction). */
     data class CountInvalid(val error: CloseCountError) : CloseResult
+    /** The person may not close the book (read again from the database, not trusted from the caller). */
+    data object NotAllowed : CloseResult
 }
 
 enum class OpeningChangeResult { CHANGED, UNCHANGED, NOT_OPEN, HAS_SALES, NOT_ALLOWED, NEGATIVE, NOTE_REQUIRED }
@@ -93,6 +102,9 @@ private const val PAID_IN_BOOK = "FROM sale WHERE bookId = :bookId AND status = 
 /** Thrown inside a transaction that must not run without an open book (a payment). Rolls it back. */
 class NoOpenBookException : Exception("No book is open")
 
+/** The person is not signed in, was deactivated, or may not do this (checked again inside the transaction, G4.2). */
+class NotAllowedException : Exception("Not allowed")
+
 // Books (Phase 4a, N2). At most one book is OPEN at a time; the opening and its audit row are saved in one
 // transaction (same pattern as AuditedWriteDao).
 @Dao
@@ -100,6 +112,14 @@ abstract class BookDao {
 
     @Query("SELECT * FROM book WHERE status = 'OPEN' LIMIT 1")
     abstract fun observeOpenBook(): Flow<Book?>
+
+    // Q20 (G6.3): how many books cover a business date: opened on or before it, and still open or closed after
+    // its start. [today] keeps a future date from counting the open book. 0 = "No book on this day".
+    @Query(
+        "SELECT COUNT(*) FROM book WHERE openedBusinessDate <= :day AND :day <= :today " +
+            "AND (closedAt IS NULL OR closedAt >= :dayStartMillis)"
+    )
+    abstract fun observeBooksCovering(day: Long, dayStartMillis: Long, today: Long): Flow<Int>
 
     @Query("SELECT * FROM book WHERE status = 'OPEN' LIMIT 1")
     abstract suspend fun getOpenBook(): Book?
@@ -152,6 +172,10 @@ abstract class BookDao {
         suggestedOpeningCash: Long?,
         openingCashNote: String?
     ): Long? {
+        // The person is read again here and must be allowed to open a book (the caller's role is not trusted).
+        val opener = who?.id?.let { getUser(it) }
+            ?.takeIf { it.active && canAccess(it.toSummary(), AppArea.OPEN_BOOK) }
+            ?: throw NotAllowedException()
         if (getOpenBook() != null) return null
         val year = bookLabelYear(businessDate)
         val book = Book(
@@ -159,14 +183,14 @@ abstract class BookDao {
             labelNumber = nextBookNumber(maxLabelNumber(year)),
             openedAt = openedAt,
             openedBusinessDate = businessDate,
-            openedById = who?.id,
-            openedByName = who?.name,
+            openedById = opener.id,
+            openedByName = opener.name,
             openingCash = openingCash,
             suggestedOpeningCash = suggestedOpeningCash,
             openingCashNote = openingCashNote
         )
         val id = insertBook(book)
-        insertAudit(bookOpenedEntry(openedAt, who, book.copy(id = id)))
+        insertAudit(bookOpenedEntry(openedAt, opener.toAuditWho(), book.copy(id = id)))
         return id
     }
 
@@ -294,6 +318,35 @@ abstract class BookDao {
             bookCorrections(book.id), bookRefunds(book.id).sumOf { it.amount }
         ).expectedCash
 
+    // Cash sales of this book as they stood at [at]: a sale voided only later still counts as paid then.
+    @Query(
+        "SELECT COALESCE(SUM(total), 0) FROM sale WHERE bookId = :bookId AND paidAt IS NOT NULL AND paidAt <= :at " +
+            "AND (status = 'PAID' OR (status = 'CANCELLED' AND cancelledAt > :at))"
+    )
+    abstract suspend fun cashSalesAsOf(bookId: Long, at: Long): Long
+
+    /** The expected cash of this book as it stood at [at] (what the count made then was compared with, in total). */
+    open suspend fun expectedCashAsOf(book: Book, at: Long): Long =
+        calculateClosing(
+            book.openingCash, cashSalesAsOf(book.id, at), expensesAsOf(bookExpenses(book.id), at),
+            movementsAsOf(bookMovements(book.id), at), correctionsAsOf(bookCorrections(book.id), at),
+            bookRefunds(book.id).filter { it.at <= at }.sumOf { it.amount }
+        ).expectedCash
+
+    /**
+     * What a count made now is compared with (Q12, G4.1): the previous count's counted figure plus only what
+     * changed the drawer since then. The first count of a book starts from the opening cash. The difference of
+     * a shift therefore belongs to that shift and is not carried into the next one.
+     */
+    open suspend fun expectedForCount(book: Book): ExpectedForCount {
+        val last = bookCounts(book.id).lastOrNull() ?: return ExpectedForCount(expectedCash(book), false)
+        return ExpectedForCount(
+            expectedSinceCount(last.counted, expectedCash(book), expectedCashAsOf(book, last.at)), true
+        )
+    }
+
+    open suspend fun expectedSinceLastCount(book: Book): Long = expectedForCount(book).expected
+
     // ---- handover of the drawer (Phase 4c-2; findings N5, H1) ----
 
     // Whoever took the latest payment of the book is its current cashier. Voided sales do not count.
@@ -334,7 +387,7 @@ abstract class BookDao {
         val book = getOpenBook() ?: return HandoverSaveResult.NO_OPEN_BOOK
         val userId = who?.id ?: return HandoverSaveResult.NOT_ALLOWED
         if (!outgoingOfferedTo(userId)) return HandoverSaveResult.NOT_NEEDED
-        val expected = expectedCash(book)
+        val expected = expectedSinceLastCount(book)
         val cleaned = note?.let(::cleanAuditNote)
         when (checkCloseCount(counted, expected, countTolerance() ?: 0L, cleaned, 0L)) {
             CloseCountError.BAD_COUNT, CloseCountError.BAD_TAKEN_OUT -> return HandoverSaveResult.BAD_COUNT
@@ -394,7 +447,7 @@ abstract class BookDao {
             IncomingChoice.COUNT_ALONE -> {
                 if (need !is HandoverNeed.CountAlone) return HandoverSaveResult.NOT_NEEDED
                 if (counted == null) return HandoverSaveResult.BAD_COUNT
-                val expected = expectedCash(book)
+                val expected = expectedSinceLastCount(book)
                 when (checkCloseCount(counted, expected, countTolerance() ?: 0L, cleaned, 0L)) {
                     CloseCountError.BAD_COUNT, CloseCountError.BAD_TAKEN_OUT -> return HandoverSaveResult.BAD_COUNT
                     CloseCountError.NOTE_REQUIRED -> return HandoverSaveResult.NOTE_REQUIRED
@@ -458,13 +511,19 @@ abstract class BookDao {
     // the book for the next opening (Phase 4c-1).
     @Transaction
     open suspend fun closeBook(plan: ClosePlan): CloseResult {
+        // The person is read again here and must be allowed to close (the role in the plan is not trusted).
+        val closer = plan.who?.id?.let { getUser(it) }
+            ?.takeIf { it.active && canAccess(it.toSummary(), AppArea.CLOSE_BOOK) }
+            ?: return CloseResult.NotAllowed
+        val who = closer.toAuditWho()
         val book = getOpenBook()
         if (book == null || book.id != plan.bookId) return CloseResult.NotOpen
-        val byStaff = plan.who?.role == UserRole.STAFF
+        val byStaff = closer.role == UserRole.STAFF
         val unreviewed = pendingSince(book.openedAt)
         if (!byStaff && unreviewed > 0) return CloseResult.ReviewPending(unreviewed)
 
-        val expected = expectedCash(book)
+        val expectedInfo = expectedForCount(book)
+        val expected = expectedInfo.expected
         val tolerance = countTolerance() ?: 0L
         val countNote = plan.countNote?.let(::cleanAuditNote)
         val takenOut = if (byStaff) 0L else plan.takenOut
@@ -485,11 +544,11 @@ abstract class BookDao {
                         cancelledAt = plan.closedAt,
                         cancelledBusinessDate = plan.closedBusinessDate,
                         cancelReason = reason,
-                        cancelledById = plan.who?.id,
-                        cancelledByName = plan.who?.name
+                        cancelledById = who.id,
+                        cancelledByName = who.name
                     )
                 )
-                insertAudit(billCancelledEntry(plan.closedAt, plan.who, sale, reason))
+                insertAudit(billCancelledEntry(plan.closedAt, who, sale, reason))
             }
         }
 
@@ -500,13 +559,14 @@ abstract class BookDao {
             aggregates = aggregates,
             closedAt = plan.closedAt,
             closedBusinessDate = plan.closedBusinessDate,
-            closedBy = plan.who?.name,
+            closedBy = who.name,
             closedByStaff = byStaff,
             unreviewed = unreviewed,
             carried = carried,
             cancelled = cancelled,
             count = ReportCount(
                 expected = expected,
+                sinceLastCount = expectedInfo.sinceLastCount,
                 counted = plan.counted,
                 note = countNote,
                 tolerance = tolerance,
@@ -519,8 +579,8 @@ abstract class BookDao {
                 bookId = book.id,
                 kind = CountKind.CLOSE,
                 at = plan.closedAt,
-                byId = plan.who?.id,
-                byName = plan.who?.name,
+                byId = who.id,
+                byName = who.name,
                 expected = expected,
                 counted = plan.counted,
                 note = countNote
@@ -530,8 +590,8 @@ abstract class BookDao {
             book.copy(
                 status = BookStatus.CLOSED,
                 closedAt = plan.closedAt,
-                closedById = plan.who?.id,
-                closedByName = plan.who?.name,
+                closedById = who.id,
+                closedByName = who.name,
                 closedByStaff = byStaff,
                 unreviewedAtClose = unreviewed,
                 leftInDrawer = leftInDrawer(plan.counted, takenOut),
@@ -540,7 +600,7 @@ abstract class BookDao {
                 closingReport = report.toJson()
             )
         )
-        insertAudit(bookClosedEntry(plan.closedAt, plan.who, book, aggregates.sales.netSales))
+        insertAudit(bookClosedEntry(plan.closedAt, who, book, aggregates.sales.netSales))
         return CloseResult.Closed(report)
     }
 }

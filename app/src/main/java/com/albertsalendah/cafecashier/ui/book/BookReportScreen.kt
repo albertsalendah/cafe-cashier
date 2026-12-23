@@ -51,7 +51,7 @@ fun BookReportScreen(bookId: Long, onBack: () -> Unit) {
     val app = LocalContext.current.applicationContext as CafeCashierApp
     val viewModel = viewModel<BookReportViewModel>(
         factory = viewModelFactory {
-            initializer { BookReportViewModel(bookId, app.database.reportDao(), app.database.settingsDao()) }
+            initializer { BookReportViewModel(bookId, app.database.reportDao(), app.database.settingsDao(), app.session) }
         }
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -76,6 +76,7 @@ fun BookReportScreen(bookId: Long, onBack: () -> Unit) {
         scope.launch {
             var failed = false
             try {
+                if (!viewModel.mayView()) throw IllegalStateException("Not allowed")
                 val doc = buildClosingPdfDoc(context, current.report, current.storeName, current.outcomes)
                 val file = exporter.writePdf("closing-report_${current.report.bookLabel}.pdf", doc)
                 if (share) exporter.share(file, MIME_PDF, shareTitle) else saver.save(file, MIME_PDF)

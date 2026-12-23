@@ -22,6 +22,8 @@ import com.albertsalendah.cafecashier.domain.parseCountTolerance
 import com.albertsalendah.cafecashier.domain.parseServicePercent
 import com.albertsalendah.cafecashier.domain.parseRoundingStep
 import com.albertsalendah.cafecashier.domain.pricingChanged
+import com.albertsalendah.cafecashier.domain.MAX_AUDIT_NOTE_LENGTH
+import com.albertsalendah.cafecashier.domain.cleanAuditNote
 import com.albertsalendah.cafecashier.domain.settingsChanges
 import com.albertsalendah.cafecashier.domain.settingsEntries
 import com.albertsalendah.cafecashier.domain.toAuditWho
@@ -156,7 +158,34 @@ class SettingsViewModel(
     val roundingInvalid: Boolean get() = roundingText.isNotEmpty() && stepToSave == null
     val toleranceInvalid: Boolean get() = toleranceToSave == null
 
-    val canSave: Boolean get() = ready && !saving && !importing && taxToSave != null && serviceToSave != null &&
+    // The reason for the change (G2.2): needed when a logged setting (tax, service, rounding, new-day hour,
+    // handover, tolerance, idle lock) differs from what is saved. The café name, address, footer, logo and
+    // colour are not logged, so they need none.
+    var reasonText by mutableStateOf("")
+        private set
+
+    fun onReasonChange(value: String) {
+        if (value.length <= MAX_AUDIT_NOTE_LENGTH) reasonText = value
+    }
+
+    private fun typedSettings(): Settings? {
+        val tax = taxToSave ?: return null
+        val service = serviceToSave ?: return null
+        val step = stepToSave ?: return null
+        val tolerance = toleranceToSave ?: return null
+        return original.copy(
+            taxPercent = tax, pricesIncludeTax = pricesIncludeTax, servicePercent = service,
+            taxOnService = taxOnService, roundingStep = step, roundingMode = roundingMode,
+            newDayHour = newDayHour, countTolerance = tolerance, handoverEnabled = handoverEnabled,
+            idleLockMinutes = idleLockMinutes
+        )
+    }
+
+    val needsReason: Boolean get() = ready && typedSettings()?.let { settingsChanges(original, it).isNotEmpty() } == true
+
+    val reasonMissing: Boolean get() = needsReason && cleanAuditNote(reasonText) == null
+
+    val canSave: Boolean get() = ready && !saving && !importing && !reasonMissing && taxToSave != null && serviceToSave != null &&
             stepToSave != null && toleranceToSave != null
 
     // Something differs from what is saved.
@@ -289,6 +318,12 @@ class SettingsViewModel(
         if (!canSave) return
         saving = true
         viewModelScope.launch {
+            // Only an Admin may change the settings, checked now, and the change is never logged without a name.
+            val admin = session.requireAdmin()
+            if (admin == null) {
+                saving = false
+                return@launch
+            }
             val current = settingsDao.get() ?: Settings()
             val updated = current.copy(
                 storeName = storeName.trim(),
@@ -319,8 +354,15 @@ class SettingsViewModel(
             val version = if (pricingChanged(current, updated)) current.pricingVersion + 1 else current.pricingVersion
             // The change and its log rows (tax, service, rounding, new-day hour...) are saved together (Phase 2).
             val saved = updated.copy(pricingVersion = version)
-            val who = session.currentAppUser()?.toAuditWho()
-            val entries = settingsEntries(System.currentTimeMillis(), who, settingsChanges(current, saved))
+            val who = admin.toAuditWho()
+            val changes = settingsChanges(current, saved)
+            val note = cleanAuditNote(reasonText)
+            // A logged change needs its reason (checked again here, not only on the screen).
+            if (changes.isNotEmpty() && note == null) {
+                saving = false
+                return@launch
+            }
+            val entries = settingsEntries(System.currentTimeMillis(), who, changes, note)
             audit.changeSettings(saved, entries)
             savedOk = true
             // The logo that was replaced or removed is no longer used, and neither is a picture

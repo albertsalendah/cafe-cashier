@@ -15,6 +15,7 @@ import com.albertsalendah.cafecashier.ui.book.LockHandoverViewModel
 import com.albertsalendah.cafecashier.ui.cash.CashViewModel
 import com.albertsalendah.cafecashier.ui.cash.category.ExpenseCategoryListViewModel
 import com.albertsalendah.cafecashier.ui.lock.LockViewModel
+import com.albertsalendah.cafecashier.ui.menu.MenuHomeViewModel
 import com.albertsalendah.cafecashier.ui.menu.addon.AddOnListViewModel
 import com.albertsalendah.cafecashier.ui.menu.category.CategoryListViewModel
 import com.albertsalendah.cafecashier.ui.menu.discount.OrderDiscountListViewModel
@@ -38,14 +39,24 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T = when {
+        modelClass.isAssignableFrom(MenuHomeViewModel::class.java) ->
+            MenuHomeViewModel(app.database.appUserDao(), app.database.auditDao()) as T
+
         modelClass.isAssignableFrom(CategoryListViewModel::class.java) ->
-            CategoryListViewModel(app.database.categoryDao(), app.database.productDao()) as T
+            CategoryListViewModel(
+                app.database.categoryDao(), app.database.productDao(), app.session, app.database.auditedWriteDao()
+            ) as T
 
         modelClass.isAssignableFrom(ProductListViewModel::class.java) ->
-            ProductListViewModel(app.database.categoryDao(), app.database.productDao(), app.businessClock) as T
+            ProductListViewModel(
+                app.database.categoryDao(), app.database.productDao(), app.businessClock, app.session,
+                app.database.auditedWriteDao()
+            ) as T
 
         modelClass.isAssignableFrom(AddOnListViewModel::class.java) ->
-            AddOnListViewModel(app.database.categoryDao(), app.database.addOnOptionDao()) as T
+            AddOnListViewModel(
+                app.database.categoryDao(), app.database.addOnOptionDao(), app.session, app.database.auditedWriteDao()
+            ) as T
 
         modelClass.isAssignableFrom(OrderDiscountListViewModel::class.java) ->
             OrderDiscountListViewModel(
@@ -122,18 +133,22 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
             ExpenseCategoryListViewModel(app.database.expenseCategoryDao()) as T
 
         modelClass.isAssignableFrom(SalesViewModel::class.java) ->
-            SalesViewModel(app.database.saleDao(), app.businessClock) as T
+            SalesViewModel(app.database.saleDao(), app.database.bookDao(), app.businessClock) as T
 
         modelClass.isAssignableFrom(ReportsViewModel::class.java) ->
             ReportsViewModel(
                 app.database.reportDao(),
                 app.database.settingsDao(),
                 app.businessClock,
-                app.reportDisplay
+                app.reportDisplay,
+                app.session
             ) as T
 
         modelClass.isAssignableFrom(BooksViewModel::class.java) ->
-            BooksViewModel(app.database.bookDao(), app.database.reportDao(), app.businessClock) as T
+            BooksViewModel(
+                app.database.bookDao(), app.database.reportDao(), app.businessClock,
+                app.database.settingsDao(), app.session
+            ) as T
 
         modelClass.isAssignableFrom(SettingsViewModel::class.java) ->
             SettingsViewModel(
@@ -152,11 +167,12 @@ class AppViewModelFactory(private val app: CafeCashierApp) : ViewModelProvider.F
                 app.database.settingsDao(),
                 app.database.appUserDao(),
                 app.database.auditedWriteDao(),
-                app.session
+                app.session,
+                app.recoveryReminder
             ) as T
 
         modelClass.isAssignableFrom(FirstRunViewModel::class.java) ->
-            FirstRunViewModel(app.database.accountsDao(), app.session, app.lastUserStore) as T
+            FirstRunViewModel(app.database.accountsDao(), app.session, app.lastUserStore, app.recoveryReminder) as T
 
         modelClass.isAssignableFrom(LockCartViewModel::class.java) ->
             LockCartViewModel(app.orderDraftHolder, app.session, app.billSaver, app.waitingCartService) as T

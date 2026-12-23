@@ -103,7 +103,12 @@ class CartViewModel(
         if (current.activeLines.isEmpty()) return
         viewModelScope.launch {
             try {
-                val id = billSaver.saveAsBill(current, session.currentActor())
+                val actor = session.currentActor()
+                if (actor == null) {
+                    _messages.tryEmit(R.string.not_signed_in)
+                    return@launch
+                }
+                val id = billSaver.saveAsBill(current, actor)
                 if (id == null) _messages.tryEmit(R.string.bill_not_open) else holder.clear()
             } catch (e: CancellationException) {
                 throw e
@@ -123,9 +128,14 @@ class CartViewModel(
             try {
                 // Who cancels is read now; a staff cancel waits for the Admin's review (Phase 2).
                 val user = session.currentAppUser()
+                if (user == null) {
+                    _messages.tryEmit(R.string.not_signed_in)
+                    return@launch
+                }
+                val moment = businessClock.awaitMoment()
                 val done = saleWriteDao.cancelOpenSale(
-                    saleId, trimmed, businessClock.now(), businessClock.today(),
-                    by = user?.toActor(), byRole = user?.role
+                    saleId, trimmed, moment.millis, moment.day,
+                    by = user.toActor(), byRole = user.role
                 )
                 if (done) holder.clear() else _messages.tryEmit(R.string.bill_not_open)
             } catch (e: CancellationException) {

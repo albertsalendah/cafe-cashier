@@ -105,7 +105,7 @@ fun SalesScreen(
             } else if (ui.sales.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = stringResource(R.string.sales_empty),
+                        text = stringResource(if (ui.hasBook) R.string.sales_empty else R.string.sales_no_book),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

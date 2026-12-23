@@ -3,9 +3,16 @@ package com.albertsalendah.cafecashier.ui.menu.addon
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.db.AddOnOption
+import com.albertsalendah.cafecashier.data.db.AuditedWriteDao
 import com.albertsalendah.cafecashier.data.db.AddOnOptionDao
 import com.albertsalendah.cafecashier.data.db.Category
 import com.albertsalendah.cafecashier.data.db.CategoryDao
+import com.albertsalendah.cafecashier.domain.addOnChangeEntries
+import com.albertsalendah.cafecashier.domain.addOnCreatedEntry
+import com.albertsalendah.cafecashier.domain.addOnDeletedEntry
+import com.albertsalendah.cafecashier.domain.cleanAuditNote
+import com.albertsalendah.cafecashier.domain.toAuditWho
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +26,9 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddOnListViewModel(
     categoryDao: CategoryDao,
-    private val addOnDao: AddOnOptionDao
+    private val addOnDao: AddOnOptionDao,
+    private val session: SessionHolder,
+    private val audit: AuditedWriteDao
 ) : ViewModel() {
 
     // null = still loading. Only visible categories: add-ons of a hidden category come back with it.
@@ -54,17 +63,33 @@ class AddOnListViewModel(
     fun add(categoryId: Long, name: String, price: Long) {
         val trimmed = name.trim()
         if (trimmed.isEmpty() || price < 0) return
-        viewModelScope.launch { addOnDao.insert(AddOnOption(categoryId = categoryId, name = trimmed, price = price)) }
+        viewModelScope.launch {
+            val who = session.requireAdmin()?.toAuditWho() ?: return@launch
+            audit.addAddOn(AddOnOption(categoryId = categoryId, name = trimmed, price = price)) { saved ->
+                listOf(addOnCreatedEntry(System.currentTimeMillis(), who, saved))
+            }
+        }
     }
 
-    fun update(option: AddOnOption, name: String, price: Long) {
+    // A change needs the reason note, which is logged with it (G2.2, G2.10).
+    fun update(option: AddOnOption, name: String, price: Long, note: String) {
         val trimmed = name.trim()
+        val reason = cleanAuditNote(note) ?: return
         if (trimmed.isEmpty() || price < 0) return
-        viewModelScope.launch { addOnDao.update(option.copy(name = trimmed, price = price)) }
+        viewModelScope.launch {
+            val who = session.requireAdmin()?.toAuditWho() ?: return@launch
+            val entries = addOnChangeEntries(System.currentTimeMillis(), who, option, trimmed, price, reason)
+            if (entries.isEmpty()) return@launch
+            audit.changeAddOn(option.copy(name = trimmed, price = price), entries)
+        }
     }
 
     // A real delete: sale lines keep the chosen add-ons as text, so past sales are not affected.
-    fun delete(option: AddOnOption) {
-        viewModelScope.launch { addOnDao.delete(option) }
+    fun delete(option: AddOnOption, note: String) {
+        val reason = cleanAuditNote(note) ?: return
+        viewModelScope.launch {
+            val who = session.requireAdmin()?.toAuditWho() ?: return@launch
+            audit.removeAddOn(option, listOf(addOnDeletedEntry(System.currentTimeMillis(), who, option, reason)))
+        }
     }
 }

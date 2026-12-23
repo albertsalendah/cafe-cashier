@@ -3,10 +3,8 @@ package com.albertsalendah.cafecashier.data.db
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
-import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
-import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 enum class SaleStatus { OPEN, PAID, CANCELLED }
@@ -132,9 +130,6 @@ interface SaleDao {
     )
     fun observeCashPaidTotalOnDay(day: Long): Flow<Long>
 
-    @Insert
-    suspend fun insert(sale: Sale): Long
-
-    @Update
-    suspend fun update(sale: Sale)
+    // No insert or update here on purpose: every write of a sale goes through SaleWriteDao, which gives the bill
+    // its number, puts it in the book and records who did it (G0.5).
 }

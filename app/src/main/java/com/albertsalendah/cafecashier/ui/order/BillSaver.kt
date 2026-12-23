@@ -2,6 +2,7 @@ package com.albertsalendah.cafecashier.ui.order
 
 import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.Actor
+import com.albertsalendah.cafecashier.data.db.NotAllowedException
 import com.albertsalendah.cafecashier.data.db.SaleWriteDao
 import com.albertsalendah.cafecashier.data.db.Settings
 import com.albertsalendah.cafecashier.data.db.SettingsDao
@@ -21,18 +22,22 @@ class BillSaver(
     private val businessClock: BusinessClock
 ) {
     suspend fun saveAsBill(draft: OrderDraft, owner: Actor?): Long? {
+        // A bill always has a name on it: with nobody signed in nothing is saved (G1.1).
+        if (owner == null) throw NotAllowedException()
         val s = settingsDao.get() ?: Settings()
         val pricing = s.pricing()
         val amounts = calculateSale(draft.toCalcLines(), null, draft.orderType, pricing)
+        // The time and the business date come from one instant (G0.2).
+        val moment = businessClock.awaitMoment()
         val built = buildSale(
             draft = draft,
             amounts = amounts,
             pricing = pricing,
             pricingVersion = s.pricingVersion,
             discount = null,
-            now = businessClock.now(),
+            now = moment.millis,
             by = owner
         )
-        return saleWriteDao.saveSale(built.sale, built.items, businessClock.today(), owner?.id, built.options)
+        return saleWriteDao.saveSale(built.sale, built.items, moment.day, owner.id, built.options)
     }
 }

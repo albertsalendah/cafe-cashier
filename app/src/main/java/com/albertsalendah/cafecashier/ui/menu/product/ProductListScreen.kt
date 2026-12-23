@@ -28,6 +28,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +50,7 @@ import com.albertsalendah.cafecashier.domain.discountStatus
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.components.MoveButtons
 import com.albertsalendah.cafecashier.ui.components.ProductImage
+import com.albertsalendah.cafecashier.ui.components.ReasonDialog
 import com.albertsalendah.cafecashier.ui.components.ShowHiddenRow
 import com.albertsalendah.cafecashier.ui.formatRupiah
 
@@ -62,6 +66,7 @@ fun ProductListScreen(
     val products by viewModel.products.collectAsStateWithLifecycle()
     val hidden by viewModel.hiddenProducts.collectAsStateWithLifecycle()
     val showHidden by viewModel.showHidden.collectAsStateWithLifecycle()
+    var restoringId by rememberSaveable { mutableStateOf<Long?>(null) }
     val categoryList = categories
     val productList = products
     val today by viewModel.today.collectAsStateWithLifecycle()
@@ -226,7 +231,7 @@ fun ProductListScreen(
                                         )
                                     },
                                     trailingContent = {
-                                        TextButton(onClick = { viewModel.restore(product) }) {
+                                        TextButton(onClick = { restoringId = product.id }) {
                                             Text(stringResource(R.string.restore))
                                         }
                                     }
@@ -238,5 +243,19 @@ fun ProductListScreen(
                 }
             }
         }
+    }
+
+    // Bringing a hidden product back is a change too: it asks for the reason (G2.10).
+    hidden.firstOrNull { it.id == restoringId }?.let { product ->
+        ReasonDialog(
+            title = stringResource(R.string.restore_item_title, product.name),
+            message = null,
+            confirmText = stringResource(R.string.restore),
+            onConfirm = { reason ->
+                viewModel.restore(product, reason)
+                restoringId = null
+            },
+            onDismiss = { restoringId = null }
+        )
     }
 }

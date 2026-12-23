@@ -57,6 +57,8 @@ import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.domain.discountStatus
 import com.albertsalendah.cafecashier.ui.components.ExpandableText
 import com.albertsalendah.cafecashier.ui.components.ProductImage
+import com.albertsalendah.cafecashier.ui.components.ReasonDialog
+import com.albertsalendah.cafecashier.ui.components.ReasonField
 import com.albertsalendah.cafecashier.ui.components.ThousandsVisualTransformation
 import com.albertsalendah.cafecashier.ui.epochDayToPickerMillis
 import com.albertsalendah.cafecashier.ui.formatEpochDay
@@ -79,7 +81,9 @@ fun ProductEditScreen(
                     productId = productId,
                     initialCategoryId = initialCategoryId,
                     imageStore = app.imageStore,
-                    businessClock = app.businessClock
+                    businessClock = app.businessClock,
+                    session = app.session,
+                    audit = app.database.auditedWriteDao()
                 )
             }
         }
@@ -291,6 +295,11 @@ fun ProductEditScreen(
                     }
                 }
 
+                // A change to an existing product needs the reason, saved in the change log (G2.10).
+                if (viewModel.needsReason) {
+                    ReasonField(viewModel.reason, viewModel::onReasonChange)
+                }
+
                 Button(
                     onClick = {
                         // A discount with a missing date needs an explicit "yes" first.
@@ -323,21 +332,15 @@ fun ProductEditScreen(
     }
 
     if (showHideDialog) {
-        AlertDialog(
-            onDismissRequest = { showHideDialog = false },
-            title = { Text(stringResource(R.string.hide_item_title, viewModel.name)) },
-            text = { Text(stringResource(R.string.hide_helper)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showHideDialog = false
-                    viewModel.hide(onDone)
-                }) { Text(stringResource(R.string.hide)) }
+        ReasonDialog(
+            title = stringResource(R.string.hide_item_title, viewModel.name),
+            message = stringResource(R.string.hide_helper),
+            confirmText = stringResource(R.string.hide),
+            onConfirm = { reason ->
+                showHideDialog = false
+                viewModel.hide(reason, onDone)
             },
-            dismissButton = {
-                TextButton(onClick = { showHideDialog = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            }
+            onDismiss = { showHideDialog = false }
         )
     }
 

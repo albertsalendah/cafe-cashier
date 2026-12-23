@@ -320,8 +320,9 @@ class CashViewModel(
                 if (user == null || user.id != current.userId) {
                     AddExpenseResult.NOT_ALLOWED
                 } else {
+                    val moment = businessClock.awaitMoment()
                     cashDao.addExpense(
-                        draft.copy(day = businessClock.today(), createdAt = businessClock.now()),
+                        draft.copy(day = moment.day, createdAt = moment.millis),
                         user.id,
                         current.negativeReason.takeIf { current.needsReason }
                     )

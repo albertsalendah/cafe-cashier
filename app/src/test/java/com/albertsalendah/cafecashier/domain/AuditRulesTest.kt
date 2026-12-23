@@ -78,11 +78,11 @@ class AuditRulesTest {
     // ---- a person ----
 
     @Test
-    fun changingSwitchesRoleOrActiveStateNeedsANoteButRenamingDoesNot() {
+    fun renamingChangingSwitchesRoleOrActiveStateAllNeedANote() {
         val old = user()
         val renamed = userChange(old, "Sari W", UserRole.STAFF, StaffPermissions())
         assertNotNull(renamed.renamed)
-        assertTrue(!renamed.needsNote)
+        assertTrue(renamed.needsNote)
 
         val switched = userChange(old, "Sari", UserRole.STAFF, StaffPermissions(canCloseBook = true))
         assertTrue(switched.needsNote)

@@ -41,6 +41,7 @@ import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.components.ExpandableText
 import com.albertsalendah.cafecashier.ui.components.MoveButtons
 import com.albertsalendah.cafecashier.ui.components.NameDialog
+import com.albertsalendah.cafecashier.ui.components.ReasonDialog
 import com.albertsalendah.cafecashier.ui.components.ShowHiddenRow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +62,7 @@ fun CategoryListScreen() {
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var hidingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var restoringId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val blockedText = stringResource(R.string.category_archive_blocked)
@@ -147,7 +149,7 @@ fun CategoryListScreen() {
                                         )
                                     },
                                     trailingContent = {
-                                        TextButton(onClick = { viewModel.restore(category) }) {
+                                        TextButton(onClick = { restoringId = category.id }) {
                                             Text(stringResource(R.string.restore))
                                         }
                                     }
@@ -181,8 +183,10 @@ fun CategoryListScreen() {
             title = stringResource(R.string.rename_category),
             label = stringResource(R.string.category_name),
             initialName = category.name,
-            onSave = {
-                viewModel.rename(category, it)
+            onSave = { editingId = null },
+            requireReason = true,
+            onSaveWithReason = { name, reason ->
+                viewModel.rename(category, name, reason)
                 editingId = null
             },
             onDismiss = { editingId = null },
@@ -206,19 +210,29 @@ fun CategoryListScreen() {
     // The confirmation shows the full explanation, with no "More..." step: it is the last thing
     // read before the change.
     list?.firstOrNull { it.id == hidingId }?.let { category ->
-        AlertDialog(
-            onDismissRequest = { hidingId = null },
-            title = { Text(stringResource(R.string.hide_item_title, category.name)) },
-            text = { Text(stringResource(R.string.hide_helper)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.archive(category)
-                    hidingId = null
-                }) { Text(stringResource(R.string.hide)) }
+        ReasonDialog(
+            title = stringResource(R.string.hide_item_title, category.name),
+            message = stringResource(R.string.hide_helper),
+            confirmText = stringResource(R.string.hide),
+            onConfirm = { reason ->
+                viewModel.archive(category, reason)
+                hidingId = null
             },
-            dismissButton = {
-                TextButton(onClick = { hidingId = null }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { hidingId = null }
+        )
+    }
+
+    // Bringing a hidden category back is a change too: it asks for the reason.
+    hidden.firstOrNull { it.id == restoringId }?.let { category ->
+        ReasonDialog(
+            title = stringResource(R.string.restore_item_title, category.name),
+            message = null,
+            confirmText = stringResource(R.string.restore),
+            onConfirm = { reason ->
+                viewModel.restore(category, reason)
+                restoringId = null
+            },
+            onDismiss = { restoringId = null }
         )
     }
 }

@@ -20,6 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.domain.cleanAuditNote
+import com.albertsalendah.cafecashier.ui.components.ReasonField
 import com.albertsalendah.cafecashier.domain.MAX_DISCOUNT_NAME_LENGTH
 
 // Add or edit an order discount: a name and a percent (presets are percent only, #7/#23).
@@ -33,13 +35,19 @@ fun OrderDiscountDialog(
     onSave: (name: String, percent: Int) -> Unit,
     onDismiss: () -> Unit,
     isNameTaken: (String) -> Boolean,
-    extra: (@Composable () -> Unit)? = null
+    extra: (@Composable () -> Unit)? = null,
+    requireReason: Boolean = false,
+    onSaveWithReason: ((name: String, percent: Int, reason: String) -> Unit)? = null
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var valueText by rememberSaveable { mutableStateOf(initialPercent?.toString() ?: "") }
+    var reason by rememberSaveable { mutableStateOf("") }
 
     val value = valueText.toIntOrNull() ?: 0
     val taken = name.isNotBlank() && isNameTaken(name)
+    // Changing an existing preset needs the reason, saved in the change log (G3.3).
+    val changed = requireReason && (name.trim() != initialName || value != (initialPercent ?: 0))
+    val reasonOk = !changed || cleanAuditNote(reason) != null
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -71,14 +79,17 @@ fun OrderDiscountDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                if (changed) ReasonField(reason, { reason = it })
                 extra?.invoke()
             }
         },
         confirmButton = {
-            // Save stays disabled for a blank or taken name, or a value of 0.
+            // Save stays disabled for a blank or taken name, a value of 0, or a missing reason.
             TextButton(
-                onClick = { onSave(name, value) },
-                enabled = name.isNotBlank() && !taken && value > 0
+                onClick = {
+                    if (requireReason && onSaveWithReason != null) onSaveWithReason(name, value, reason) else onSave(name, value)
+                },
+                enabled = name.isNotBlank() && !taken && value > 0 && reasonOk
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {

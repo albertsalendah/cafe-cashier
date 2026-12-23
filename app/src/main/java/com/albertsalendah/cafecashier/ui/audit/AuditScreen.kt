@@ -46,6 +46,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import coil3.compose.AsyncImage
 import com.albertsalendah.cafecashier.CafeCashierApp
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.ui.book.bookLabelText
 import com.albertsalendah.cafecashier.data.db.ReviewStatus
 import com.albertsalendah.cafecashier.domain.AuditAction
 import com.albertsalendah.cafecashier.domain.AuditTarget
@@ -69,13 +70,14 @@ fun AuditScreen(onBack: () -> Unit, onOpenSale: (Long) -> Unit) {
     val app = LocalContext.current.applicationContext as CafeCashierApp
     val viewModel = viewModel<AuditViewModel>(
         factory = viewModelFactory {
-            initializer { AuditViewModel(app.database.auditDao(), app.session) }
+            initializer { AuditViewModel(app.database.auditDao(), app.session, app.database.bookDao(), app.businessClock) }
         }
     )
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val pending by viewModel.pendingCount.collectAsStateWithLifecycle()
     val oldest by viewModel.oldestPendingAt.collectAsStateWithLifecycle()
+    val longOpen by viewModel.longOpenBook.collectAsStateWithLifecycle()
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     Scaffold(
@@ -89,6 +91,15 @@ fun AuditScreen(onBack: () -> Unit, onOpenSale: (Long) -> Unit) {
     ) { innerPadding ->
         Column(Modifier.fillMaxSize().padding(innerPadding)) {
             WaitingSummary(pending, oldest, now = System.currentTimeMillis())
+            // Q21: a book that stays open for days is flagged for the Admin (selling is never blocked).
+            longOpen?.let { (book, days) ->
+                Text(
+                    text = pluralStringResource(R.plurals.audit_book_open_days, days, bookLabelText(book), days),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -209,7 +220,8 @@ private fun AuditDetailDialog(
     val e = row.entry
     var rejecting by rememberSaveable(e.id) { mutableStateOf(false) }
     var rejectNote by rememberSaveable(e.id) { mutableStateOf("") }
-    val waiting = e.status == ReviewStatus.PENDING
+    // A waiting item, or another Admin's logged change that this Admin may still approve or reject (G2.6).
+    val waiting = e.status == ReviewStatus.PENDING || row.peerReview
 
     AlertDialog(
         onDismissRequest = { if (!viewModel.busy) onClose() },
@@ -250,6 +262,9 @@ private fun AuditDetailDialog(
                         modifier = Modifier.fillMaxWidth().height(220.dp)
                     )
                 }
+                if (row.peerReview) {
+                    Text(stringResource(R.string.audit_peer_review_hint), style = MaterialTheme.typography.bodySmall)
+                }
                 if (waiting && e.action in MARKS_ONLY_ACTIONS) {
                     // Money has moved, or a cancel cannot be taken back: a review only marks it.
                     Text(stringResource(R.string.audit_review_marks_only), style = MaterialTheme.typography.bodySmall)
@@ -268,6 +283,7 @@ private fun AuditDetailDialog(
                     viewModel.reviewError == ReviewError.NOTE_REQUIRED -> R.string.audit_reject_reason_required
                     viewModel.reviewError == ReviewError.NOT_ADMIN -> R.string.audit_not_admin
                     viewModel.alreadyReviewed -> R.string.audit_already_reviewed
+                    viewModel.reviewFailed -> R.string.audit_review_failed
                     else -> null
                 }
                 if (message != null) {

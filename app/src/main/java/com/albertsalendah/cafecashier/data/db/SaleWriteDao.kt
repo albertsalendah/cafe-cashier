@@ -14,7 +14,7 @@ import com.albertsalendah.cafecashier.domain.staffDiscountEntry
 
 // Writes a sale together with its lines, all or nothing. An abstract class (not an interface like
 // SaleDao) so that saveSale and cancelOpenSale can be @Transaction methods with a body, the same
-// pattern as ExpenseCategoryDao. Adding this DAO does not change the database schema.
+// pattern as ExpenseCategoryDao. Every write of a sale goes through here (bill number, book, who did it); SaleDao only reads.
 @Dao
 abstract class SaleWriteDao {
 

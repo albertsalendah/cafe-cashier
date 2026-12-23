@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.BookDao
 import com.albertsalendah.cafecashier.data.db.ReportDao
+import com.albertsalendah.cafecashier.data.db.SettingsDao
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import com.albertsalendah.cafecashier.domain.BookRow
 import com.albertsalendah.cafecashier.domain.YearGroup
 import com.albertsalendah.cafecashier.domain.groupBookMonths
@@ -27,9 +29,16 @@ import java.time.LocalDate
 @OptIn(ExperimentalCoroutinesApi::class)
 class BooksViewModel(
     bookDao: BookDao,
-    reportDao: ReportDao,
-    clock: BusinessClock
+    private val reportDao: ReportDao,
+    clock: BusinessClock,
+    private val settingsDao: SettingsDao,
+    private val session: SessionHolder
 ) : ViewModel() {
+
+    /** The closing report of a closed book for its PDF (Admin only; null if it cannot be shown). */
+    suspend fun readyReport(bookId: Long): BookReportState.Ready? =
+        loadClosedBookReport(bookId, reportDao, settingsDao, session) as? BookReportState.Ready
+
 
     val openBook: StateFlow<BookState> = bookDao.observeOpenBook().flatMapLatest { book ->
         if (book == null) {

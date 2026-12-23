@@ -153,7 +153,10 @@ fun buildClosingPdfDoc(
 
     report.count?.let { c ->
         val rows = mutableListOf<PdfRow>()
-        rows += PdfRow(s(R.string.closing_expected), formatRupiah(c.expected))
+        rows += PdfRow(
+            s(if (c.sinceLastCount) R.string.closing_expected_since_count else R.string.closing_expected),
+            formatRupiah(c.expected)
+        )
         rows += PdfRow(s(R.string.close_counted), formatRupiah(c.counted))
         rows += PdfRow(s(R.string.close_difference), signed(c.difference), bold = true)
         c.note?.let { rows += PdfRow("  " + s(R.string.close_count_note_shown, it), "") }

@@ -16,11 +16,18 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -29,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
+import com.albertsalendah.cafecashier.data.MIME_PDF
+import com.albertsalendah.cafecashier.data.ReportExporter
 import com.albertsalendah.cafecashier.domain.BookRow
 import com.albertsalendah.cafecashier.domain.MonthGroup
 import com.albertsalendah.cafecashier.domain.YearGroup
@@ -36,6 +45,8 @@ import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.formatBillTime
 import com.albertsalendah.cafecashier.ui.formatRupiah
 import com.albertsalendah.cafecashier.ui.order.billDateText
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -58,8 +69,38 @@ fun BooksScreen(onBack: () -> Unit, onOpenBook: (Long) -> Unit) {
     val expandedMonths by viewModel.expandedMonths.collectAsStateWithLifecycle()
     val booksByMonth by viewModel.booksByMonth.collectAsStateWithLifecycle()
 
+    // One tap on "PDF" in a row makes the closing report PDF from the frozen copy and opens the share sheet (G6.5).
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val exporter = remember(context) { ReportExporter(context) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    var pdfBusy by remember { mutableStateOf(false) }
+    val exportFailed = stringResource(R.string.export_failed)
+    val shareTitle = stringResource(R.string.export_share_title)
+    fun sharePdf(bookId: Long) {
+        if (pdfBusy) return
+        pdfBusy = true
+        scope.launch {
+            var failed = false
+            try {
+                val ready = viewModel.readyReport(bookId) ?: throw IllegalStateException("No report")
+                val doc = buildClosingPdfDoc(context, ready.report, ready.storeName, ready.outcomes)
+                val file = exporter.writePdf("closing-report_${ready.report.bookLabel}.pdf", doc)
+                exporter.share(file, MIME_PDF, shareTitle)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failed = true
+            } finally {
+                pdfBusy = false
+            }
+            if (failed) snackbarHostState.showSnackbar(exportFailed)
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.books_title)) },
@@ -105,7 +146,7 @@ fun BooksScreen(onBack: () -> Unit, onOpenBook: (Long) -> Unit) {
                         }
                         if (monthOpen) {
                             items(booksByMonth[month.month].orEmpty(), key = { "b${it.id}" }) { row ->
-                                BookRowItem(row) { onOpenBook(row.id) }
+                                BookRowItem(row, onPdf = { sharePdf(row.id) }) { onOpenBook(row.id) }
                             }
                         }
                     }
@@ -183,7 +224,7 @@ private fun MonthHeader(month: MonthGroup, expanded: Boolean, onClick: () -> Uni
     }
 
 @Composable
-private fun BookRowItem(row: BookRow, onClick: () -> Unit) {
+private fun BookRowItem(row: BookRow, onPdf: () -> Unit, onClick: () -> Unit) {
     OutlinedCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().padding(start = 32.dp)
@@ -196,6 +237,8 @@ private fun BookRowItem(row: BookRow, onClick: () -> Unit) {
                     modifier = Modifier.weight(1f)
                 )
                 row.salesTotal?.let { Text(formatRupiah(it), style = MaterialTheme.typography.titleSmall) }
+                // A closed book has a frozen closing report: its PDF is one tap away.
+                if (row.closedAt != null) TextButton(onClick = onPdf) { Text(stringResource(R.string.books_pdf_button)) }
             }
             row.closedAt?.let {
                 Text(

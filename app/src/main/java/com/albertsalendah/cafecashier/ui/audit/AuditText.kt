@@ -19,6 +19,7 @@ import com.albertsalendah.cafecashier.ui.backup.formatBackupTime
 import com.albertsalendah.cafecashier.ui.book.signedAmountText
 import com.albertsalendah.cafecashier.ui.cash.cashReasonRes
 import com.albertsalendah.cafecashier.ui.cash.correctionKindRes
+import com.albertsalendah.cafecashier.ui.formatEpochDay
 import com.albertsalendah.cafecashier.ui.formatRupiah
 import com.albertsalendah.cafecashier.ui.order.billNumberText
 import com.albertsalendah.cafecashier.ui.users.roleName
@@ -59,6 +60,12 @@ fun auditActionRes(action: String): Int? = when (action) {
     AuditAction.CORRECTION_ADDED -> R.string.audit_action_correction_added
     AuditAction.REFUND_ISSUED -> R.string.audit_action_refund_issued
     AuditAction.CART_DISCARDED -> R.string.audit_action_cart_discarded
+    AuditAction.CART_LOST -> R.string.audit_action_cart_lost
+    AuditAction.MENU_CREATED -> R.string.audit_action_menu_created
+    AuditAction.MENU_CHANGED -> R.string.audit_action_menu_changed
+    AuditAction.MENU_HIDDEN -> R.string.audit_action_menu_hidden
+    AuditAction.MENU_RESTORED -> R.string.audit_action_menu_restored
+    AuditAction.MENU_DELETED -> R.string.audit_action_menu_deleted
     else -> null
 }
 
@@ -91,12 +98,16 @@ fun auditFieldRes(field: String): Int? = when (field) {
     AuditField.OPENING_CASH -> R.string.opening_cash
     AuditField.CORRECTION_KIND -> R.string.audit_field_correction_kind
     AuditField.CART_ITEMS -> R.string.audit_field_cart_items
+    AuditField.PRICE -> R.string.audit_field_price
+    AuditField.CATEGORY -> R.string.audit_field_category
+    AuditField.DISCOUNT_START -> R.string.audit_field_discount_start
+    AuditField.DISCOUNT_END -> R.string.audit_field_discount_end
     else -> null
 }
 
 private val RUPIAH_FIELDS = setOf(
     AuditField.EXPENSE_CAP_EACH, AuditField.EXPENSE_CAP_PER_BOOK, AuditField.DISCOUNT_CAP_PER_BOOK,
-    AuditField.ROUNDING_STEP, AuditField.COUNT_TOLERANCE, AuditField.OPENING_CASH
+    AuditField.ROUNDING_STEP, AuditField.COUNT_TOLERANCE, AuditField.OPENING_CASH, AuditField.PRICE
 )
 
 private val PERCENT_FIELDS = setOf(
@@ -123,6 +134,8 @@ fun auditValueText(field: String?, value: String?): String {
         value == AUDIT_VIA_RECOVERY_CODE -> stringResource(R.string.audit_via_recovery_code)
         field in RUPIAH_FIELDS -> value.toLongOrNull()?.let(::formatRupiah) ?: value
         field in PERCENT_FIELDS -> "$value%"
+        field == AuditField.DISCOUNT_START || field == AuditField.DISCOUNT_END ->
+            value.toLongOrNull()?.let { formatEpochDay(it) } ?: value
         field == AuditField.BACKUP_MADE_AT -> value.toLongOrNull()?.let(::formatBackupTime) ?: value
         field == AuditField.NEW_DAY_HOUR -> value.toIntOrNull()?.let { "%02d:00".format(it) } ?: value
         field == AuditField.IDLE_LOCK_MINUTES -> when (val minutes = value.toIntOrNull()) {
@@ -165,6 +178,7 @@ private fun correctionForBook(ref: CorrectionRef): String? {
 fun auditTargetText(row: AuditRow): String? = when {
     row.bill != null -> stringResource(R.string.bill_title, billNumberText(row.bill.billNumber, row.bill.businessDate))
     row.userName != null -> row.userName
+    row.targetName != null -> row.targetName
     row.expense != null -> listOf(row.expense.categoryName, row.expense.name)
         .filter { it.isNotEmpty() }.joinToString(" · ")
     row.cash != null -> stringResource(cashReasonRes(row.cash.reason))
@@ -191,6 +205,8 @@ fun auditDetailLine(row: AuditRow): String? {
         }
     } else if (field == null && e.newValue != null && e.action != AuditAction.REFUND_ISSUED) {
         auditValueText(null, e.newValue)    // e.g. a PIN changed with the recovery code
+    } else if (field == null && e.oldValue != null && e.action == AuditAction.MENU_DELETED) {
+        e.oldValue                          // the name of an add-on that no longer exists
     } else {
         null
     }

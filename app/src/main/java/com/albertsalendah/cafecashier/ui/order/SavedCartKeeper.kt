@@ -1,6 +1,7 @@
 package com.albertsalendah.cafecashier.ui.order
 
 import com.albertsalendah.cafecashier.data.db.SavedCartDao
+import com.albertsalendah.cafecashier.domain.cartLostEntry
 import com.albertsalendah.cafecashier.domain.restoreCart
 import com.albertsalendah.cafecashier.domain.toSavedCart
 import com.albertsalendah.cafecashier.domain.toSavedCartLines
@@ -75,7 +76,11 @@ class SavedCartKeeper(
                 leave()
                 val stored = dao.loadFor(command.userId)
                 val restored = stored?.let { restoreCart(it) }
-                if (stored != null && restored == null) dao.deleteCart(command.userId)
+                // A cart that cannot be read back (an older format, or its bill is gone) is removed, but never
+                // silently: the change log says so (G4.6, G7.2).
+                if (stored != null && restored == null) {
+                    dao.discardCart(command.userId, cartLostEntry(now(), command.userId, stored.lines.size))
+                }
                 if (restored != null) holder.restore(restored.draft, restored.baseline)
                 owner = command.userId
             }

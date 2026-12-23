@@ -10,6 +10,7 @@ import com.albertsalendah.cafecashier.domain.BookOutcomes
 import com.albertsalendah.cafecashier.domain.ClosingReport
 import com.albertsalendah.cafecashier.domain.bookLabel
 import com.albertsalendah.cafecashier.domain.closingReportFromJson
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,8 +38,12 @@ sealed interface BookReportState {
 class BookReportViewModel(
     private val bookId: Long,
     private val reportDao: ReportDao,
-    private val settingsDao: SettingsDao
+    private val settingsDao: SettingsDao,
+    private val session: SessionHolder
 ) : ViewModel() {
+
+    /** Whether the signed-in person is an Admin right now. The report and its PDF are Admin only (Q40). */
+    suspend fun mayView(): Boolean = session.requireAdmin() != null
 
     private val _state = MutableStateFlow<BookReportState>(BookReportState.Loading)
     val state: StateFlow<BookReportState> = _state.asStateFlow()
@@ -47,21 +52,31 @@ class BookReportViewModel(
         viewModelScope.launch { _state.value = load() }
     }
 
-    private suspend fun load(): BookReportState {
-        val book = reportDao.bookById(bookId)?.takeIf { it.status == BookStatus.CLOSED }
-            ?: return BookReportState.NotFound
-        val report = closingReportFromJson(book.closingReport)
-            ?: return BookReportState.NoReport(bookLabel(book))
-        val closedAt = book.closedAt ?: report.closedAt
-        val outcomes = if (report.unreviewedAtClose > 0) {
-            BookOutcomes(
-                counts = reportDao.reviewOutcomes(book.openedAt, closedAt),
-                rejected = reportDao.rejectedAfterClose(book.openedAt, closedAt)
-            )
-        } else {
-            null
-        }
-        val store = settingsDao.observe().first()?.storeName?.trim().orEmpty()
-        return BookReportState.Ready(book, report, store, outcomes)
+    private suspend fun load(): BookReportState = loadClosedBookReport(bookId, reportDao, settingsDao, session)
+}
+
+// The frozen closing report of one closed book (Admin only), shared by the report screen and the Books list,
+// where its PDF is one tap away (G6.5).
+suspend fun loadClosedBookReport(
+    bookId: Long,
+    reportDao: ReportDao,
+    settingsDao: SettingsDao,
+    session: SessionHolder
+): BookReportState {
+    if (session.requireAdmin() == null) return BookReportState.NotFound
+    val book = reportDao.bookById(bookId)?.takeIf { it.status == BookStatus.CLOSED }
+        ?: return BookReportState.NotFound
+    val report = closingReportFromJson(book.closingReport)
+        ?: return BookReportState.NoReport(bookLabel(book))
+    val closedAt = book.closedAt ?: report.closedAt
+    val outcomes = if (report.unreviewedAtClose > 0) {
+        BookOutcomes(
+            counts = reportDao.reviewOutcomes(book.openedAt, closedAt),
+            rejected = reportDao.rejectedAfterClose(book.openedAt, closedAt)
+        )
+    } else {
+        null
     }
+    val store = settingsDao.observe().first()?.storeName?.trim().orEmpty()
+    return BookReportState.Ready(book, report, store, outcomes)
 }

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fix pass, Group E -->
+    <string name="audit_review_failed">Tinjauan tidak bisa disimpan. Tidak ada yang berubah. Coba lagi.</string>
+    <string name="recovery_banner">Kode pemulihan Anda belum pernah disimpan. Jika PIN lupa, tidak ada cara untuk masuk kembali. Buat kode baru sekarang.</string>
+    <string name="recovery_banner_action">Buat kode baru</string>
+    <string name="new_date_ack_title">Buku masih terbuka dari hari sebelumnya</string>
+    <string name="new_date_ack_message">Buku saat ini dibuka pada %1$s dan masih terbuka. Penjualan ini masuk ke buku tersebut. Minta Admin atau staf tepercaya untuk menutupnya.</string>
+    <string name="new_date_ack_continue">Lanjutkan penjualan</string>
+    <plurals name="audit_book_open_days">
+        <item quantity="other">Buku %1$s sudah terbuka selama %2$d hari.</item>
+    </plurals>
+    <string name="sales_no_book">Tidak ada buku pada hari ini</string>
+    <string name="books_pdf_button">PDF</string>
+</resources>

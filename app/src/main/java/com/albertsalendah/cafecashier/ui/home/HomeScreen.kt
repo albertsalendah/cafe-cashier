@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -49,6 +51,7 @@ import com.albertsalendah.cafecashier.domain.canAccess
 import com.albertsalendah.cafecashier.domain.canSeeCashTab
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.backup.BackupBanner
+import com.albertsalendah.cafecashier.ui.backup.RecoveryCodeBanner
 import com.albertsalendah.cafecashier.ui.backup.RestoredBanner
 import com.albertsalendah.cafecashier.ui.backup.rememberBackupBannerState
 import com.albertsalendah.cafecashier.ui.bills.BillsScreen
@@ -61,6 +64,7 @@ import com.albertsalendah.cafecashier.ui.book.LockHandoverDialog
 import com.albertsalendah.cafecashier.ui.book.LockHandoverViewModel
 import com.albertsalendah.cafecashier.ui.cash.CashScreen
 import com.albertsalendah.cafecashier.ui.menu.MenuHomeScreen
+import com.albertsalendah.cafecashier.ui.menu.MenuHomeViewModel
 import com.albertsalendah.cafecashier.ui.order.OrderScreen
 import com.albertsalendah.cafecashier.ui.sales.SalesScreen
 
@@ -124,6 +128,15 @@ fun HomeScreen(
 
     // The Admin's backup banner (Phase 5c): a failed automatic backup, or no backup for over a day.
     val backupBanner = rememberBackupBannerState(isAdmin = currentUser.role == UserRole.ADMIN)
+    // The Admin is reminded while the recovery code of this phone was never saved (G1.6).
+    val recoveryReminder = (LocalContext.current.applicationContext as CafeCashierApp).recoveryReminder
+    val recoveryPendingFlag by recoveryReminder.pending.collectAsStateWithLifecycle()
+    val recoveryPending = recoveryPendingFlag && currentUser.role == UserRole.ADMIN
+
+    // The Admin's attention numbers for the Menu tab: how many Admins, and changes waiting for a review (G2.7).
+    val menuHome = viewModel<MenuHomeViewModel>(factory = appViewModelFactory())
+    val adminCount by menuHome.adminCount.collectAsStateWithLifecycle()
+    val waitingChanges by menuHome.waiting.collectAsStateWithLifecycle()
 
     // The Lock button first offers the outgoing cashier's drawer count when it applies (findings N5).
     val lockHandover = viewModel<LockHandoverViewModel>(factory = appViewModelFactory())
@@ -142,7 +155,14 @@ fun HomeScreen(
                         NavigationBarItem(
                             selected = tab == entry,
                             onClick = { selected = entry },
-                            icon = entry.icon,
+                            icon = {
+                                // A dot with the number of changes waiting for review sits on the Menu tab (G2.7).
+                                if (entry == HomeTab.MENU && waitingChanges > 0) {
+                                    BadgedBox(badge = { Badge { Text(waitingChanges.toString()) } }) { entry.icon() }
+                                } else {
+                                    entry.icon()
+                                }
+                            },
                             label = { Text(stringResource(entry.label)) }
                         )
                     }
@@ -169,20 +189,26 @@ fun HomeScreen(
                     modifier = if (restoreAt == null) statusBarPadding else Modifier
                 )
             }
+            if (recoveryPending) {
+                RecoveryCodeBanner(
+                    onOpen = onOpenStaffAccounts,
+                    modifier = if (restoreAt == null && backupBanner == null) statusBarPadding else Modifier
+                )
+            }
             if (staleBook != null) {
                 BookBanner(
                     book = staleBook,
                     ageDays = bookAge,
                     canClose = canClose,
                     onClose = onCloseBook,
-                    modifier = if (restoreAt == null && backupBanner == null) statusBarPadding else Modifier
+                    modifier = if (restoreAt == null && backupBanner == null && !recoveryPending) statusBarPadding else Modifier
                 )
             }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .let {
-                        if (staleBook != null || restoreAt != null || backupBanner != null) {
+                        if (staleBook != null || restoreAt != null || backupBanner != null || recoveryPending) {
                             it.consumeWindowInsets(WindowInsets.statusBars)
                         } else {
                             it
@@ -211,7 +237,9 @@ fun HomeScreen(
                     onOpenBackup = onOpenBackup,
                     onOpenStaffAccounts = onOpenStaffAccounts,
                     onOpenAuditLog = onOpenAuditLog,
-                    onOpenTodaysBook = { selected = HomeTab.SALES }
+                    onOpenTodaysBook = { selected = HomeTab.SALES },
+                    adminCount = adminCount,
+                    waiting = waitingChanges
                 )
             }
             }

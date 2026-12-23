@@ -3,6 +3,7 @@ package com.albertsalendah.cafecashier.ui.sales
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.BusinessClock
+import com.albertsalendah.cafecashier.data.db.BookDao
 import com.albertsalendah.cafecashier.data.db.Sale
 import com.albertsalendah.cafecashier.data.db.SaleDao
 import com.albertsalendah.cafecashier.domain.HistorySummary
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -22,12 +24,14 @@ import kotlinx.coroutines.launch
 data class SalesUiState(
     val day: Long,
     val sales: List<Sale>,
-    val summary: HistorySummary
+    val summary: HistorySummary,
+    val hasBook: Boolean = true      // false: no book covers this date ("No book on this day", Q20)
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SalesViewModel(
     saleDao: SaleDao,
+    bookDao: BookDao,
     private val businessClock: BusinessClock
 ) : ViewModel() {
 
@@ -40,8 +44,11 @@ class SalesViewModel(
     // Each sale shows on the business date stamped on it when it was paid or cancelled, so changing the
     // new-day hour never moves old sales.
     val state: StateFlow<SalesUiState?> = _day.flatMapLatest { day ->
-        saleDao.observeHistoryOnDay(day).map { sales ->
-            SalesUiState(day, sales, summarizeHistory(sales))
+        combine(
+            saleDao.observeHistoryOnDay(day),
+            bookDao.observeBooksCovering(day, businessClock.range(day).fromMillis, businessClock.today())
+        ) { sales, books ->
+            SalesUiState(day, sales, summarizeHistory(sales), hasBook = books > 0 || sales.isNotEmpty())
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

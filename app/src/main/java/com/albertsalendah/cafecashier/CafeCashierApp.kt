@@ -63,6 +63,11 @@ class CafeCashierApp : Application() {
     // The "Restored from backup" notice on Home (Phase 5b).
     val restoreNotice: RestoreNoticeStore by lazy { RestoreNoticeStore(this) }
 
+    // "The recovery code was never saved" reminder for the Admin (G1.6).
+    val recoveryReminder: com.albertsalendah.cafecashier.data.RecoveryReminderStore by lazy {
+        com.albertsalendah.cafecashier.data.RecoveryReminderStore(this)
+    }
+
     // Simple or Full view of the Reports screen, remembered on this phone (Phase 6a).
     val reportDisplay: ReportDisplayStore by lazy { ReportDisplayStore(this) }
 
@@ -118,6 +123,9 @@ class CafeCashierApp : Application() {
         // helper must not touch the data, so it stops here.
         if (ProcessPhoenix.isPhoenixProcess(this)) return
 
+        // The "type your PIN again" checks share the lock screen's wrong-PIN counters (G4.5).
+        com.albertsalendah.cafecashier.ui.users.PinGates.attempts = pinAttempts
+
         // First thing, before anything can open the database: if the user confirmed a restore,
         // swap the backup in now (see RestoreApplier for how it stays safe if anything goes wrong).
         applyPendingRestore()
@@ -149,6 +157,8 @@ class CafeCashierApp : Application() {
             RestoreOutcome.RESTORED -> {
                 // The restored users may have other ids: start the wrong-PIN counters again.
                 pinAttempts.clearAll()
+                // A restored database has its own users and recovery code: the old reminder no longer applies.
+                recoveryReminder.clear()
                 // Keep the note of who confirmed until the audit entry is written (finishRestoreRecord).
                 if (note.isFile) note.renameTo(BackupManager.appliedNoteFile(this))
                 Toast.makeText(this, R.string.restore_done, Toast.LENGTH_LONG).show()

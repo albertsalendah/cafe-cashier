@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Perbaikan setelah Fase 7 (kelompok G): penolakan untuk tindakan yang butuh orang yang sudah masuk. -->
+    <string name="not_signed_in">Anda belum masuk. Masuk lagi untuk melanjutkan.</string>
+</resources>

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.Book
 import com.albertsalendah.cafecashier.data.db.BookDao
+import com.albertsalendah.cafecashier.data.db.NotAllowedException
 import com.albertsalendah.cafecashier.data.db.OpeningChangeResult
 import com.albertsalendah.cafecashier.data.db.toSummary
 import com.albertsalendah.cafecashier.domain.AppArea
@@ -115,6 +116,8 @@ class BookViewModel(
                 openNow(openingCash, note)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
+            } catch (e: NotAllowedException) {
+                OpenBookResult.NOT_ALLOWED
             } catch (e: Exception) {
                 OpenBookResult.FAILED
             }
@@ -131,9 +134,10 @@ class BookViewModel(
             OpeningError.NOTE_REQUIRED -> return OpenBookResult.NOTE_REQUIRED
             null -> Unit
         }
+        val moment = clock.awaitMoment()
         val id = dao.openBook(
-            openedAt = clock.now(),
-            businessDate = clock.today(),
+            openedAt = moment.millis,
+            businessDate = moment.day,
             who = user.toAuditWho(),
             openingCash = openingCash,
             suggestedOpeningCash = suggested,

@@ -92,6 +92,8 @@ fun ReportsScreen(onBack: () -> Unit, onOpenBooks: () -> Unit) {
         scope.launch {
             var failed = false
             try {
+                // Reports and their files are Admin only, checked again at the moment of the export (Q40).
+                if (!viewModel.mayExport()) throw IllegalStateException("Not allowed")
                 val file = makeFile()
                 if (share) exporter.share(file, mime, shareTitle) else saver.save(file, mime)
             } catch (e: CancellationException) {
@@ -161,6 +163,10 @@ fun ReportsScreen(onBack: () -> Unit, onOpenBooks: () -> Unit) {
                     }
 
                     item(key = "products") { ProductsCard(f, before, showChange = full) }
+
+                    // Q34/35: a range says how many books it touched and how many changes were not reviewed or
+                    // were rejected, in the Simple view too (Full shows it at the end, with the other cards).
+                    if (!full) item(key = "review") { ReviewCard(f) }
 
                     if (full) {
                         if (f.byHour.any { it.count > 0 || it.netSales != 0L }) {

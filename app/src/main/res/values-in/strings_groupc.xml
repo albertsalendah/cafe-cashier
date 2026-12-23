@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Perbaikan Kelompok C (Q12): hitungan dibandingkan dengan uang yang diperkirakan sejak hitungan sebelumnya. -->
+    <string name="closing_expected_since_count">Perkiraan uang di laci kas sejak hitungan terakhir</string>
+</resources>

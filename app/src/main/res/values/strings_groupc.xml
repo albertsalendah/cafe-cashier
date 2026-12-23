@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fix pass, Group C (Q12): a count is compared with the cash expected since the previous count. -->
+    <string name="closing_expected_since_count">Expected cash since the last count</string>
+</resources>

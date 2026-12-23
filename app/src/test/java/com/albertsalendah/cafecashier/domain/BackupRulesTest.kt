@@ -67,6 +67,22 @@ class BackupRulesTest {
     }
 
     @Test
+    fun aBackupWithTheSameVersionButAnotherLayoutIsRefused() {
+        // A test build whose schema was edited in place: same number, different layout (G5.2).
+        assertEquals(
+            BackupCheck.MADE_BY_OLD_APP,
+            checkBackup(manifest, databaseVersion = 3, currentSchemaVersion = 3, sameLayout = false)
+        )
+        assertEquals(BackupCheck.OK, checkBackup(manifest, databaseVersion = 3, currentSchemaVersion = 3, sameLayout = true))
+    }
+
+    @Test
+    fun theLayoutOnlyMattersWhenTheVersionsAreEqual() {
+        // An older version is upgraded by Room's migrations, so its layout is expected to differ.
+        assertEquals(BackupCheck.OK, checkBackup(manifest, databaseVersion = 3, currentSchemaVersion = 4, sameLayout = false))
+    }
+
+    @Test
     fun aBackupFromANewerSchemaIsRefused() {
         assertEquals(BackupCheck.MADE_BY_NEWER_APP, checkBackup(manifest, databaseVersion = 4, currentSchemaVersion = 3))
     }

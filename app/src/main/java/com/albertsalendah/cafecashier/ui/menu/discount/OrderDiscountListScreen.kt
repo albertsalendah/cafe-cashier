@@ -38,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.data.db.OrderDiscount
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
+import com.albertsalendah.cafecashier.ui.components.ReasonDialog
 import com.albertsalendah.cafecashier.ui.components.ShowHiddenRow
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,6 +56,7 @@ fun OrderDiscountListScreen() {
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var hidingId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var restoringId by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val takenText = stringResource(R.string.discount_restore_name_taken)
@@ -132,7 +134,7 @@ fun OrderDiscountListScreen() {
                                     },
                                     supportingContent = { Text(discountValueText(discount)) },
                                     trailingContent = {
-                                        TextButton(onClick = { viewModel.restore(discount) }) {
+                                        TextButton(onClick = { restoringId = discount.id }) {
                                             Text(stringResource(R.string.restore))
                                         }
                                     },
@@ -167,8 +169,10 @@ fun OrderDiscountListScreen() {
             title = stringResource(R.string.edit_order_discount),
             initialName = discount.name,
             initialPercent = discount.percent,
-            onSave = { name, percent ->
-                viewModel.update(discount, name, percent)
+            onSave = { _, _ -> editingId = null },
+            requireReason = true,
+            onSaveWithReason = { name, percent, reason ->
+                viewModel.update(discount, name, percent, reason)
                 editingId = null
             },
             onDismiss = { editingId = null },
@@ -187,19 +191,29 @@ fun OrderDiscountListScreen() {
 
     // Presets are hidden, never deleted: confirm first and say what is not affected.
     discountList?.firstOrNull { it.id == hidingId }?.let { discount ->
-        AlertDialog(
-            onDismissRequest = { hidingId = null },
-            title = { Text(stringResource(R.string.hide_item_title, discount.name)) },
-            text = { Text(stringResource(R.string.hide_order_discount_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.archive(discount)
-                    hidingId = null
-                }) { Text(stringResource(R.string.hide)) }
+        ReasonDialog(
+            title = stringResource(R.string.hide_item_title, discount.name),
+            message = stringResource(R.string.hide_order_discount_message),
+            confirmText = stringResource(R.string.hide),
+            onConfirm = { reason ->
+                viewModel.archive(discount, reason)
+                hidingId = null
             },
-            dismissButton = {
-                TextButton(onClick = { hidingId = null }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { hidingId = null }
+        )
+    }
+
+    // Bringing a hidden preset back is a change too: it asks for the reason.
+    hidden.firstOrNull { it.id == restoringId }?.let { discount ->
+        ReasonDialog(
+            title = stringResource(R.string.restore_item_title, discount.name),
+            message = null,
+            confirmText = stringResource(R.string.restore),
+            onConfirm = { reason ->
+                viewModel.restore(discount, reason)
+                restoringId = null
+            },
+            onDismiss = { restoringId = null }
         )
     }
 }

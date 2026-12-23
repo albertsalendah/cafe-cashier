@@ -41,6 +41,8 @@ import com.albertsalendah.cafecashier.ui.order.CartActionResult
 import com.albertsalendah.cafecashier.ui.order.WaitingCartService
 import com.albertsalendah.cafecashier.ui.order.messageRes
 import com.albertsalendah.cafecashier.ui.session.SessionHolder
+import com.albertsalendah.cafecashier.ui.users.PinGate
+import com.albertsalendah.cafecashier.ui.users.PinResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,6 +93,8 @@ class CloseBookViewModel(
     var counted by mutableStateOf<Long?>(null)
         private set
     var expected by mutableStateOf<Long?>(null)
+    // True when the expected cash starts from an earlier count of this book (Q12).
+    var expectedSinceCount by mutableStateOf(false)
         private set
     var tolerance by mutableStateOf(0L)
         private set
@@ -119,8 +123,7 @@ class CloseBookViewModel(
         private set
 
     // Wrong PINs typed on this screen; after a few, the same waiting times as the lock screen.
-    private var failedPins = 0
-    private var lastPinFailureAt = 0L
+    private val pinGate = PinGate()
 
     init {
         load()
@@ -191,7 +194,9 @@ class CloseBookViewModel(
         val current = book ?: return
         if (counted != null) return
         viewModelScope.launch {
-            expected = dao.expectedCash(current)
+            val info = dao.expectedForCount(current)
+            expected = info.expected
+            expectedSinceCount = info.sinceLastCount
             counted = typed
         }
     }
@@ -317,6 +322,7 @@ class CloseBookViewModel(
         val e = expected ?: return null
         return ReportCount(
             expected = e,
+            sinceLastCount = expectedSinceCount,
             counted = c,
             note = cleanCountNote,
             tolerance = tolerance,
@@ -334,11 +340,12 @@ class CloseBookViewModel(
         val user = session.currentAppUser()
         val (carried, cancelled) = splitBills(bills, decisions())
         pendingReview = dao.pendingSince(current.openedAt)
+        val moment = clock.moment()
         preview = buildClosingReport(
             book = current,
             aggregates = dao.aggregates(current),
-            closedAt = clock.now(),
-            closedBusinessDate = clock.today(),
+            closedAt = moment.millis,
+            closedBusinessDate = moment.day,
             closedBy = user?.name,
             closedByStaff = user?.role == UserRole.STAFF,
             unreviewed = if (user?.role == UserRole.STAFF) pendingReview else 0,
@@ -368,12 +375,6 @@ class CloseBookViewModel(
         val current = book ?: return
         val countedNow = counted ?: return
         if (step != CloseStep.REVIEW || busy) return
-        val wait = remainingLockoutMillis(failedPins, lastPinFailureAt, SystemClock.elapsedRealtime())
-        if (wait > 0) {
-            pinLockedSeconds = (wait + 999) / 1000
-            pinWrong = false
-            return
-        }
         pinLockedSeconds = 0
         busy = true
         viewModelScope.launch {
@@ -383,20 +384,25 @@ class CloseBookViewModel(
                     step = CloseStep.NOT_ALLOWED
                     return@launch
                 }
-                val ok = withContext(Dispatchers.Default) { verifySecret(pin, user.pinSalt, user.pinHash) }
-                if (!ok) {
-                    failedPins++
-                    lastPinFailureAt = SystemClock.elapsedRealtime()
-                    pinWrong = true
-                    return@launch
+                // The count of wrong tries is kept on the phone, shared with the lock screen (G4.5).
+                when (val gate = pinGate.check(user, pin)) {
+                    PinResult.Ok -> pinWrong = false
+                    PinResult.Wrong -> {
+                        pinWrong = true
+                        return@launch
+                    }
+                    is PinResult.Locked -> {
+                        pinLockedSeconds = gate.seconds
+                        pinWrong = false
+                        return@launch
+                    }
                 }
-                failedPins = 0
-                pinWrong = false
+                val moment = clock.awaitMoment()
                 val result = dao.closeBook(
                     ClosePlan(
                         bookId = current.id,
-                        closedAt = clock.now(),
-                        closedBusinessDate = clock.today(),
+                        closedAt = moment.millis,
+                        closedBusinessDate = moment.day,
                         who = user.toAuditWho(),
                         decisions = decisions(),
                         counted = countedNow,
@@ -412,6 +418,7 @@ class CloseBookViewModel(
                         step = CloseStep.DONE
                     }
                     CloseResult.NotOpen -> step = CloseStep.NOTHING_OPEN
+                    CloseResult.NotAllowed -> step = CloseStep.NOT_ALLOWED
                     is CloseResult.ReviewPending -> {
                         pendingReview = result.count
                         message = R.string.close_review_pending
@@ -420,7 +427,9 @@ class CloseBookViewModel(
                         // Most likely a sale or expense changed the expected cash while the count was being
                         // checked: show the figures of this moment on the count step.
                         message = R.string.close_count_invalid
-                        expected = dao.expectedCash(current)
+                        val info = dao.expectedForCount(current)
+                        expected = info.expected
+                        expectedSinceCount = info.sinceLastCount
                         step = CloseStep.COUNT
                     }
                     CloseResult.BillsChanged -> {

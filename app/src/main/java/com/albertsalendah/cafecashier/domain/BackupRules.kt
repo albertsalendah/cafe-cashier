@@ -79,13 +79,22 @@ enum class BackupCheck {
  * manifest's own schema number, because the database file is what actually gets restored.
  * An older backup is fine as long as Room can upgrade it with its migrations, which is from
  * [OLDEST_RESTORABLE_SCHEMA] on; anything older is refused.
+ * [sameLayout] says whether the database inside has the very layout this app expects (Room's identity hash
+ * matches). A backup with the same version number but another layout comes from a test build whose schema was
+ * edited in place: Room would refuse to open it, so it is refused here, before anything is replaced (G5.2).
  */
-fun checkBackup(manifest: BackupManifest?, databaseVersion: Int, currentSchemaVersion: Int): BackupCheck {
+fun checkBackup(
+    manifest: BackupManifest?,
+    databaseVersion: Int,
+    currentSchemaVersion: Int,
+    sameLayout: Boolean = true
+): BackupCheck {
     if (manifest == null) return BackupCheck.NOT_A_BACKUP
     if (manifest.formatVersion > BACKUP_FORMAT_VERSION) return BackupCheck.MADE_BY_NEWER_APP
     if (manifest.formatVersion < 1 || databaseVersion <= 0) return BackupCheck.NOT_A_BACKUP
     if (databaseVersion > currentSchemaVersion) return BackupCheck.MADE_BY_NEWER_APP
     if (databaseVersion < OLDEST_RESTORABLE_SCHEMA) return BackupCheck.MADE_BY_OLD_APP
+    if (databaseVersion == currentSchemaVersion && !sameLayout) return BackupCheck.MADE_BY_OLD_APP
     return BackupCheck.OK
 }
 

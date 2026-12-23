@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Perbaikan Kelompok D: catatan perubahan mencakup menu, setiap perubahan pada yang sudah ada disertai alasan. -->
+    <string name="restore_item_title">Tampilkan lagi \"%1$s\"?</string>
+    <string name="audit_action_menu_created">Item menu ditambahkan</string>
+    <string name="audit_action_menu_changed">Item menu diubah</string>
+    <string name="audit_action_menu_hidden">Item menu disembunyikan</string>
+    <string name="audit_action_menu_restored">Item menu ditampilkan lagi</string>
+    <string name="audit_action_menu_deleted">Item menu dihapus</string>
+    <string name="audit_action_cart_lost">Keranjang tunggu dihapus (tidak bisa dipulihkan)</string>
+    <string name="audit_field_price">Harga</string>
+    <string name="audit_field_category">Kategori</string>
+    <string name="audit_field_discount_start">Diskon mulai</string>
+    <string name="audit_field_discount_end">Diskon berakhir</string>
+    <string name="audit_peer_review_hint">Dibuat oleh Admin lain. Anda masih bisa menyetujui atau menolaknya satu kali.</string>
+</resources>

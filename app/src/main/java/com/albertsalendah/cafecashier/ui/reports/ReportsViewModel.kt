@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.ReportDisplayStore
 import com.albertsalendah.cafecashier.data.db.ReportDao
+import com.albertsalendah.cafecashier.data.db.NotAllowedException
 import com.albertsalendah.cafecashier.data.db.SettingsDao
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import com.albertsalendah.cafecashier.domain.CsvLabels
 import com.albertsalendah.cafecashier.domain.EpochDayRange
 import com.albertsalendah.cafecashier.domain.RangePreset
@@ -53,7 +55,8 @@ class ReportsViewModel(
     private val reportDao: ReportDao,
     settingsDao: SettingsDao,
     private val businessClock: BusinessClock,
-    private val displayStore: ReportDisplayStore
+    private val displayStore: ReportDisplayStore,
+    private val session: SessionHolder
 ) : ViewModel() {
 
     private val _preset = MutableStateFlow(RangePreset.TODAY)
@@ -106,6 +109,7 @@ class ReportsViewModel(
      * were made, from the start of the first business day to the end of the last one.
      */
     suspend fun csvText(kind: CsvKind, range: EpochDayRange, labels: CsvLabels): String {
+        if (!mayExport()) throw NotAllowedException()
         val zone = businessClock.zone
         val hour = businessClock.newDayHour.value
         val fromMillis = dayRangeMillis(range.fromDay, zone, hour).fromMillis
@@ -131,6 +135,9 @@ class ReportsViewModel(
             CsvKind.AUDIT -> auditCsv(reportDao.auditForExport(fromMillis, toMillis), books, zone, labels)
         }
     }
+
+    /** Whether the signed-in person is an Admin right now. Every file made here asks this first (Q40). */
+    suspend fun mayExport(): Boolean = session.requireAdmin() != null
 
     fun today(): Long = businessClock.today()
 

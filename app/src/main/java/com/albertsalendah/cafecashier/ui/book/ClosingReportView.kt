@@ -200,7 +200,10 @@ private fun RefundsBlock(refunds: ReportRefunds, netAfterRefunds: Long) {
 private fun CountSummary(count: ReportCount) {
     HorizontalDivider()
     Text(stringResource(R.string.close_count_summary_title), style = MaterialTheme.typography.titleSmall)
-    WrapRow(stringResource(R.string.closing_expected), formatRupiah(count.expected))
+    WrapRow(
+        stringResource(if (count.sinceLastCount) R.string.closing_expected_since_count else R.string.closing_expected),
+        formatRupiah(count.expected)
+    )
     WrapRow(stringResource(R.string.close_counted), formatRupiah(count.counted))
     WrapRow(stringResource(R.string.close_difference), signedAmountText(count.difference))
     count.note?.let { SmallNote(stringResource(R.string.close_count_note_shown, it)) }

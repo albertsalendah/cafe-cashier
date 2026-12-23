@@ -185,9 +185,12 @@ class UserAccessViewModel(
      */
     fun onSave(pin: String?, pinAgain: String?, adminPin: String? = null) {
         if (busy || !loaded) return
+        // Busy from the first tap, before any check, so a second tap does nothing (G2.3).
+        busy = true
         adminPinWrong = false
         adminPinLockedSeconds = 0
         viewModelScope.launch {
+          try {
             val users = summaries()
             val error = checkUserForm(
                 name, role,
@@ -228,7 +231,6 @@ class UserAccessViewModel(
                     reasonMissing = true
                     return@launch
                 }
-                busy = true
                 val (hash, salt) = hashed(pin.orEmpty())
                 val newUser = AppUser(
                     name = cleanName, role = role, pinHash = hash, pinSalt = salt, createdAt = now
@@ -256,7 +258,6 @@ class UserAccessViewModel(
                         }
                     }
                 }
-                busy = true
                 var updated = fresh.copy(name = cleanName, role = role).withPermissions(permissions)
                 val entries = userChangeEntries(now, who, fresh.id, change, reasonText).toMutableList()
                 if (pin != null) {
@@ -266,15 +267,19 @@ class UserAccessViewModel(
                 }
                 audit.changeUser(updated, entries)
             }
-            busy = false
             finished = true
+          } finally {
+            busy = false
+          }
         }
     }
 
     fun onSetActive(active: Boolean) {
         val user = existing ?: return
         if (busy) return
+        busy = true
         viewModelScope.launch {
+          try {
             val actor = session.currentAppUser()?.takeIf { it.role == UserRole.ADMIN } ?: return@launch
             val all = summaries()
             if (!active && !canDeactivate(all, user.id)) {
@@ -290,7 +295,6 @@ class UserAccessViewModel(
                 reasonMissing = true
                 return@launch
             }
-            busy = true
             val fresh = appUserDao.getById(user.id) ?: user
             val entries = userChangeEntries(
                 System.currentTimeMillis(), actor.toAuditWho(), fresh.id,
@@ -298,8 +302,10 @@ class UserAccessViewModel(
                 reasonText
             )
             audit.changeUser(fresh.copy(active = active), entries)
-            busy = false
             finished = true
+          } finally {
+            busy = false
+          }
         }
     }
 

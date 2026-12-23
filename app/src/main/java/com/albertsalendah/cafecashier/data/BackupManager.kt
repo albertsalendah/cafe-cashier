@@ -290,13 +290,17 @@ class BackupManager(
                 discardStaged()
                 return@withContext RestoreStage.NotABackup
             }
-            val databaseVersion = inspectStagedDatabase(File(staging, BACKUP_DATABASE_ENTRY))
-            if (databaseVersion == null) {
+            val staged = inspectStagedDatabase(File(staging, BACKUP_DATABASE_ENTRY))
+            if (staged == null) {
                 discardStaged()
                 return@withContext RestoreStage.NotABackup
             }
-            val current = database.openHelper.readableDatabase.version
-            when (checkBackup(manifest, databaseVersion, current)) {
+            val liveDb = database.openHelper.readableDatabase
+            val current = liveDb.version
+            // Same version number but another layout = a test build whose schema was edited in place (G5.2).
+            val liveHash = liveIdentityHash(liveDb)
+            val sameLayout = liveHash == null || staged.identityHash == liveHash
+            when (checkBackup(manifest, staged.version, current, sameLayout)) {
                 BackupCheck.OK -> RestoreStage.Ready(
                     manifest,
                     compareWithLiveData(File(staging, BACKUP_DATABASE_ENTRY), manifest.createdAtMillis)
@@ -479,7 +483,18 @@ class BackupManager(
 
     // Opens the staged copy (our own private file, never the live database) and returns its schema
     // version, or null if it is damaged or is not this app's database.
-    private fun inspectStagedDatabase(file: File): Int? {
+    private class StagedDatabase(val version: Int, val identityHash: String?)
+
+    // Room's fingerprint of the layout this app expects (kept in its own table), or null if it cannot be read.
+    private fun liveIdentityHash(db: SupportSQLiteDatabase): String? = try {
+        db.query("SELECT identity_hash FROM room_master_table WHERE id = 42").use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun inspectStagedDatabase(file: File): StagedDatabase? {
         val db = try {
             SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE)
         } catch (e: SQLiteException) {
@@ -493,7 +508,12 @@ class BackupManager(
                 )
                 if (found != 1L) return null
             }
-            return db.version
+            val hash = try {
+                DatabaseUtils.stringForQuery(db, "SELECT identity_hash FROM room_master_table WHERE id = 42", null)
+            } catch (e: SQLiteException) {
+                null
+            }
+            return StagedDatabase(db.version, hash)
         } catch (e: SQLiteException) {
             return null
         } finally {

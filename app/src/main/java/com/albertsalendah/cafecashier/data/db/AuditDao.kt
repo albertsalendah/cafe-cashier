@@ -1,6 +1,7 @@
 package com.albertsalendah.cafecashier.data.db
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Transaction
@@ -61,6 +62,24 @@ interface AuditDao {
     @Query("SELECT id, name FROM app_user WHERE id IN (:ids)")
     suspend fun userNames(ids: List<Long>): List<UserNameRef>
 
+    // The names of what a menu or preset entry is about (G2.10). An add-on that was deleted has none left: its
+    // delete entry carries the name.
+    @Query("SELECT id, name FROM product WHERE id IN (:ids)")
+    suspend fun productNames(ids: List<Long>): List<UserNameRef>
+
+    @Query("SELECT id, name FROM category WHERE id IN (:ids)")
+    suspend fun categoryNames(ids: List<Long>): List<UserNameRef>
+
+    @Query("SELECT id, name FROM add_on_option WHERE id IN (:ids)")
+    suspend fun addOnNames(ids: List<Long>): List<UserNameRef>
+
+    @Query("SELECT id, name FROM order_discount WHERE id IN (:ids)")
+    suspend fun discountNames(ids: List<Long>): List<UserNameRef>
+
+    // Which of these people are Admins (an Admin's own entries can be reviewed by another Admin, G2.6).
+    @Query("SELECT id FROM app_user WHERE role = 'ADMIN' AND id IN (:ids)")
+    suspend fun adminIds(ids: List<Long>): List<Long>
+
     @Query("SELECT id, name, categoryName, photoPath, negativeCash FROM expense WHERE id IN (:ids)")
     suspend fun expenseRefs(ids: List<Long>): List<ExpenseRef>
 
@@ -81,6 +100,23 @@ interface AuditDao {
             "reviewerName = :reviewerName, reviewNote = :note WHERE id = :id AND status = 'PENDING'"
     )
     suspend fun review(
+        id: Long,
+        status: ReviewStatus,
+        at: Long,
+        reviewerId: Long?,
+        reviewerName: String?,
+        note: String?
+    ): Int
+
+    // An Admin's own change is logged ("Logged", no waiting state). Another Admin may still approve or reject it
+    // once (G2.6): only a "Logged" entry made by a different Admin, never the Admin's own entry.
+    @Query(
+        "UPDATE audit_entry SET status = :status, reviewedAt = :at, reviewerId = :reviewerId, " +
+            "reviewerName = :reviewerName, reviewNote = :note WHERE id = :id AND status = 'NONE' " +
+            "AND actorId IS NOT NULL AND actorId != :reviewerId " +
+            "AND actorId IN (SELECT id FROM app_user WHERE role = 'ADMIN')"
+    )
+    suspend fun reviewPeer(
         id: Long,
         status: ReviewStatus,
         at: Long,
@@ -154,6 +190,74 @@ abstract class AuditedWriteDao {
     @Transaction
     open suspend fun changeDiscount(discount: OrderDiscount, entries: List<AuditEntry>) {
         updateDiscount(discount)
+        entries.forEach { insertAudit(it) }
+    }
+
+    // ---- the menu (G2.10): every change is saved together with its log rows, all or nothing ----
+
+    @Insert
+    abstract suspend fun insertCategory(category: Category): Long
+
+    @Update
+    abstract suspend fun updateCategory(category: Category)
+
+    @Insert
+    abstract suspend fun insertProduct(product: Product): Long
+
+    @Update
+    abstract suspend fun updateProduct(product: Product)
+
+    @Insert
+    abstract suspend fun insertAddOn(option: AddOnOption): Long
+
+    @Update
+    abstract suspend fun updateAddOn(option: AddOnOption)
+
+    @Delete
+    abstract suspend fun deleteAddOn(option: AddOnOption)
+
+    @Transaction
+    open suspend fun addCategory(category: Category, entriesFor: (Category) -> List<AuditEntry>): Long {
+        val id = insertCategory(category.copy(id = 0))
+        entriesFor(category.copy(id = id)).forEach { insertAudit(it) }
+        return id
+    }
+
+    @Transaction
+    open suspend fun changeCategory(category: Category, entries: List<AuditEntry>) {
+        updateCategory(category)
+        entries.forEach { insertAudit(it) }
+    }
+
+    @Transaction
+    open suspend fun addProduct(product: Product, entriesFor: (Product) -> List<AuditEntry>): Long {
+        val id = insertProduct(product.copy(id = 0))
+        entriesFor(product.copy(id = id)).forEach { insertAudit(it) }
+        return id
+    }
+
+    @Transaction
+    open suspend fun changeProduct(product: Product, entries: List<AuditEntry>) {
+        updateProduct(product)
+        entries.forEach { insertAudit(it) }
+    }
+
+    @Transaction
+    open suspend fun addAddOn(option: AddOnOption, entriesFor: (AddOnOption) -> List<AuditEntry>): Long {
+        val id = insertAddOn(option.copy(id = 0))
+        entriesFor(option.copy(id = id)).forEach { insertAudit(it) }
+        return id
+    }
+
+    @Transaction
+    open suspend fun changeAddOn(option: AddOnOption, entries: List<AuditEntry>) {
+        updateAddOn(option)
+        entries.forEach { insertAudit(it) }
+    }
+
+    @Transaction
+    open suspend fun removeAddOn(option: AddOnOption, entries: List<AuditEntry>) {
+        deleteAddOn(option)
         entries.forEach { insertAudit(it) }
     }
 }

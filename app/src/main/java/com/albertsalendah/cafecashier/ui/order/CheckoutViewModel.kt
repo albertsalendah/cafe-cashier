@@ -23,6 +23,7 @@ import com.albertsalendah.cafecashier.domain.PricingSettings
 import com.albertsalendah.cafecashier.domain.SaleAmounts
 import com.albertsalendah.cafecashier.domain.UserRole
 import com.albertsalendah.cafecashier.domain.buildSale
+import com.albertsalendah.cafecashier.domain.openBookAgeDays
 import com.albertsalendah.cafecashier.domain.cleanAuditNote
 import com.albertsalendah.cafecashier.domain.calculateSale
 import com.albertsalendah.cafecashier.domain.discountWithinCap
@@ -163,7 +164,7 @@ class CheckoutViewModel(
     fun checkAloneCount() {
         viewModelScope.launch {
             val book = bookDao.getOpenBook() ?: return@launch
-            countInput.reveal(bookDao.expectedCash(book), bookDao.countTolerance() ?: 0L)
+            countInput.reveal(bookDao.expectedSinceLastCount(book), bookDao.countTolerance() ?: 0L)
         }
     }
 
@@ -190,7 +191,7 @@ class CheckoutViewModel(
                     HandoverSaveResult.NOT_NEEDED, HandoverSaveResult.NO_OPEN_BOOK -> refreshHandover()
                     HandoverSaveResult.NOTE_REQUIRED -> {
                         _messages.tryEmit(R.string.close_count_invalid)
-                        bookDao.getOpenBook()?.let { countInput.updateExpected(bookDao.expectedCash(it)) }
+                        bookDao.getOpenBook()?.let { countInput.updateExpected(bookDao.expectedSinceLastCount(it)) }
                     }
                     HandoverSaveResult.NOT_ALLOWED, HandoverSaveResult.BAD_COUNT ->
                         _messages.tryEmit(R.string.handover_save_failed)
@@ -247,6 +248,19 @@ class CheckoutViewModel(
     // An empty field counts as 0 (so a total of 0, e.g. a 100% discount, can still be confirmed).
     fun cashAmount(text: String): Long = text.toLongOrNull() ?: 0L
 
+    // Q18: the book is still open from an earlier date and nobody has acknowledged it today. Returns the date the
+    // book was opened on (to show), or null when no acknowledgement is needed.
+    suspend fun dateAckNeeded(): Long? {
+        val book = bookDao.getOpenBook() ?: return null
+        val today = businessClock.today()
+        if (openBookAgeDays(book.openedBusinessDate, today) < 1 || NewDateAck.ackedDay == today) return null
+        return book.openedBusinessDate
+    }
+
+    fun acknowledgeDate() {
+        NewDateAck.ackedDay = businessClock.today()
+    }
+
     // Pay in cash: saves the order (a new sale, or the opened bill) as PAID in one transaction.
     // Guarded so a double tap can't pay twice. On success the draft is cleared and the state
     // becomes Paid; on failure nothing was saved and the cashier can try again.
@@ -266,8 +280,15 @@ class CheckoutViewModel(
                 // Read straight from the database, not from the screen's state, and check again who is
                 // signed in right now and what they may give.
                 val user = session.currentAppUser()
+                // Nobody signed in (locked, or deactivated meanwhile): nothing is saved, so no sale ever has
+                // no name on it (G1.1).
+                if (user == null) {
+                    _messages.tryEmit(R.string.not_signed_in)
+                    _payState.value = PayState.Editing
+                    return@launch
+                }
                 // The handover is checked again at the moment of payment (something may have changed).
-                if (user != null && bookDao.handoverNeedFor(user.id) !is HandoverNeed.None) {
+                if (bookDao.handoverNeedFor(user.id) !is HandoverNeed.None) {
                     refreshHandover()
                     _payState.value = PayState.Editing
                     return@launch
@@ -302,18 +323,20 @@ class CheckoutViewModel(
                     _payState.value = PayState.Editing
                     return@launch
                 }
+                // The time and the business date come from one instant (G0.2).
+                val moment = businessClock.awaitMoment()
                 val built = buildSale(
                     draft = current,
                     amounts = finalAmounts,
                     pricing = pricing,
                     pricingVersion = s.pricingVersion,
                     discount = discount,
-                    now = businessClock.now(),
+                    now = moment.millis,
                     cashReceived = cash,
-                    by = user?.toActor(),
-                    discountByStaff = user?.role == UserRole.STAFF
+                    by = user.toActor(),
+                    discountByStaff = user.role == UserRole.STAFF
                 )
-                val id = saleWriteDao.saveSale(built.sale, built.items, businessClock.today(), user?.id, built.options)
+                val id = saleWriteDao.saveSale(built.sale, built.items, moment.day, user.id, built.options)
                 if (id == null) {
                     _messages.tryEmit(R.string.bill_not_open)
                     _payState.value = PayState.Editing

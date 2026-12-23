@@ -38,6 +38,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.albertsalendah.cafecashier.R
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.cleanAmountDigits
+import com.albertsalendah.cafecashier.domain.cleanAuditNote
+import com.albertsalendah.cafecashier.ui.components.ReasonDialog
+import com.albertsalendah.cafecashier.ui.components.ReasonField
 import com.albertsalendah.cafecashier.ui.components.ThousandsVisualTransformation
 import com.albertsalendah.cafecashier.ui.formatRupiah
 
@@ -152,8 +155,10 @@ fun AddOnListScreen() {
             title = stringResource(R.string.edit_add_on),
             initialName = option.name,
             initialPrice = option.price,
-            onSave = { name, price ->
-                viewModel.update(option, name, price)
+            onSave = { _, _ -> editingId = null },
+            requireReason = true,
+            onSaveWithReason = { name, price, reason ->
+                viewModel.update(option, name, price, reason)
                 editingId = null
             },
             onDismiss = { editingId = null },
@@ -168,19 +173,15 @@ fun AddOnListScreen() {
 
     // A real delete (there is no hide for add-ons), so confirm first and say what is not affected.
     addOnList?.firstOrNull { it.id == deletingId }?.let { option ->
-        AlertDialog(
-            onDismissRequest = { deletingId = null },
-            title = { Text(stringResource(R.string.delete_item_title, option.name)) },
-            text = { Text(stringResource(R.string.delete_add_on_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.delete(option)
-                    deletingId = null
-                }) { Text(stringResource(R.string.delete)) }
+        ReasonDialog(
+            title = stringResource(R.string.delete_item_title, option.name),
+            message = stringResource(R.string.delete_add_on_message),
+            confirmText = stringResource(R.string.delete),
+            onConfirm = { reason ->
+                viewModel.delete(option, reason)
+                deletingId = null
             },
-            dismissButton = {
-                TextButton(onClick = { deletingId = null }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { deletingId = null }
         )
     }
 }
@@ -194,10 +195,16 @@ private fun AddOnDialog(
     initialPrice: Long,
     onSave: (name: String, price: Long) -> Unit,
     onDismiss: () -> Unit,
-    extra: (@Composable () -> Unit)? = null
+    extra: (@Composable () -> Unit)? = null,
+    requireReason: Boolean = false,
+    onSaveWithReason: ((name: String, price: Long, reason: String) -> Unit)? = null
 ) {
     var name by rememberSaveable { mutableStateOf(initialName) }
     var priceText by rememberSaveable { mutableStateOf(if (initialPrice > 0) initialPrice.toString() else "") }
+    var reason by rememberSaveable { mutableStateOf("") }
+    // Changing an existing option (its name or price) needs the reason, saved in the change log (G2.10).
+    val changed = requireReason && (name.trim() != initialName || (priceText.toLongOrNull() ?: 0L) != initialPrice)
+    val reasonOk = !changed || cleanAuditNote(reason) != null
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -220,13 +227,17 @@ private fun AddOnDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     visualTransformation = ThousandsVisualTransformation
                 )
+                if (changed) ReasonField(reason, { reason = it })
                 extra?.invoke()
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(name, priceText.toLongOrNull() ?: 0L) },
-                enabled = name.isNotBlank()
+                onClick = {
+                    val price = priceText.toLongOrNull() ?: 0L
+                    if (requireReason && onSaveWithReason != null) onSaveWithReason(name, price, reason) else onSave(name, price)
+                },
+                enabled = name.isNotBlank() && reasonOk
             ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = {

@@ -7,7 +7,16 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.BusinessClock
+import com.albertsalendah.cafecashier.domain.MAX_AUDIT_NOTE_LENGTH
+import com.albertsalendah.cafecashier.domain.cleanAuditNote
+import com.albertsalendah.cafecashier.domain.productChangeEntries
+import com.albertsalendah.cafecashier.domain.productCreatedEntry
+import com.albertsalendah.cafecashier.domain.productHiddenEntry
+import com.albertsalendah.cafecashier.domain.productNeedsNote
+import com.albertsalendah.cafecashier.domain.toAuditWho
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
 import com.albertsalendah.cafecashier.data.ProductImageStore
+import com.albertsalendah.cafecashier.data.db.AuditedWriteDao
 import com.albertsalendah.cafecashier.data.db.Category
 import com.albertsalendah.cafecashier.data.db.CategoryDao
 import com.albertsalendah.cafecashier.data.db.Product
@@ -36,11 +45,13 @@ sealed interface DiscountDateWarning {
 // because it needs the id (the shared AppViewModelFactory has no arguments).
 class ProductEditViewModel(
     private val productDao: ProductDao,
-    categoryDao: CategoryDao,
+    private val categoryDao: CategoryDao,
     private val productId: Long?,
     initialCategoryId: Long?,
     private val imageStore: ProductImageStore,
-    private val businessClock: BusinessClock
+    private val businessClock: BusinessClock,
+    private val session: SessionHolder,
+    private val audit: AuditedWriteDao
 ) : ViewModel() {
 
     // Today's business date (design D8), updated if it changes while the screen is open (#31).
@@ -141,8 +152,34 @@ class ProductEditViewModel(
     val nameTaken: Boolean
         get() = name.isNotBlank() && isMenuNameTaken(name, visibleNames, exceptId = productId)
 
+    // The reason for a change of an existing product (G2.10): needed when something logged differs from what is
+    // saved (name, category, price, discount and its dates). A new product only needs to be logged.
+    var reason by mutableStateOf("")
+        private set
+
+    fun onReasonChange(value: String) {
+        if (value.length <= MAX_AUDIT_NOTE_LENGTH) reason = value
+    }
+
+    val needsReason: Boolean
+        get() {
+            val before = original ?: return false
+            val percent = discountPercent
+            val after = before.copy(
+                categoryId = categoryId ?: before.categoryId,
+                name = cleanMenuName(name) ?: name.trim(),
+                price = price ?: before.price,
+                discountPercent = percent,
+                discountStartDay = if (percent > 0) discountStartDay else null,
+                discountEndDay = if (percent > 0) discountEndDay else null
+            )
+            return productNeedsNote(before, after)
+        }
+
+    val reasonMissing: Boolean get() = needsReason && cleanAuditNote(reason) == null
+
     val canSave: Boolean
-        get() = name.isNotBlank() && !nameTaken && (price ?: 0L) > 0L && categoryId != null &&
+        get() = !reasonMissing && name.isNotBlank() && !nameTaken && (price ?: 0L) > 0L && categoryId != null &&
             !datesInvalid && !importing
 
     init {
@@ -255,15 +292,26 @@ class ProductEditViewModel(
 
         val cleanName = cleanMenuName(name) ?: return
         viewModelScope.launch {
+            // Only an Admin may change the menu, checked now (the screen only hides the button).
+            if (session.requireAdmin() == null) {
+                busy = false
+                return@launch
+            }
             // Checked again against the database (H4), not only in the form.
             val visible = productDao.getAllActive().map { MenuName(it.id, it.name) }
             if (isMenuNameTaken(cleanName, visible, exceptId = productId)) {
                 busy = false
                 return@launch
             }
+            val admin = session.requireAdmin()
+            if (admin == null) {
+                busy = false
+                return@launch
+            }
+            val who = admin.toAuditWho()
             val existing = original
             if (existing == null) {
-                productDao.insert(
+                audit.addProduct(
                     Product(
                         categoryId = category,
                         name = cleanName,
@@ -274,23 +322,32 @@ class ProductEditViewModel(
                         discountEndDay = end,
                         imagePath = imageName
                     )
-                )
+                ) { saved -> listOf(productCreatedEntry(System.currentTimeMillis(), who, saved)) }
             } else {
                 // A product moved to another category goes to the end of that category's manual order (#25).
                 val order = if (category == existing.categoryId) existing.sortOrder
                 else nextSortOrder(productDao.maxSortOrder(category))
-                productDao.update(
-                    existing.copy(
-                        categoryId = category,
-                        name = cleanName,
-                        sortOrder = order,
-                        price = priceValue,
-                        discountPercent = percent,
-                        discountStartDay = start,
-                        discountEndDay = end,
-                        imagePath = imageName
-                    )
+                val updated = existing.copy(
+                    categoryId = category,
+                    name = cleanName,
+                    sortOrder = order,
+                    price = priceValue,
+                    discountPercent = percent,
+                    discountStartDay = start,
+                    discountEndDay = end,
+                    imagePath = imageName
                 )
+                val names = listOf(existing.categoryId, category).distinct()
+                    .mapNotNull { id -> categoryDao.getById(id)?.let { id to it.name } }.toMap()
+                val entries = productChangeEntries(
+                    System.currentTimeMillis(), who, existing, updated, names, cleanAuditNote(reason)
+                )
+                // A change that is logged needs its reason (checked again here, not only in the form).
+                if (entries.isNotEmpty() && cleanAuditNote(reason) == null) {
+                    busy = false
+                    return@launch
+                }
+                audit.changeProduct(updated, entries)
             }
             // The photo is now permanent. Delete the old file if it was replaced or removed, and any
             // photo picked along the way that is not the final one.
@@ -304,12 +361,21 @@ class ProductEditViewModel(
     }
 
     // Products are never deleted; hiding sets archived = true.
-    fun hide(onDone: () -> Unit) {
+    fun hide(note: String, onDone: () -> Unit) {
         val existing = original ?: return
+        val reason = cleanAuditNote(note) ?: return
         if (busy) return
         busy = true
         viewModelScope.launch {
-            productDao.update(existing.copy(archived = true))
+            val admin = session.requireAdmin()
+            if (admin == null) {
+                busy = false
+                return@launch
+            }
+            audit.changeProduct(
+                existing.copy(archived = true),
+                listOf(productHiddenEntry(System.currentTimeMillis(), admin.toAuditWho(), existing, true, reason))
+            )
             onDone()
         }
     }

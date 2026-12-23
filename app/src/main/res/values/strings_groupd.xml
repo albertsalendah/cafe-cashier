@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fix pass, Group D: the change log covers the menu, every change of something that exists has a reason. -->
+    <string name="restore_item_title">Bring back \"%1$s\"?</string>
+    <string name="audit_action_menu_created">Menu item added</string>
+    <string name="audit_action_menu_changed">Menu item changed</string>
+    <string name="audit_action_menu_hidden">Menu item hidden</string>
+    <string name="audit_action_menu_restored">Menu item brought back</string>
+    <string name="audit_action_menu_deleted">Menu item deleted</string>
+    <string name="audit_action_cart_lost">Waiting cart removed (it could not be restored)</string>
+    <string name="audit_field_price">Price</string>
+    <string name="audit_field_category">Category</string>
+    <string name="audit_field_discount_start">Discount starts</string>
+    <string name="audit_field_discount_end">Discount ends</string>
+    <string name="audit_peer_review_hint">Made by another Admin. You can still approve or reject it once.</string>
+</resources>

@@ -60,14 +60,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val settingsDao = (application as CafeCashierApp).database.settingsDao()
+        val businessClock = (application as CafeCashierApp).businessClock
         setContent {
             // Wait for the first read of the settings so the app doesn't flash the wrong colours.
             // A saved accent colour applies at once, everywhere.
             val accent by remember { settingsDao.observe().map { AccentState(it?.accentColor) } }
                 .collectAsStateWithLifecycle(initialValue = null)
+            // Also wait for the new-day hour, so no screen ever works out "today" with the default hour (G0.1).
+            val clockReady by businessClock.isLoaded.collectAsStateWithLifecycle()
             accent?.let { state ->
-                CafeCashierTheme(accentColor = state.argb) {
-                    AppGate()
+                if (clockReady) {
+                    CafeCashierTheme(accentColor = state.argb) {
+                        AppGate()
+                    }
                 }
             }
         }

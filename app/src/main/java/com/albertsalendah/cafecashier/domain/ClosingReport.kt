@@ -146,7 +146,9 @@ data class ReportCount(
     val note: String? = null,
     val tolerance: Long = 0,
     val takenOut: Long = 0,
-    val leftInDrawer: Long
+    val leftInDrawer: Long,
+    // True when [expected] starts from an earlier count of the same book (Q12); a report frozen before has false.
+    val sinceLastCount: Boolean = false
 ) {
     val difference: Long get() = counted - expected
 }

@@ -50,6 +50,12 @@ object AuditAction {
     const val CORRECTION_ADDED = "CORRECTION_ADDED"
     const val REFUND_ISSUED = "REFUND_ISSUED"
     const val CART_DISCARDED = "CART_DISCARDED"
+    const val CART_LOST = "CART_LOST"
+    const val MENU_CREATED = "MENU_CREATED"
+    const val MENU_CHANGED = "MENU_CHANGED"
+    const val MENU_HIDDEN = "MENU_HIDDEN"
+    const val MENU_RESTORED = "MENU_RESTORED"
+    const val MENU_DELETED = "MENU_DELETED"
 }
 
 /** What an entry is about (with [AuditEntry.targetId]). */
@@ -62,6 +68,9 @@ object AuditTarget {
     const val EXPENSE = "expense"
     const val CASH = "cash"
     const val CORRECTION = "correction"
+    const val CATEGORY = "category"
+    const val PRODUCT = "product"
+    const val ADD_ON = "addon"
 }
 
 /** Stable codes for the thing that changed ([AuditEntry.field]). */
@@ -92,8 +101,14 @@ object AuditField {
     const val IDLE_LOCK_MINUTES = "idleLockMinutes"
     const val BACKUP_MADE_AT = "backupMadeAt"       // the time a restored backup was made (epoch millis)
 
-    // A discount preset (Phase 3)
+    // A discount preset (Phase 3); also a product's own discount
     const val DISCOUNT_PERCENT = "discountPercent"
+
+    // A menu item (G2.10): the price of a product or add-on, the category of a product, its discount dates
+    const val PRICE = "price"
+    const val CATEGORY = "category"
+    const val DISCOUNT_START = "discountStart"      // an epoch day
+    const val DISCOUNT_END = "discountEnd"          // an epoch day
 
     // A sale
     const val ORDER_DISCOUNT = "orderDiscount"
@@ -219,9 +234,9 @@ data class UserChange(
     val activeChanged: Boolean?,        // the new active state when it changed, otherwise null
     val permissions: List<FieldChange>
 ) {
-    /** A note is required for switch/cap changes, a role change and deactivate/reactivate (findings §2, §3). */
-    val needsNote: Boolean get() = role != null || activeChanged != null || permissions.isNotEmpty()
-    val isEmpty: Boolean get() = renamed == null && !needsNote
+    /** A note is required for a rename, switch/cap changes, a role change and deactivate/reactivate (findings §2, §3; G2.2). */
+    val needsNote: Boolean get() = renamed != null || role != null || activeChanged != null || permissions.isNotEmpty()
+    val isEmpty: Boolean get() = !needsNote
 }
 
 fun userChange(old: AppUser, newName: String, newRole: UserRole, newPermissions: StaffPermissions): UserChange =
@@ -236,7 +251,7 @@ fun userChange(old: AppUser, newName: String, newRole: UserRole, newPermissions:
 fun userChangeEntries(at: Long, who: AuditWho?, userId: Long, change: UserChange, note: String?): List<AuditEntry> =
     buildList {
         change.renamed?.let {
-            add(auditEntry(at, who, AuditAction.USER_RENAMED, AuditTarget.USER, userId, it.field, it.old, it.new))
+            add(auditEntry(at, who, AuditAction.USER_RENAMED, AuditTarget.USER, userId, it.field, it.old, it.new, note))
         }
         change.role?.let {
             add(auditEntry(at, who, AuditAction.USER_ROLE_CHANGED, AuditTarget.USER, userId, it.field, it.old, it.new, note))
@@ -315,9 +330,10 @@ fun settingsChanges(old: Settings, new: Settings): List<FieldChange> = buildList
     change(AuditField.IDLE_LOCK_MINUTES, old.idleLockMinutes, new.idleLockMinutes)
 }
 
-fun settingsEntries(at: Long, who: AuditWho?, changes: List<FieldChange>): List<AuditEntry> =
+/** One row per changed setting; each carries the reason note the Admin typed (G2.2). */
+fun settingsEntries(at: Long, who: AuditWho?, changes: List<FieldChange>, note: String? = null): List<AuditEntry> =
     changes.map {
-        auditEntry(at, who, AuditAction.SETTING_CHANGED, AuditTarget.SETTINGS, null, it.field, it.old, it.new)
+        auditEntry(at, who, AuditAction.SETTING_CHANGED, AuditTarget.SETTINGS, null, it.field, it.old, it.new, note)
     }
 
 // ---- sales ----
@@ -431,6 +447,17 @@ fun cartDiscardedEntry(at: Long, who: AuditWho?, ownerId: Long, itemCount: Int, 
     val othersCart = who?.id != null && who.id != ownerId
     return if (who?.role == UserRole.STAFF && othersCart) entry else entry.copy(status = ReviewStatus.NONE)
 }
+
+/**
+ * A waiting cart that could not be read back (it was saved by an older version of the app, or its bill is gone)
+ * was removed (G4.6, G7.2). Nobody did it, so there is no name; the entry is about the cart's owner and the
+ * value is how many lines it held.
+ */
+fun cartLostEntry(at: Long, ownerId: Long, lineCount: Int) =
+    auditEntry(
+        at, null, AuditAction.CART_LOST, AuditTarget.USER, ownerId,
+        field = AuditField.CART_ITEMS, newValue = lineCount.toString()
+    )
 
 // ---- review ----
 

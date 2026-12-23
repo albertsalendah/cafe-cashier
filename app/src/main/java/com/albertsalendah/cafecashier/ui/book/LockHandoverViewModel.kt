@@ -56,7 +56,7 @@ class LockHandoverViewModel(
                 finish()
                 return@launch
             }
-            input.reveal(dao.expectedCash(book), dao.countTolerance() ?: 0L)
+            input.reveal(dao.expectedSinceLastCount(book), dao.countTolerance() ?: 0L)
         }
     }
 
@@ -78,7 +78,7 @@ class LockHandoverViewModel(
                 HandoverSaveResult.NOTE_REQUIRED -> {
                     // The expected cash moved after the check: show the new figures, ask for a note.
                     message = R.string.close_count_invalid
-                    dao.getOpenBook()?.let { input.updateExpected(dao.expectedCash(it)) }
+                    dao.getOpenBook()?.let { input.updateExpected(dao.expectedSinceLastCount(it)) }
                 }
                 HandoverSaveResult.NOT_ALLOWED, HandoverSaveResult.BAD_COUNT -> message = R.string.handover_save_failed
             }

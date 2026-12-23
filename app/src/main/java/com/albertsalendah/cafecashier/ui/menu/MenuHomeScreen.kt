@@ -40,15 +40,13 @@ fun MenuHomeScreen(
     onOpenBackup: () -> Unit,
     onOpenStaffAccounts: () -> Unit,
     onOpenAuditLog: () -> Unit,
-    onOpenTodaysBook: () -> Unit
+    onOpenTodaysBook: () -> Unit,
+    // From MenuHomeViewModel (the Home screen holds it, so the Menu tab can show the badge too).
+    adminCount: Int,
+    waiting: Int
 ) {
-    // #16c: while only one active Admin exists, suggest a second one (a lost PIN plus a lost recovery code
-    // is otherwise unrecoverable). Starts at 2 so the banner never flashes while loading.
-    val dao = (LocalContext.current.applicationContext as CafeCashierApp).database.appUserDao()
-    val adminCount by remember(dao) { dao.observeActiveAdminCount() }.collectAsStateWithLifecycle(initialValue = 2)
-    // N3: changes waiting for the Admin's review, shown on the Audit log row.
-    val auditDao = (LocalContext.current.applicationContext as CafeCashierApp).database.auditDao()
-    val waiting by remember(auditDao) { auditDao.observePendingCount() }.collectAsStateWithLifecycle(initialValue = 0)
+    // #16c: while only one active Admin exists (adminCount), suggest a second one. N3: [waiting] changes wait
+    // for the Admin's review, shown on the Audit log row.
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),

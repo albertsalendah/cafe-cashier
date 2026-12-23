@@ -3,6 +3,11 @@ package com.albertsalendah.cafecashier.ui.menu.product
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.BusinessClock
+import com.albertsalendah.cafecashier.domain.cleanAuditNote
+import com.albertsalendah.cafecashier.domain.productHiddenEntry
+import com.albertsalendah.cafecashier.domain.toAuditWho
+import com.albertsalendah.cafecashier.ui.session.SessionHolder
+import com.albertsalendah.cafecashier.data.db.AuditedWriteDao
 import com.albertsalendah.cafecashier.data.db.Category
 import com.albertsalendah.cafecashier.data.db.CategoryDao
 import com.albertsalendah.cafecashier.data.db.Product
@@ -28,7 +33,9 @@ enum class ProductMessage { RestoreNameTaken }
 class ProductListViewModel(
     categoryDao: CategoryDao,
     private val productDao: ProductDao,
-    businessClock: BusinessClock
+    businessClock: BusinessClock,
+    private val session: SessionHolder,
+    private val audit: AuditedWriteDao
 ) : ViewModel() {
 
     // Today's business date (design D8), updated if it changes while the screen is open (#31).
@@ -82,14 +89,19 @@ class ProductListViewModel(
     // Bring a hidden product back. It moves from the hidden list to the active list by itself,
     // because both lists are live queries.
     // Unless a visible product has taken its name meanwhile (then rename one of them first, H4).
-    fun restore(product: Product) {
+    fun restore(product: Product, note: String) {
+        val reason = cleanAuditNote(note) ?: return
         viewModelScope.launch {
+            val who = session.requireAdmin()?.toAuditWho() ?: return@launch
             val visible = productDao.getAllActive().map { MenuName(it.id, it.name) }
             if (isMenuNameTaken(product.name, visible, exceptId = product.id)) {
                 _message.value = ProductMessage.RestoreNameTaken
                 return@launch
             }
-            productDao.update(product.copy(archived = false))
+            audit.changeProduct(
+                product.copy(archived = false),
+                listOf(productHiddenEntry(System.currentTimeMillis(), who, product, false, reason))
+            )
         }
     }
 
@@ -100,6 +112,7 @@ class ProductListViewModel(
         val order = movedOrder(shown.map { it.id }, product.id, up) ?: return
         val byId = shown.associateBy { it.id }
         viewModelScope.launch {
+            if (session.requireAdmin() == null) return@launch
             productDao.updateAll(order.mapIndexed { i, id -> byId.getValue(id).copy(sortOrder = i + 1) })
         }
     }

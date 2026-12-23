@@ -29,6 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,6 +59,7 @@ import com.albertsalendah.cafecashier.ui.book.BookState
 import com.albertsalendah.cafecashier.ui.book.BookViewModel
 import com.albertsalendah.cafecashier.ui.book.OpenBookDialog
 import com.albertsalendah.cafecashier.ui.components.ThousandsVisualTransformation
+import com.albertsalendah.cafecashier.ui.formatEpochDay
 import com.albertsalendah.cafecashier.ui.formatRupiah
 import com.albertsalendah.cafecashier.ui.theme.StatusColors
 
@@ -89,6 +92,8 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
     val snackbarHost = remember { SnackbarHostState() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // The date the open book was opened on, while the quick acknowledgement is asked (Q18).
+    var dateAckFor by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { snackbarHost.showSnackbar(context.getString(it)) }
     }
@@ -202,7 +207,16 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
                 }
 
                 Button(
-                    onClick = { if (noBook) showOpenBook = true else viewModel.pay() },
+                    onClick = {
+                        if (noBook) {
+                            showOpenBook = true
+                        } else {
+                            scope.launch {
+                                val openedOn = viewModel.dateAckNeeded()
+                                if (openedOn != null) dateAckFor = openedOn else viewModel.pay()
+                            }
+                        }
+                    },
                     // With no book the button opens one (if allowed); otherwise it is the payment button.
                     enabled = if (noBook) canOpenBook else canPay,
                     modifier = Modifier.fillMaxWidth()
@@ -219,6 +233,25 @@ fun CheckoutScreen(onBack: () -> Unit, onDone: () -> Unit) {
     }
 
     if (showOpenBook) OpenBookDialog(viewModel = bookViewModel, onDismiss = { showOpenBook = false })
+
+    // The book is still open from an earlier date: the first sale of this date asks once (Q18).
+    dateAckFor?.let { openedOn ->
+        AlertDialog(
+            onDismissRequest = { dateAckFor = null },
+            title = { Text(stringResource(R.string.new_date_ack_title)) },
+            text = { Text(stringResource(R.string.new_date_ack_message, formatEpochDay(openedOn))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.acknowledgeDate()
+                    dateAckFor = null
+                    viewModel.pay()
+                }) { Text(stringResource(R.string.new_date_ack_continue)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { dateAckFor = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
 }
 
 // Chips for "None" and every named order discount; one can be chosen, tapping it again clears it.

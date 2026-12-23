@@ -6,6 +6,7 @@ import com.albertsalendah.cafecashier.data.BusinessClock
 import com.albertsalendah.cafecashier.data.db.AuditedWriteDao
 import com.albertsalendah.cafecashier.data.db.OrderDiscount
 import com.albertsalendah.cafecashier.data.db.OrderDiscountDao
+import com.albertsalendah.cafecashier.domain.cleanAuditNote
 import com.albertsalendah.cafecashier.domain.cleanDiscountName
 import com.albertsalendah.cafecashier.domain.cleanDiscountPercent
 import com.albertsalendah.cafecashier.domain.discountChangeEntries
@@ -62,7 +63,7 @@ class OrderDiscountListViewModel(
         viewModelScope.launch {
             // Checked again against the database right before saving.
             if (isDiscountNameTaken(cleanName, dao.getAll())) return@launch
-            val who = session.currentAppUser()?.toAuditWho()
+            val who = session.requireAdmin()?.toAuditWho() ?: return@launch
             val now = clock.now()
             audit.addDiscount(OrderDiscount(name = cleanName, percent = cleanPercent)) { saved ->
                 listOf(discountCreatedEntry(now, who, saved))
@@ -70,41 +71,45 @@ class OrderDiscountListViewModel(
         }
     }
 
-    fun update(discount: OrderDiscount, name: String, percent: Int) {
+    // Changing a preset needs the reason note, which is logged with the change (G3.3).
+    fun update(discount: OrderDiscount, name: String, percent: Int, note: String) {
         val cleanName = cleanDiscountName(name) ?: return
         val cleanPercent = cleanDiscountPercent(percent) ?: return
+        val reason = cleanAuditNote(note) ?: return
         viewModelScope.launch {
             // A hidden preset is only checked against the visible ones, like when it is restored.
             if (isDiscountNameTaken(cleanName, dao.getAll(), exceptId = discount.id)) return@launch
-            val who = session.currentAppUser()?.toAuditWho()
-            val entries = discountChangeEntries(clock.now(), who, discount, cleanName, cleanPercent)
+            val who = session.requireAdmin()?.toAuditWho() ?: return@launch
+            val entries = discountChangeEntries(clock.now(), who, discount, cleanName, cleanPercent, reason)
             if (entries.isEmpty()) return@launch
             audit.changeDiscount(discount.copy(name = cleanName, percent = cleanPercent), entries)
         }
     }
 
     // Presets are never deleted: they are hidden from the checkout. Past sales keep their own copy.
-    fun archive(discount: OrderDiscount) {
+    fun archive(discount: OrderDiscount, note: String) {
+        val reason = cleanAuditNote(note) ?: return
         viewModelScope.launch {
-            val who = session.currentAppUser()?.toAuditWho()
+            val who = session.requireAdmin()?.toAuditWho() ?: return@launch
             audit.changeDiscount(
                 discount.copy(archived = true),
-                listOf(discountHiddenEntry(clock.now(), who, discount, hidden = true))
+                listOf(discountHiddenEntry(clock.now(), who, discount, hidden = true, note = reason))
             )
         }
     }
 
     // Bring a hidden preset back, unless a visible one has taken its name meanwhile (then rename first).
-    fun restore(discount: OrderDiscount) {
+    fun restore(discount: OrderDiscount, note: String) {
+        val reason = cleanAuditNote(note) ?: return
         viewModelScope.launch {
             if (isDiscountNameTaken(discount.name, dao.getAll(), exceptId = discount.id)) {
                 _message.value = DiscountMessage.RestoreNameTaken
                 return@launch
             }
-            val who = session.currentAppUser()?.toAuditWho()
+            val who = session.requireAdmin()?.toAuditWho() ?: return@launch
             audit.changeDiscount(
                 discount.copy(archived = false),
-                listOf(discountHiddenEntry(clock.now(), who, discount, hidden = false))
+                listOf(discountHiddenEntry(clock.now(), who, discount, hidden = false, note = reason))
             )
         }
     }

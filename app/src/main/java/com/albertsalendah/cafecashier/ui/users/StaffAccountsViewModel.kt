@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.albertsalendah.cafecashier.data.db.AppUser
+import com.albertsalendah.cafecashier.data.RecoveryReminderStore
 import com.albertsalendah.cafecashier.data.db.AppUserDao
 import com.albertsalendah.cafecashier.data.db.AuditedWriteDao
 import com.albertsalendah.cafecashier.data.db.SettingsDao
@@ -44,7 +45,8 @@ class StaffAccountsViewModel(
     private val settingsDao: SettingsDao,
     appUserDao: AppUserDao,
     private val audit: AuditedWriteDao,
-    private val session: SessionHolder
+    private val session: SessionHolder,
+    private val reminder: RecoveryReminderStore
 ) : ViewModel() {
 
     val users: StateFlow<List<AppUser>?> = appUserDao.observeAll()
@@ -59,9 +61,8 @@ class StaffAccountsViewModel(
     var busy by mutableStateOf(false)
         private set
 
-    // Wrong Admin PINs typed on this screen; after a few, the same waiting times as the lock screen.
-    private var failedPins = 0
-    private var lastPinFailureAt = 0L
+    // The signed-in Admin types their own PIN again; wrong tries are counted on the phone, like the lock screen (G4.5).
+    private val pinGate = PinGate()
 
     fun onNewRecoveryCode() {
         if (busy) return
@@ -72,28 +73,29 @@ class StaffAccountsViewModel(
 
     fun onAdminPinSubmit(pin: String) {
         if (dialog != AccountsDialog.AdminPin || busy) return
-        val wait = remainingLockoutMillis(failedPins, lastPinFailureAt, SystemClock.elapsedRealtime())
-        if (wait > 0) {
-            pinLockedSeconds = (wait + 999) / 1000
-            pinWrong = false
-            return
-        }
         pinLockedSeconds = 0
-        val admins = users.value.orEmpty().filter { it.active && it.role == UserRole.ADMIN }
         busy = true
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.Default) {
-                admins.any { verifySecret(pin, it.pinSalt, it.pinHash) }
-            }
-            if (!ok) {
-                failedPins++
-                lastPinFailureAt = SystemClock.elapsedRealtime()
-                pinWrong = true
+            val admin = session.currentAppUser()?.takeIf { it.role == UserRole.ADMIN }
+            if (admin == null) {
+                dialog = null
                 busy = false
                 return@launch
             }
-            failedPins = 0
-            pinWrong = false
+            when (val gate = pinGate.check(admin, pin)) {
+                PinResult.Ok -> pinWrong = false
+                PinResult.Wrong -> {
+                    pinWrong = true
+                    busy = false
+                    return@launch
+                }
+                is PinResult.Locked -> {
+                    pinLockedSeconds = gate.seconds
+                    pinWrong = false
+                    busy = false
+                    return@launch
+                }
+            }
             val code = generateRecoveryCode()
             val (hash, salt) = withContext(Dispatchers.Default) {
                 val s = generateSalt()
@@ -102,7 +104,7 @@ class StaffAccountsViewModel(
             val settings = settingsDao.get()
             dialog = if (settings != null) {
                 // The change and its log row are saved together (Phase 2).
-                val who = session.currentAppUser()?.toAuditWho()
+                val who = admin.toAuditWho()
                 audit.changeSettings(
                     settings.copy(recoveryHash = hash, recoverySalt = salt),
                     listOf(recoveryCodeRenewedEntry(System.currentTimeMillis(), who))
@@ -117,6 +119,7 @@ class StaffAccountsViewModel(
 
     fun onRecoveryCodeSaved() {
         dialog = null
+        reminder.clear()    // a new code was made and saved: the old reminder is over (G1.6)
     }
 
     fun onDismiss() {

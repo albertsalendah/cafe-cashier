@@ -49,13 +49,14 @@ fun discountChangeEntries(
     who: AuditWho?,
     before: OrderDiscount,
     newName: String,
-    newPercent: Int
+    newPercent: Int,
+    note: String? = null
 ): List<AuditEntry> = buildList {
     if (before.name != newName) {
         add(
             auditEntry(
                 at, who, AuditAction.DISCOUNT_RENAMED, AuditTarget.DISCOUNT, before.id,
-                field = AuditField.NAME, oldValue = before.name, newValue = newName
+                field = AuditField.NAME, oldValue = before.name, newValue = newName, note = note
             )
         )
     }
@@ -64,7 +65,7 @@ fun discountChangeEntries(
             auditEntry(
                 at, who, AuditAction.DISCOUNT_PERCENT_CHANGED, AuditTarget.DISCOUNT, before.id,
                 field = AuditField.DISCOUNT_PERCENT, oldValue = before.percent.toString(),
-                newValue = newPercent.toString()
+                newValue = newPercent.toString(), note = note
             )
         )
     }
@@ -78,12 +79,12 @@ fun discountCreatedEntry(at: Long, who: AuditWho?, discount: OrderDiscount) =
     )
 
 /** A preset hidden ([hidden] true) or brought back. Nothing is ever deleted. */
-fun discountHiddenEntry(at: Long, who: AuditWho?, discount: OrderDiscount, hidden: Boolean) =
+fun discountHiddenEntry(at: Long, who: AuditWho?, discount: OrderDiscount, hidden: Boolean, note: String? = null) =
     auditEntry(
         at, who,
         if (hidden) AuditAction.DISCOUNT_HIDDEN else AuditAction.DISCOUNT_RESTORED,
         AuditTarget.DISCOUNT, discount.id,
-        newValue = discountLabel(discount)
+        newValue = discountLabel(discount), note = note
     )
 
 private fun discountLabel(discount: OrderDiscount) = "${discount.name} · ${discount.percent}%"

@@ -54,6 +54,12 @@ class SessionHolder(
     suspend fun currentAppUser(): AppUser? =
         signedInId.value?.let { appUserDao.getById(it) }?.takeIf { it.active }
 
+    /**
+     * The signed-in person, read now, but only if they are an Admin; null while locked, deactivated or staff.
+     * Every action only an Admin may do asks this at the moment of the action (rule #6), not just the screen.
+     */
+    suspend fun requireAdmin(): AppUser? = currentAppUser()?.takeIf { it.role == UserRole.ADMIN }
+
     /** Who to stamp on a sale or an expense right now (id and name as they are at this moment). */
     suspend fun currentActor(): Actor? = currentAppUser()?.toActor()
 

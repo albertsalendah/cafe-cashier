@@ -72,6 +72,7 @@ import com.albertsalendah.cafecashier.domain.parseRoundingStep
 import com.albertsalendah.cafecashier.domain.servicePercentFor
 import com.albertsalendah.cafecashier.ui.appViewModelFactory
 import com.albertsalendah.cafecashier.ui.components.ProductImage
+import com.albertsalendah.cafecashier.ui.components.ReasonField
 import com.albertsalendah.cafecashier.ui.components.ThousandsVisualTransformation
 import com.albertsalendah.cafecashier.ui.formatRupiah
 import com.albertsalendah.cafecashier.ui.order.amountTexts
@@ -442,6 +443,11 @@ fun SettingsScreen(onDone: () -> Unit) {
                 // ---- Language: a setting of this phone, applied at once (not part of Save) ----
                 SectionTitle(stringResource(R.string.language_title))
                 LanguagePicker()
+
+                // ---- Reason: needed when a logged setting changes (G2.2) ----
+                if (viewModel.needsReason) {
+                    ReasonField(viewModel.reasonText, viewModel::onReasonChange)
+                }
 
                 // ---- Save / Cancel ----
                 Button(

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fix pass, Group E -->
+    <string name="audit_review_failed">Couldn\'t save the review. Nothing was changed. Try again.</string>
+    <string name="recovery_banner">Your recovery code was never saved. If the PIN is forgotten, there is no way back in. Make a new code now.</string>
+    <string name="recovery_banner_action">Make a new code</string>
+    <string name="new_date_ack_title">The book is still open from an earlier day</string>
+    <string name="new_date_ack_message">The current book was opened on %1$s and is still open. This sale goes into it. Ask an Admin or a trusted staff member to close it.</string>
+    <string name="new_date_ack_continue">Continue with the sale</string>
+    <plurals name="audit_book_open_days">
+        <item quantity="one">Book %1$s has been open for %2$d day.</item>
+        <item quantity="other">Book %1$s has been open for %2$d days.</item>
+    </plurals>
+    <string name="sales_no_book">No book on this day</string>
+    <string name="books_pdf_button">PDF</string>
+</resources>

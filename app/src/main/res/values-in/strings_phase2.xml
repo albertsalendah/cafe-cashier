@@ -19,7 +19,7 @@
 
     <!-- Alasan perubahan di halaman akses -->
     <string name="audit_reason_label">Alasan perubahan</string>
-    <string name="audit_reason_help">Wajib diisi saat Anda mengubah apa yang boleh dilakukan seseorang, perannya, atau menonaktifkan/mengaktifkannya.</string>
+    <string name="audit_reason_help">Wajib diisi saat Anda mengubah nama, apa yang boleh dilakukan seseorang, perannya, atau menonaktifkan/mengaktifkannya.</string>
     <string name="audit_reason_required">Tulis alasan untuk perubahan ini.</string>
 
     <!-- Apa yang terjadi -->

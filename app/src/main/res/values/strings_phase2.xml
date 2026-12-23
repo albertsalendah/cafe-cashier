@@ -20,7 +20,7 @@
 
     <!-- Reason for a change on the access page -->
     <string name="audit_reason_label">Reason for the change</string>
-    <string name="audit_reason_help">Needed when you change what someone may do, their role, or turn them off or on.</string>
+    <string name="audit_reason_help">Needed when you change a name, what someone may do, their role, or turn them off or on.</string>
     <string name="audit_reason_required">Write a reason for this change.</string>
 
     <!-- What happened -->

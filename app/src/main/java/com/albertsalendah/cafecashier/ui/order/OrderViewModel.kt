@@ -29,7 +29,7 @@ class OrderViewModel(
     private val productDao: ProductDao,
     settingsDao: SettingsDao,
     private val holder: OrderDraftHolder,
-    businessClock: BusinessClock
+    private val businessClock: BusinessClock
 ) : ViewModel() {
 
     // Today's business date (design D8), updated when it changes while the screen is open (#31). The
@@ -93,7 +93,7 @@ class OrderViewModel(
             product.discountPercent,
             product.discountStartDay,
             product.discountEndDay,
-            today.value
+            businessClock.today()   // read fresh at the tap, not the remembered value (G0.1)
         )
         val categoryName = categories.value?.firstOrNull { it.id == product.categoryId }?.name.orEmpty()
         holder.update {

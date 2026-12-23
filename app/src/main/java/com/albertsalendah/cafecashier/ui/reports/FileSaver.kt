@@ -3,7 +3,11 @@ package com.albertsalendah.cafecashier.ui.reports
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import com.albertsalendah.cafecashier.data.MIME_CSV
@@ -28,12 +32,20 @@ class FileSaver internal constructor(
 fun rememberFileSaver(exporter: ReportExporter, onResult: (Boolean) -> Unit): FileSaver {
     val scope = rememberCoroutineScope()
     val latestResult = rememberUpdatedState(onResult)
-    val pending = remember { arrayOfNulls<File>(1) }
+    // The path of the waiting file is saved with the screen's state: if the screen is rebuilt while the system
+    // "save as" is open (rotation, low memory), the file is still found when the person's choice comes back
+    // (G6.4, G7.3). The file itself sits in the app's cache folder.
+    var pendingPath by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun finish(uri: android.net.Uri?) {
-        val file = pending[0]
-        pending[0] = null
-        if (uri == null || file == null) return
+        val path = pendingPath
+        pendingPath = null
+        if (uri == null) return                       // the person backed out: nothing to say
+        val file = path?.let(::File)?.takeIf { it.exists() }
+        if (file == null) {                           // the file is gone: say so instead of doing nothing
+            latestResult.value(false)
+            return
+        }
         scope.launch {
             val ok = try {
                 exporter.copyTo(file, uri)
@@ -52,8 +64,8 @@ fun rememberFileSaver(exporter: ReportExporter, onResult: (Boolean) -> Unit): Fi
 
     return remember(csvLauncher, pdfLauncher) {
         FileSaver(
-            saveCsv = { file -> pending[0] = file; csvLauncher.launch(file.name) },
-            savePdf = { file -> pending[0] = file; pdfLauncher.launch(file.name) }
+            saveCsv = { file -> pendingPath = file.path; csvLauncher.launch(file.name) },
+            savePdf = { file -> pendingPath = file.path; pdfLauncher.launch(file.name) }
         )
     }
 }
